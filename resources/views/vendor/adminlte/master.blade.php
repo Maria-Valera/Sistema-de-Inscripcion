@@ -93,6 +93,15 @@
 
 <body class="@yield('classes_body')" @yield('body_data')>
 
+    {{-- Preloader Moderno del Sistema --}}
+    <div id="app-preloader">
+        <div class="preloader-content">
+            <img src="{{ asset('images/logo-liceo.png') }}" alt="Logo" class="preloader-logo">
+            <div class="preloader-spinner"></div>
+            <p class="preloader-text">Cargando sistema...</p>
+        </div>
+    </div>
+
     {{-- Body Content --}}
     @yield('body')
 
@@ -131,6 +140,18 @@
 
     {{-- Custom Scripts --}}
     @yield('adminlte_js')
+
+    {{-- Script de Salida Suave del Preloader --}}
+    <script>
+        window.addEventListener('load', function() {
+            const preloader = document.getElementById('app-preloader');
+            if (preloader) {
+                preloader.classList.add('fade-out');
+                // Eliminarlo del DOM después de la transición
+                setTimeout(() => preloader.remove(), 500);
+            }
+        });
+    </script>
 
 </body>
 

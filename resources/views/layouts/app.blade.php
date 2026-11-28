@@ -28,6 +28,15 @@
     
 </head>
 <body>
+    {{-- Preloader Moderno del Sistema --}}
+    <div id="app-preloader">
+        <div class="preloader-content">
+            <img src="{{ asset('images/logo-liceo.png') }}" alt="Logo" class="preloader-logo">
+            <div class="preloader-spinner"></div>
+            <p class="preloader-text">Cargando sistema...</p>
+        </div>
+    </div>
+
     <div id="app">
         <nav class="navbar navbar-expand-md navbar-light bg-white shadow-sm">
             <div class="container">
@@ -88,5 +97,17 @@
             @yield('content')
         </main>
     </div>
+
+    {{-- Script de Salida Suave del Preloader --}}
+    <script>
+        window.addEventListener('load', function() {
+            const preloader = document.getElementById('app-preloader');
+            if (preloader) {
+                preloader.classList.add('fade-out');
+                // Eliminarlo del DOM después de la transición
+                setTimeout(() => preloader.remove(), 500);
+            }
+        });
+    </script>
 </body>
 </html>
