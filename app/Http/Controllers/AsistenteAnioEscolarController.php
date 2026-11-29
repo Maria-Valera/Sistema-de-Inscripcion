@@ -101,7 +101,7 @@ class AsistenteAnioEscolarController extends Controller
         session(['anio_escolar_id' => $calendario->anio_escolar_id]);
 
         return redirect()
-            ->route('admin.calendario_academico.show', $calendario)
-            ->with('exito', '¡Listo! Se creó el año escolar con su lapso 1 (4 cortes de 20 puntos) y su calendario. Los demás lapsos se agregan en Lapsos; los días no laborables y efemérides, aquí en el calendario.');
+            ->route('home')
+            ->with('calendario_creado_id', $calendario->id);
     }
 }
