@@ -10,8 +10,8 @@
     }
     body.layout-auth-fullscreen .main-header,
     body.layout-auth-fullscreen .navbar,
-    body.layout-auth-fullscreen .main-sidebar, 
-    body.layout-auth-fullscreen .sidebar, 
+    body.layout-auth-fullscreen .main-sidebar,
+    body.layout-auth-fullscreen .sidebar,
     body.layout-auth-fullscreen [class*="sidebar-dark-"],
     body.layout-auth-fullscreen .main-footer {
         display: none !important;
@@ -320,12 +320,40 @@
         font-weight: 500;
     }
 
-    /* Resumen (Paso 3) */
+    /* Resumen (Paso 3) - 3 columnas por defecto cuando hay 1 solo lapso */
     .resumen {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        grid-template-columns: repeat(3, 1fr);
         gap: 1.25rem;
         margin-bottom: 1.5rem;
+    }
+
+    /* Distribución asimétrica balanceada ÚNICAMENTE cuando hay múltiples lapsos */
+    .resumen.resumen-multi-lapsos {
+        grid-template-columns: 1fr 1.25fr;
+        grid-template-areas:
+            "anio lapsos"
+            "cal lapsos";
+        align-items: stretch;
+    }
+    .resumen.resumen-multi-lapsos .resumen-card-anio { grid-area: anio; }
+    .resumen.resumen-multi-lapsos .resumen-card-lapsos { grid-area: lapsos; }
+    .resumen.resumen-multi-lapsos .resumen-card-cal { grid-area: cal; }
+
+    @media (max-width: 992px) {
+        .resumen {
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        }
+    }
+
+    @media (max-width: 768px) {
+        .resumen.resumen-multi-lapsos {
+            grid-template-columns: 1fr;
+            grid-template-areas:
+                "anio"
+                "lapsos"
+                "cal";
+        }
     }
     .resumen-card {
         background: #FFFFFF;
