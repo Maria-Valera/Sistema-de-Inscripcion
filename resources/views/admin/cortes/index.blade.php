@@ -129,9 +129,9 @@
                                     <td style="text-align: center"><strong>{{ $corte->numero }}</strong></td>
                                     <td>{{ $corte->nombre }}</td>
                                     <td style="text-align: center">{{ rtrim(rtrim(number_format((float) $corte->peso_lapso, 2, '.', ''), '0'), '.') }} pts</td>
-                                    <td style="text-align: center">{{ $corte->fecha_inicio?->format('d/m/Y') ?? '—' }}</td>
-                                    <td style="text-align: center">{{ $corte->fecha_fin?->format('d/m/Y') ?? '—' }}</td>
-                                    <td style="text-align: center">{{ $corte->fecha_limite_carga->format('d/m/Y') }}</td>
+                                    <td style="text-align: center">@fecha($corte->fecha_inicio)</td>
+                                    <td style="text-align: center">@fecha($corte->fecha_fin)</td>
+                                    <td style="text-align: center">@fecha($corte->fecha_limite_carga)</td>
                                     <td style="text-align: center">
                                         <span class="badge-estado badge-{{ $corte->estado->value }}">{{ $corte->estado->label() }}</span>
                                     </td>

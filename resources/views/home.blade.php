@@ -235,7 +235,7 @@
 
 @section('content')
     <div class="dashboard-container-compact">
-        
+
         {{-- TAREA 1: Hero Banner Limpio (Sin recuadro blanco y con azul sólido elegante) --}}
         <div class="welcome-hero-banner d-flex align-items-center justify-content-between">
             <div class="d-flex align-items-center gap-3">
@@ -324,10 +324,10 @@
 
         {{-- TAREA 5: Layout en 2 Columnas (8 y 4) --}}
         <div class="row g-3">
-            
+
             {{-- COLUMNA IZQUIERDA (ANCHO 8): Gráfico + Acciones Rápidas --}}
             <div class="col-lg-8 d-flex flex-column gap-3">
-                
+
                 {{-- TAREA 3: Gráfico de Estudiantes por Sección Compacto (<250px, sin bordes negros ni rejillas) --}}
                 <div class="card-modern m-0 shadow-sm" style="border: 1px solid #E2E8F0;">
                     <div class="card-header-modern p-2 px-3 d-flex align-items-center justify-content-between" style="border-bottom: 1px solid #F1F5F9;">
@@ -417,7 +417,7 @@
 
             {{-- COLUMNA DERECHA (ANCHO 4): Configuración Académica + Info Sistema --}}
             <div class="col-lg-4 d-flex flex-column gap-3">
-                
+
                 {{-- TAREA 4: Configuración Académica (Texto completo de 13px sin cortes) --}}
                 <div class="card-modern m-0 shadow-sm" style="border: 1px solid #E2E8F0;">
                     <div class="card-header-modern p-2 px-3 d-flex align-items-center justify-content-between" style="border-bottom: 1px solid #F1F5F9;">
@@ -514,6 +514,58 @@
         </div>
 
     </div>
+
+        {{-- Modal: Configurar Calendario Recién Creado --}}
+    @if (session('calendario_creado_id'))
+        <div class="modal fade" id="modalConfigurarCalendario" tabindex="-1" aria-labelledby="modalConfigurarCalendarioLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+            <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
+                <div class="modal-content modal-modern shadow-lg" style="border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; background: #FFFFFF;">
+
+                    {{-- Cabecera con Design System --}}
+                    <div class="modal-header d-flex align-items-center justify-content-between px-4 py-3 bg-white border-bottom" style="border-bottom-color: #F1F5F9 !important;">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                                 style="width: 44px; height: 44px; border-radius: 12px; background-color: #EFF6FF; color: #4A6FC1;">
+                                <i class="fas fa-calendar-alt" style="font-size: 1.25rem;"></i>
+                            </div>
+                            <div>
+                                <h5 class="modal-title m-0 fw-bold" id="modalConfigurarCalendarioLabel" style="color: #1E293B; font-size: 1.15rem;">
+                                    Calendario escolar creado
+                                </h5>
+                                <p class="text-muted m-0" style="font-size: 0.82rem;">Nuevo año escolar registrado</p>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+
+                    {{-- Cuerpo con el mensaje exacto solicitado --}}
+                    <div class="modal-body px-4 py-4" style="background-color: #FFFFFF;">
+                        <div class="d-flex align-items-start gap-3 p-3 rounded" style="background-color: #F8FAFC; border: 1px solid #E2E8F0;">
+                            <div class="text-primary mt-1" style="font-size: 1.2rem;">
+                                <i class="fas fa-info-circle"></i>
+                            </div>
+                            <div>
+                                <p class="mb-0 text-dark" style="font-size: 14.5px; line-height: 1.5; font-weight: 500;">
+                                    El calendario escolar ha sido creado, pero se encuentra vacío. ¿Desea configurarlo?
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Pie con botones "No" y "Sí" --}}
+                    <div class="modal-footer d-flex justify-content-end align-items-center gap-2 px-4 py-3 bg-white border-top" style="border-top-color: #F1F5F9 !important;">
+                        <button type="button" class="btn-secondary-modern" data-bs-dismiss="modal">
+                            <i class="fas fa-times me-1"></i> No
+                        </button>
+                        <a href="{{ route('admin.calendario_academico.show', session('calendario_creado_id')) }}" class="btn-primary-modern">
+                            <i class="fas fa-check me-1"></i> <span>Sí</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
 @stop
 
 @section('js')
@@ -617,4 +669,17 @@
             });
         }
     </script>
+
+        {{-- Apertura automática del modal si viene de finalizar el asistente --}}
+    @if (session('calendario_creado_id'))
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                const modalEl = document.getElementById('modalConfigurarCalendario');
+                if (modalEl && window.bootstrap) {
+                    const modal = new bootstrap.Modal(modalEl);
+                    modal.show();
+                }
+            });
+        </script>
+    @endif
 @stop

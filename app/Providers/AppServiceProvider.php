@@ -41,5 +41,13 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('ver-datos-sensibles-alumno', function (\App\Models\User $user) {
             return !$user->esSoloDocente();
         });
-    }
+            // Directivas personalizadas para formateo centralizado de fechas
+        \Illuminate\Support\Facades\Blade::directive('fecha', function ($expression) {
+            return "<?php echo !empty($expression) ? (\Carbon\Carbon::parse($expression)->format('d/m/Y')) : '-'; ?>";
+        });
+
+        \Illuminate\Support\Facades\Blade::directive('fechaHora', function ($expression) {
+            return "<?php echo !empty($expression) ? (\Carbon\Carbon::parse($expression)->format('d/m/Y H:i')) : '-'; ?>";
+        });
+        }
 }
