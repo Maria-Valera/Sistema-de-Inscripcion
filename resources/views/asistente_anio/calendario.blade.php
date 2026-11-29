@@ -60,8 +60,8 @@
                                 <h6>{{ $lapso['nombre'] }}</h6>
                             </div>
                             <div class="resumen-card-body">
-                                <p>Período: Del {{ $fecha($lapso['fecha_inicio']) }} al {{ $fecha($lapso['fecha_fin']) }}</p>
-                                <p>Carga de notas: Hasta el {{ $fecha($lapso['fecha_limite_carga']) }}</p>
+                                <p>Período: Del @fecha($lapso['fecha_inicio']) al @fecha($lapso['fecha_fin'])</p>
+                                <p>Carga de notas: Hasta el @fecha($lapso['fecha_limite_carga'])</p>
                                 <p>Estructura: {{ $cortes }} cortes de {{ $puntos }} pts ({{ $cortes * $puntos }} pts)</p>
                             </div>
                         </div>

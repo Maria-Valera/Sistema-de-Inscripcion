@@ -76,7 +76,7 @@
                                 @endphp
                                 <option value="{{ $alumno->id }}"
                                     data-subtext="{{ $alumno->persona->tipoDocumento->nombre ?? '' }}
-                                    -{{ $alumno->persona->numero_documento }} 
+                                    -{{ $alumno->persona->numero_documento }}
                                     {{ $gradoAnterior ? ' | ' . $gradoAnterior . ' ° nivel academico' : '' }}">
                                     {{ $alumno->persona->primer_nombre }} {{ $alumno->persona->primer_apellido }}
                                 </option>
@@ -414,7 +414,7 @@
                                 {{ $inscripcionAnterior->representanteLegal->representante->persona->primer_nombre ?? 'N/A' }}<br>
                             @endif
                         </div>
-                    @else 
+                    @else
                         <div class="alert alert-warning">No hay inscripción anterior cargada</div>
                     @endif--}}
                     <div class="alert alert-info mt-3" style="background-color: #EFF6FF !important; border: 1px solid #BFDBFE !important; color: #1E40AF !important; border-radius: 10px !important; padding: 1rem 1.25rem !important;">
@@ -678,7 +678,7 @@
                             Fecha de Inscripción
                         </label>
                         <input type="text" id="fecha"
-                            value="{{ now('America/Caracas')->format('m/d/Y h:i A') }}"
+                            value="{{ now('America/Caracas')->format('d/m/Y h:i A') }}"
                             class="form-control" readonly
                             style="background-color: #F8FAFC !important; height: 42px; color: #475569;">
                     </div>

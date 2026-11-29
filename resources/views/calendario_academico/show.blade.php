@@ -877,6 +877,14 @@
         const lapsoDeFecha = (fechaStr) => LAPSOS.find((l) => fechaStr >= l.inicio && fechaStr <= l.fin);
         const INICIO_ANIO_ESCOLAR = '{{ \Carbon\Carbon::parse($inicioAnioEscolar)->startOfMonth()->toDateString() }}';
         const CIERRE_ANIO_ESCOLAR = '{{ \Carbon\Carbon::parse($cierreAnioEscolar)->endOfMonth()->toDateString() }}';
+                function formatearFechaDDMMYYYY(fechaStr) {
+            if (!fechaStr) return '-';
+            const partes = fechaStr.split('T')[0].split('-');
+            if (partes.length === 3) {
+                return `${partes[2]}/${partes[1]}/${partes[0]}`;
+            }
+            return fechaStr;
+        }
         let draggedEventPayload = null;
         const HOY = (() => {
             const ahora = new Date();
@@ -1180,14 +1188,14 @@
 
         function procesarDropEnFecha(data, fechaDestino) {
             if (fechaDestino < INICIO_ANIO_ESCOLAR || fechaDestino > CIERRE_ANIO_ESCOLAR) {
-                mostrarNotificacion(`La fecha (${fechaDestino}) está fuera del año escolar (${INICIO_ANIO_ESCOLAR} a ${CIERRE_ANIO_ESCOLAR}).`, 'error');
+                mostrarNotificacion(`La fecha (${formatearFechaDDMMYYYY(fechaDestino)}) está fuera del año escolar (${formatearFechaDDMMYYYY(INICIO_ANIO_ESCOLAR)} a ${formatearFechaDDMMYYYY(CIERRE_ANIO_ESCOLAR)}).`, 'error');
                 return;
             }
 
             if (data.tipo === 'nuevo_paleta') {
                 const existeDuplicadoLocal = DIAS.some(d => d.fecha === fechaDestino && String(d.texto).trim().toLowerCase() === String(data.texto).trim().toLowerCase());
                 if (existeDuplicadoLocal) {
-                    mostrarNotificacion(`El evento "${data.texto}" ya está asignado para la fecha ${fechaDestino}.`, 'error');
+                    mostrarNotificacion(`El evento "${data.texto}" ya está asignado para la fecha ${formatearFechaDDMMYYYY(fechaDestino)}.`, 'error');
                     return;
                 }
 
@@ -1342,7 +1350,7 @@
                         renderizarCalendario();
                         renderizarSemana();
                         renderizarLista();
-                        mostrarNotificacion(`Evento movido al ${fechaDestino}.`, 'exito');
+                        mostrarNotificacion(`Evento movido al ${formatearFechaDDMMYYYY(fechaDestino)}.`, 'exito');
                     })
                     .catch(err => {
                         evento.fecha = fechaOriginal;
@@ -1656,7 +1664,7 @@ function renderizarLista() {
                                class="chk-aprobado"
                                ${d.confirmado ? 'checked' : ''}>
                     </td>
-                    <td>${d.fecha ?? ''}</td>
+                    <td>${formatearFechaDDMMYYYY(d.fecha)}</td>
                     <td>${d.texto ?? ''}</td>
                     <td>
     <span class="badge ${badgeCategoria(d.categoria)}">
