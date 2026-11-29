@@ -12,8 +12,6 @@
     <!-- Fonts --> 
     <link rel="dns-prefetch" href="//fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=Nunito" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <link rel="stylesheet" href="">
 
     <!-- Scripts -->
     @vite(['resources/sass/app.scss', 'resources/js/app.js'])
@@ -109,7 +107,7 @@
             const preloader = document.getElementById('app-preloader');
             if (preloader) {
                 preloader.classList.add('fade-out');
-                // Eliminarlo del DOM después de la transición
+                // Quitarlo del DOM después de la transición
                 setTimeout(() => preloader.remove(), 500);
             }
         });

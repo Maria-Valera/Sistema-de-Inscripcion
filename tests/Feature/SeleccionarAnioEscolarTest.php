@@ -49,21 +49,22 @@ class SeleccionarAnioEscolarTest extends TestCase
         ]);
     }
 
-    public function test_post_login_redirige_a_seleccionar_anio_si_no_hay_sesion(): void
+    public function test_post_login_redirige_a_dashboard_con_anio_activo_por_defecto(): void
     {
         $response = $this->post(route('login'), [
             'email' => $this->adminUser->email,
             'password' => 'Password123',
         ]);
 
-        $response->assertRedirect(route('admin.anio-escolar.seleccionar'));
+        $response->assertRedirect(route('home'));
+        $response->assertSessionHas('anio_escolar_id', $this->anioActivo->id);
     }
 
-    public function test_home_redirige_a_seleccionar_anio_si_no_hay_sesion(): void
+    public function test_home_permite_acceso_directo_con_anio_activo(): void
     {
         $response = $this->actingAs($this->adminUser)->get(route('home'));
 
-        $response->assertRedirect(route('admin.anio-escolar.seleccionar'));
+        $response->assertStatus(200);
     }
 
     public function test_pantalla_seleccion_muestra_anios_escolares(): void

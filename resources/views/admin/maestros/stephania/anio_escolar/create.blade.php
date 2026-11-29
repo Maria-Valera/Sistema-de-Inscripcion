@@ -11,30 +11,28 @@
 @section('content')
     <div class="bg-asistente">
         <div class="asistente-content asistente">
-            @include('asistente_anio._pasos', ['pasoActual' => 1])
-
             {{-- Tarjeta Principal --}}
             <div class="asistente-tarjeta">
-            {{-- Hero Header Blanco --}}
-            <div class="asistente-cabecera">
-                <div class="asistente-cabecera-icon">
-                    <i class="fas fa-calendar-alt"></i>
-                </div>
-                <div class="asistente-cabecera-text">
-                    <h5>Nuevo año escolar</h5>
-                    <p id="subtitulo_fechas">Del 01/09/{{ date('Y') }} al 30/06/{{ date('Y') + 1 }}. Configura las fechas de apertura y cierre del nuevo período.</p>
-                </div>
-            </div>
-
-            {{-- Cuerpo del Formulario --}}
-            <div class="asistente-cuerpo">
-                {{-- Alerta Informativa --}}
-                <div class="nota-info">
-                    <i class="fas fa-info-circle"></i>
-                    <div>
-                        Configura las fechas del nuevo año escolar. En los siguientes pasos podrás definir los lapsos y el calendario académico.
+                {{-- Hero Header Blanco --}}
+                <div class="asistente-cabecera">
+                    <div class="asistente-cabecera-icon">
+                        <i class="fas fa-calendar-alt"></i>
+                    </div>
+                    <div class="asistente-cabecera-text">
+                        <h5>Nuevo año escolar</h5>
+                        <p id="subtitulo_fechas">Configura las fechas de apertura y cierre del nuevo período.</p>
                     </div>
                 </div>
+
+                {{-- Cuerpo del Formulario --}}
+                <div class="asistente-cuerpo">
+                    {{-- Alerta Informativa --}}
+                    <div class="nota-info">
+                        <i class="fas fa-info-circle"></i>
+                        <div>
+                            Ingresa las fechas y el estado para registrar el nuevo año escolar en el sistema.
+                        </div>
+                    </div>
 
                 <form action="{{ route('admin.anio-escolar.store') }}" method="POST" id="form-crear-anio-asistente">
                     @csrf
@@ -132,7 +130,7 @@
                             <i class="fas fa-times"></i> Cancelar
                         </a>
                         <button type="submit" class="btn-primary-modern" id="btn-guardar-seguir">
-                            <span>Guardar y continuar a Lapsos</span> <i class="fas fa-arrow-right"></i>
+                            <span>Guardar Año Escolar</span> <i class="fas fa-check"></i>
                         </button>
                     </div>
                 </form>

@@ -152,7 +152,7 @@
             const preloader = document.getElementById('app-preloader');
             if (preloader) {
                 preloader.classList.add('fade-out');
-                // Eliminarlo del DOM después de la transición
+                // Quitarlo del DOM después de la transición
                 setTimeout(() => preloader.remove(), 500);
             }
         });
