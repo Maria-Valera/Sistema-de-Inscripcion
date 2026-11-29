@@ -3,117 +3,507 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Recuperar Contraseña - Sistema de Inscripción</title>
-    
-    <!-- Google Font: Source Sans Pro -->
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Source+Sans+Pro:300,400,400i,700&display=fallback">
+
+    <!-- Tipografía Global: Nunito (idéntica a layouts/app.blade.php y design-system.css) -->
+    <link rel="dns-prefetch" href="//fonts.bunny.net">
+    <link href="https://fonts.bunny.net/css?family=Nunito:400,600,700,800" rel="stylesheet">
+
     <!-- Font Awesome -->
     <link rel="stylesheet" href="{{ asset('vendor/fontawesome-free/css/all.min.css') }}">
-    <!-- icheck bootstrap -->
-    <link rel="stylesheet" href="{{ asset('vendor/icheck-bootstrap/icheck-bootstrap.min.css') }}">
-    <!-- Theme style -->
+
+    <!-- AdminLTE / Bootstrap Grid & Components -->
     <link rel="stylesheet" href="{{ asset('vendor/adminlte/dist/css/adminlte.min.css') }}">
-    <!-- Estilos personalizados -->
-    <link rel="stylesheet" href="{{ asset('css/auth.css') }}">
-    
+
+    <!-- Design System Global del Sistema -->
+    <link rel="stylesheet" href="{{ asset('css/design-system.css') }}">
+
     <style>
-        /* Fondo con imagen */
-        .login-page {
-            background: linear-gradient(rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.7)), 
-                        url('{{ asset("HomePage/vidaEstudiantil/Bievenida_img.jpg") }}') no-repeat center center fixed;
+        /* ==========================================================================
+           RESET & TIPOGRAFÍA GLOBAL DEL SISTEMA
+           ========================================================================== */
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            font-family: 'Nunito', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            color: #1E293B;
+            background-color: #FFFFFF;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* ==========================================================================
+           LAYOUT SPLIT-SCREEN
+           ========================================================================== */
+        .split-wrapper {
+            min-height: 100vh;
+            width: 100%;
+            display: flex;
+        }
+
+        /* Columna Izquierda: Formulario */
+        .form-column {
+            background-color: #FFFFFF;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 2.5rem 3rem;
+            position: relative;
+            z-index: 2;
+        }
+
+        .form-inner-container {
+            width: 100%;
+            max-width: 480px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 100%;
+        }
+
+        /* Columna Derecha: Visual / Marketing con Velo Oscuro Premium */
+        .visual-column {
+            background-image: url('{{ asset("HomePage/comunidad/login.jpeg") }}');
             background-size: cover;
+            background-position: center center;
+            background-repeat: no-repeat;
+            border-left: 1px solid rgba(255, 255, 255, 0.1);
+            min-height: 100vh;
+            display: flex;
+            position: relative;
+            overflow: hidden;
         }
-        
-        /* Ajustes adicionales */
-        .login-box {
-            animation: fadeIn 0.5s ease-out;
+
+        /* Capa oscura (Slate-900 con 65% de opacidad) */
+        .visual-column::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(15, 23, 42, 0.65); /* Slate-900 con 65% de opacidad */
+            z-index: 1;
         }
-        
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(-20px); }
-            to { opacity: 1; transform: translateY(0); }
+
+        /* Asegura que todo el contenido quede por encima de la capa */
+        .visual-column > * {
+            position: relative;
+            z-index: 2;
+        }
+
+        /* Badge Superior en fondo oscuro */
+        .badge-dark-premium {
+            background: rgba(255, 255, 255, 0.12);
+            color: #FFFFFF;
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            font-weight: 700;
+            padding: 7px 16px;
+            border-radius: 50px;
+            font-size: 12px;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .visual-title {
+            color: #FFFFFF !important;
+            font-weight: 600;
+            font-size: 26px;
+            line-height: 1.35;
+            margin-bottom: 0.75rem;
+            letter-spacing: -0.01em;
+        }
+
+        .visual-description {
+            color: #CBD5E1 !important;
+            font-size: 15px;
+            line-height: 1.65;
+            margin-bottom: 0;
+        }
+
+        .visual-author-box {
+            display: flex;
+            align-items: center;
+            padding-top: 1.25rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.18) !important;
+        }
+
+        .avatar-circle {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background-color: #4A6FC1;
+            color: #FFFFFF;
+            font-weight: 700;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+            flex-shrink: 0;
+            margin-right: 0.85rem;
+        }
+
+        .visual-author-name {
+            font-weight: 700;
+            color: #FFFFFF !important;
+            font-size: 14px;
+            line-height: 1.2;
+        }
+
+        .visual-author-sub {
+            color: #CBD5E1 !important;
+            font-size: 12px;
+        }
+
+        /* ==========================================================================
+           COMPONENTES Y ELEMENTOS
+           ========================================================================== */
+        .icon-badge {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            background-color: #EDF2FC;
+            color: #4A6FC1;
+            font-size: 22px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1.25rem;
+        }
+
+        .form-title {
+            font-size: 28px;
+            font-weight: 700;
+            color: #1E293B;
+            line-height: 1.25;
+            margin-bottom: 0.35rem;
+        }
+
+        .form-subtitle {
+            font-size: 14px;
+            color: #64748B;
+            margin-bottom: 1.75rem;
+            line-height: 1.5;
+        }
+
+        .form-label-modern {
+            font-size: 13px;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 6px;
+            display: block;
+        }
+
+        .modern-input {
+            width: 100%;
+            height: 48px;
+            background-color: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 8px;
+            padding: 0 16px;
+            font-size: 15px;
+            color: #1E293B;
+            transition: all 0.2s ease-in-out;
+            outline: none;
+        }
+
+        .modern-input:focus {
+            background-color: #FFFFFF;
+            border-color: #4A6FC1;
+            box-shadow: 0 0 0 3px rgba(74, 111, 193, 0.15);
+        }
+
+        .modern-input.is-invalid {
+            border-color: #EF4444 !important;
+            background-color: #FEF2F2 !important;
+        }
+
+        .invalid-feedback {
+            color: #EF4444;
+            display: block;
+            font-size: 12px;
+            margin-top: 4px;
+            font-weight: 500;
+        }
+
+        .alert-modern-status {
+            background-color: #F0FDF4;
+            border: 1px solid #86EFAC;
+            color: #166534;
+            border-radius: 10px;
+            padding: 0.85rem 1rem;
+            font-size: 13px;
+            line-height: 1.45;
+            display: flex;
+            align-items: flex-start;
+            gap: 0.75rem;
+            margin-bottom: 1.5rem;
+        }
+
+        /* Botón de envío */
+        .btn-recover-submit {
+            width: 100%;
+            height: 48px;
+            background-color: #4A6FC1;
+            color: #FFFFFF !important;
+            border: none;
+            border-radius: 50px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 10px rgba(74, 111, 193, 0.25);
+            margin-top: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .btn-recover-submit:hover {
+            background-color: #3B5998;
+            box-shadow: 0 6px 14px rgba(74, 111, 193, 0.35);
+            transform: translateY(-1px);
+        }
+
+        /* Enlaces inferiores */
+        .recover-links {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .recover-link {
+            color: #4A6FC1;
+            font-size: 14px;
+            font-weight: 600;
+            text-decoration: none;
+            transition: color 0.15s ease;
+        }
+
+        .recover-link:hover {
+            color: #3B5998;
+            text-decoration: none;
+        }
+
+        /* Tarjeta flotante simulada en columna visual */
+        .visual-preview-card {
+            background: #FFFFFF;
+            border-radius: 16px;
+            border: 1px solid #E2E8F0;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.06);
+            padding: 1.75rem;
+            margin-bottom: 2rem;
+            transition: transform 0.3s ease;
+        }
+
+        .visual-preview-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .avatar-circle {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background-color: #4A6FC1;
+            color: #FFFFFF;
+            font-weight: 700;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(74, 111, 193, 0.3);
+            flex-shrink: 0;
+        }
+
+        @media (max-width: 991px) {
+            .form-column {
+                padding: 2rem 1.5rem;
+            }
+            .visual-column {
+                padding: 2.5rem 2rem;
+            }
         }
     </style>
 </head>
-<body class="hold-transition login-page">
-    <div class="login-box">
-        <!-- Logo -->
-        <div class="login-logo">
-            <a href="{{ url('/') }}" class="d-flex flex-column align-items-center">
-                <div class="logo-container">
-                    <img src="{{ asset('HomePage/comunidad/liceoLogo.png') }}" alt="Logo" class="login-logo-img">
-                </div>
-                <div class="mt-3 text-center">
-                    <h4 class="mb-0">Sistema de Inscripción</h4>
-                    <small class="text-white-50">Liceo "Gral" Juan Guillermo Iribarren</small>
-                </div>
-            </a>
-        </div>
-        
-        <!-- Card de recuperación -->
-        <div class="card">
-            <div class="card-body login-card-body">
-                <p class="login-box-msg">¿Olvidaste tu contraseña? Ingresa tu correo para recuperarla.</p>
+<body>
 
-                @if (session('status'))
-                    <div class="alert alert-success" role="alert">
-                        {{ session('status') }}
-                    </div>
-                @endif
-
-                <form action="{{ route('password.email') }}" method="post">
-                    @csrf
-                    
-                    <div class="input-group mb-3">
-                        <input type="email" name="email" class="form-control @error('email') is-invalid @enderror" 
-                               placeholder="Correo electrónico" value="{{ old('email') }}" required autofocus>
-                        <div class="input-group-append">
-                            <div class="input-group-text">
-                                <span class="fas fa-envelope"></span>
-                            </div>
-                        </div>
-                        @error('email')
-                            <span class="invalid-feedback" role="alert">
-                                <strong>{{ $message }}</strong>
-                            </span>
-                        @enderror
-                    </div>
-
-                    <div class="row">
-                        <div class="col-12">
-                            <button type="submit" class="btn btn-primary btn-block">Enviar enlace de recuperación</button>
-                        </div>
-                    </div>
-                </form>
-
-                <p class="mt-3 mb-1 text-center">
-                    <a href="{{ route('login') }}">Volver al inicio de sesión</a>
-                </p>
-                
-                @if (Route::has('register'))
-                    <p class="mb-0 text-center">
-                        <a href="{{ route('register') }}" class="text-center">Registrar una nueva cuenta</a>
-                    </p>
-                @endif
-                
-                <!-- Espacio adicional -->
-                <div class="mt-4 mb-3"></div>
-                
-                <!-- Copyright -->
-                <p class="mb-0 text-center text-muted">
-                    <small>&copy; {{ date('Y') }} Sistema de Inscripción. Todos los derechos reservados.</small>
-                </p>
-            </div>
-            <!-- /.login-card-body -->
+    <!-- Preloader Moderno del Sistema -->
+    <div id="app-preloader">
+        <div class="preloader-content">
+            <img src="{{ asset('images/logo-liceo.png') }}" alt="Logo" class="preloader-logo">
+            <div class="preloader-spinner"></div>
+            <p class="preloader-text">Cargando sistema...</p>
         </div>
     </div>
-    <!-- /.login-box -->
 
-    <!-- jQuery -->
+    <!-- Contenedor Principal Split-Screen -->
+    <div class="split-wrapper container-fluid p-0">
+        <div class="row no-gutters w-100 min-vh-100">
+
+            <!-- ==================================================================
+                 COLUMNA IZQUIERDA: FORMULARIO
+                 ================================================================== -->
+            <div class="col-12 col-md-7 col-lg-6 form-column">
+                <div class="form-inner-container">
+
+                    <!-- Header Superior: Logo a la izquierda, Iniciar Sesión a la derecha -->
+                    <div class="d-flex justify-content-between align-items-center mb-4 pb-2">
+                        <a href="{{ url('/') }}" class="d-flex align-items-center text-decoration-none">
+                            <img src="{{ asset('HomePage/comunidad/liceoLogo.png') }}" alt="Logo Liceo Gral Juan Guillermo Iribarren" style="height: 48px; width: auto;" class="mr-2">
+                            <div class="d-none d-sm-block">
+                                <span class="font-weight-bold text-dark d-block" style="font-size: 14px; line-height: 1.2;">Liceo Gral. Juan G. Iribarren</span>
+                                <small class="text-muted" style="font-size: 11px;">Sistema de Inscripción</small>
+                            </div>
+                        </a>
+
+                        <div class="d-flex align-items-center">
+                            <span class="text-muted mr-2 d-none d-sm-inline" style="font-size: 13px;">¿Ya tienes cuenta?</span>
+                            <a href="{{ route('login') }}" class="btn-secondary-modern">
+                                <i class="fas fa-sign-in-alt mr-1"></i> Inicia sesión
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Cuerpo Central: Ícono, Títulos y Formulario -->
+                    <div class="my-auto py-3">
+                        <!-- Ícono de Candado/Llave en Círculo Pastel -->
+                        <div class="icon-badge">
+                            <i class="fas fa-lock"></i>
+                        </div>
+
+                        <h1 class="form-title">Recuperar Contraseña</h1>
+                        <p class="form-subtitle">Ingresa tu correo electrónico y te enviaremos un enlace para restablecer tu contraseña.</p>
+
+                        <!-- Mensaje de Estado (Éxito al enviar correo) -->
+                        @if (session('status'))
+                            <div class="alert-modern-status" role="alert">
+                                <i class="fas fa-check-circle flex-shrink-0" style="color: #10B981; font-size: 16px; margin-top: 2px;"></i>
+                                <div>
+                                    {{ session('status') }}
+                                </div>
+                            </div>
+                        @endif
+
+                        <!-- Formulario de Recuperación -->
+                        <form action="{{ route('password.email') }}" method="post">
+                            @csrf
+
+                            <!-- Campo Correo Electrónico -->
+                            <div class="form-group mb-4">
+                                <label for="email" class="form-label-modern">Correo electrónico</label>
+                                <input 
+                                    type="email" 
+                                    name="email" 
+                                    id="email" 
+                                    class="modern-input @error('email') is-invalid @enderror" 
+                                    placeholder="nombre@correo.com" 
+                                    value="{{ old('email') }}" 
+                                    required 
+                                    autofocus
+                                    autocomplete="email"
+                                >
+                                @error('email')
+                                    <span class="invalid-feedback" role="alert">
+                                        <strong>{{ $message }}</strong>
+                                    </span>
+                                @enderror
+                            </div>
+
+                            <!-- Botón de Envío a Ancho Completo -->
+                            <button type="submit" class="btn-recover-submit">
+                                Enviar enlace de recuperación
+                            </button>
+                        </form>
+
+                        <!-- Enlaces Secundarios Centrados -->
+                        <div class="recover-links">
+                            <a href="{{ route('login') }}" class="recover-link">
+                                <i class="fas fa-arrow-left mr-1"></i> Volver al inicio de sesión
+                            </a>
+
+                            @if (Route::has('register'))
+                                <a href="{{ route('register') }}" class="recover-link">
+                                    Registrar una nueva cuenta
+                                </a>
+                            @endif
+                        </div>
+                    </div>
+
+                    <!-- Footer Inferior -->
+                    <div class="mt-4 pt-3 text-center text-sm-left" style="border-top: 1px solid #F1F5F9;">
+                        <span class="text-muted" style="font-size: 12px;">
+                            &copy; {{ date('Y') }} Sistema de Inscripción. Todos los derechos reservados.
+                        </span>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- ==================================================================
+                 COLUMNA DERECHA: VISUAL / MARKETING (Oculta en móviles)
+                 ================================================================== -->
+            <div class="d-none d-md-flex col-md-5 col-lg-6 visual-column p-0">
+                <div class="d-flex flex-column justify-content-center h-100 p-5 w-100" style="max-width: 520px; margin: 0 auto;">
+                    
+                    <!-- Badge Superior alineado al inicio -->
+                    <div class="mb-4 align-self-start">
+                        <span class="badge-dark-premium">
+                            <i class="fas fa-graduation-cap mr-2"></i> Plataforma Académica
+                        </span>
+                    </div>
+
+                    <!-- Mensaje Inspirador Central -->
+                    <div class="mb-4">
+                        <h2 class="visual-title">
+                            Recupera tu acceso de forma rápida y segura.
+                        </h2>
+                        <p class="visual-description">
+                            Te enviaremos un enlace protegido para renovar tu clave y continuar gestionando inscripciones, notas y horarios sin contratiempos.
+                        </p>
+                    </div>
+
+                    <!-- Footer / Firma del Autor -->
+                    <div class="visual-author-box">
+                        <div class="avatar-circle">
+                            DA
+                        </div>
+                        <div>
+                            <div class="visual-author-name">Dirección Académica</div>
+                            <small class="visual-author-sub">Liceo Gral. Juan Guillermo Iribarren</small>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- jQuery & Bootstrap Scripts -->
     <script src="{{ asset('vendor/jquery/jquery.min.js') }}"></script>
-    <!-- Bootstrap 4 -->
     <script src="{{ asset('vendor/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
-    <!-- AdminLTE App -->
-    <script src="{{ asset('vendor/adminlte/dist/js/adminlte.min.js') }}"></script>
+
+    <!-- Script de Salida Suave del Preloader -->
+    <script>
+        window.addEventListener('load', function() {
+            const preloader = document.getElementById('app-preloader');
+            if (preloader) {
+                preloader.classList.add('fade-out');
+                setTimeout(() => preloader.remove(), 500);
+            }
+        });
+    </script>
 </body>
 </html>

@@ -8,6 +8,33 @@
     @yield('css')
     <link rel="stylesheet" href="{{ asset('css/sidebar-custom.css') }}?v={{ @filemtime(public_path('css/sidebar-custom.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/design-system.css') }}?v={{ @filemtime(public_path('css/design-system.css')) }}">
+    <style>
+/* FORZAR ESPACIADO DEL MENÚ */
+.main-sidebar .nav-sidebar > .nav-item {
+    margin-bottom: 12px !important;
+}
+.main-sidebar .nav-sidebar > .nav-item > .nav-link {
+    padding: 12px 16px !important;
+    border-radius: 8px !important;
+}
+.main-sidebar .nav-sidebar > .nav-item > .nav-link.active {
+    background-color: rgba(96, 165, 250, 0.15) !important;
+    color: #FFFFFF !important;
+}
+
+/* Submenús */
+.main-sidebar .nav-sidebar .nav-treeview > .nav-item {
+    margin-bottom: 4px !important;
+}
+.main-sidebar .nav-sidebar .nav-treeview > .nav-item > .nav-link {
+    padding: 10px 16px 10px 45px !important;
+    border-radius: 8px !important;
+}
+.main-sidebar .nav-sidebar .nav-treeview > .nav-item > .nav-link.active {
+    background-color: rgba(96, 165, 250, 0.1) !important;
+    color: #FFFFFF !important;
+}
+    </style>
 @stop
 
 @section('classes_body', $layoutHelper->makeBodyClasses())
