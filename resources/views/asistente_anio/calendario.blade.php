@@ -53,16 +53,24 @@
                             </div>
                         </div>
 
-                        {{-- Tarjeta 2: Lapso 1 --}}
+                        {{-- Tarjeta 2: Lapsos configurados --}}
+                        @php
+                            $todosLapsos = array_merge([$lapso], $lapsosAdicionales ?? []);
+                        @endphp
                         <div class="resumen-card">
                             <div class="resumen-card-header">
                                 <i class="fas fa-layer-group" style="color: #8B5CF6;"></i>
-                                <h6>{{ $lapso['nombre'] }}</h6>
+                                <h6>Lapsos configurados ({{ count($todosLapsos) }})</h6>
                             </div>
                             <div class="resumen-card-body">
-                                <p>Período: Del @fecha($lapso['fecha_inicio']) al @fecha($lapso['fecha_fin'])</p>
-                                <p>Carga de notas: Hasta el @fecha($lapso['fecha_limite_carga'])</p>
-                                <p>Estructura: {{ $cortes }} cortes de {{ $puntos }} pts ({{ $cortes * $puntos }} pts)</p>
+                                @foreach ($todosLapsos as $idx => $l)
+                                    <div class="{{ $idx > 0 ? 'mt-2 pt-2 border-top' : '' }}">
+                                        <strong class="text-dark">{{ $l['nombre'] }}</strong>
+                                        <p class="mb-0">Período: Del @fecha($l['fecha_inicio']) al @fecha($l['fecha_fin'])</p>
+                                        <p class="mb-0">Carga: Hasta el @fecha($l['fecha_limite_carga'])</p>
+                                        <p class="mb-0">Estructura: {{ $cortes }} cortes de {{ $puntos }} pts</p>
+                                    </div>
+                                @endforeach
                             </div>
                         </div>
 

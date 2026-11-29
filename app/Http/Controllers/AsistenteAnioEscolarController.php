@@ -41,10 +41,17 @@ class AsistenteAnioEscolarController extends Controller
         }
 
         $anio = $borrador['anio'];
-        $lapso = $borrador['lapso'] ?? AsistenteAnioEscolar::propuestaLapso($anio['inicio_anio_escolar'], $anio['cierre_anio_escolar']);
+        // Si no hay borrador previo, se inicializa completamente vacío (sin valores precargados ni fechas por defecto)
+        $lapso = $borrador['lapso'] ?? [
+            'nombre' => '',
+            'fecha_inicio' => '',
+            'fecha_fin' => '',
+            'fecha_limite_carga' => '',
+        ];
+        $lapsosAdicionales = $borrador['lapsos_adicionales'] ?? [];
         $origen = AsistenteAnioEscolar::configuracionAnterior()?->anioEscolar;
 
-        return view('asistente_anio.lapso', compact('anio', 'lapso', 'origen'));
+        return view('asistente_anio.lapso', compact('anio', 'lapso', 'lapsosAdicionales', 'origen'));
     }
 
     public function guardarLapso(AsistenteLapsoRequest $request): RedirectResponse
@@ -72,10 +79,11 @@ class AsistenteAnioEscolarController extends Controller
 
         $anio = $borrador['anio'];
         $lapso = $borrador['lapso'];
+        $lapsosAdicionales = $borrador['lapsos_adicionales'] ?? [];
         $cortes = Corte::CANTIDAD_POR_DEFECTO;
         $puntos = Corte::PUNTOS_POR_DEFECTO;
 
-        return view('asistente_anio.calendario', compact('anio', 'lapso', 'cortes', 'puntos'));
+        return view('asistente_anio.calendario', compact('anio', 'lapso', 'lapsosAdicionales', 'cortes', 'puntos'));
     }
 
     public function guardar(): RedirectResponse

@@ -46,16 +46,23 @@ class AsistenteAnioEscolar
         $lapso = $borrador['lapso'] ?? null;
         if ($lapso && ($lapso['fecha_inicio'] < $anio['inicio_anio_escolar'] || $lapso['fecha_fin'] > $anio['cierre_anio_escolar'])) {
             unset($borrador['lapso']);
+            unset($borrador['lapsos_adicionales']);
         }
 
         session([self::SESION => $borrador]);
     }
 
-    /** Guarda el paso 2. */
+    /** Guarda el paso 2: el primer lapso y los lapsos adicionales si se crearon. */
     public static function guardarLapso(array $lapso): void
     {
         $borrador = self::borrador();
-        $borrador['lapso'] = $lapso;
+        $borrador['lapso'] = [
+            'nombre' => $lapso['nombre'],
+            'fecha_inicio' => $lapso['fecha_inicio'],
+            'fecha_fin' => $lapso['fecha_fin'],
+            'fecha_limite_carga' => $lapso['fecha_limite_carga'],
+        ];
+        $borrador['lapsos_adicionales'] = $lapso['lapsos_adicionales'] ?? [];
 
         session([self::SESION => $borrador]);
     }
@@ -118,19 +125,21 @@ class AsistenteAnioEscolar
                 'fecha_confirmacion' => now(),
             ]);
 
-            // 4. El lapso 1, enlazado al calendario, con sus 4 cortes de 20 puntos.
-            $datos = $borrador['lapso'];
-            $lapso = Lapso::create([
-                'anio_escolar_id' => $anio->id,
-                'calendario_academico_id' => $calendario->id,
-                'numero' => 1,
-                'nombre' => $datos['nombre'],
-                'fecha_inicio' => $datos['fecha_inicio'],
-                'fecha_fin' => $datos['fecha_fin'],
-                'fecha_limite_carga' => Carbon::parse($datos['fecha_limite_carga'])->endOfDay(),
-                'estado' => EstadoLapso::Planificado,
-            ]);
-            self::crearCortes($lapso);
+            // 4. Todos los lapsos configurados (el lapso 1 principal y los adicionales creados con +), con sus 4 cortes de 20 puntos.
+            $lapsosACrear = array_merge([$borrador['lapso']], $borrador['lapsos_adicionales'] ?? []);
+            foreach ($lapsosACrear as $indice => $datos) {
+                $lapso = Lapso::create([
+                    'anio_escolar_id' => $anio->id,
+                    'calendario_academico_id' => $calendario->id,
+                    'numero' => $indice + 1,
+                    'nombre' => $datos['nombre'],
+                    'fecha_inicio' => $datos['fecha_inicio'],
+                    'fecha_fin' => $datos['fecha_fin'],
+                    'fecha_limite_carga' => Carbon::parse($datos['fecha_limite_carga'])->endOfDay(),
+                    'estado' => EstadoLapso::Planificado,
+                ]);
+                self::crearCortes($lapso);
+            }
 
             return $calendario;
         });
