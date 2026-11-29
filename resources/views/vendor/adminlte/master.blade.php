@@ -93,6 +93,11 @@
 
 <body class="@yield('classes_body')" @yield('body_data')>
 
+    <!-- Alerta Global de Sin Conexión -->
+    <div id="offline-alert" class="alert alert-danger text-center mb-0 rounded-0 font-weight-bold fw-bold" style="display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 999999; box-shadow: 0 4px 12px rgba(0,0,0,0.15);">
+        <i class="fas fa-wifi mr-2 me-2"></i> Sin conexión a internet. Revisa tu red. Los cambios no se guardarán hasta que vuelvas a conectarte.
+    </div>
+
     {{-- Preloader Moderno del Sistema --}}
     <div id="app-preloader">
         <div class="preloader-content">
@@ -151,6 +156,77 @@
                 setTimeout(() => preloader.remove(), 500);
             }
         });
+    </script>
+
+    <!-- Script de Detección de Red y Manejo de Errores Livewire -->
+    <script>
+        (function() {
+            function updateOnlineStatus() {
+                const alertEl = document.getElementById('offline-alert');
+                if (!alertEl) return;
+                if (!navigator.onLine) {
+                    alertEl.style.display = 'block';
+                } else {
+                    alertEl.style.display = 'none';
+                }
+            }
+
+            window.addEventListener('offline', function() {
+                const alertEl = document.getElementById('offline-alert');
+                if (alertEl) alertEl.style.display = 'block';
+            });
+
+            window.addEventListener('online', function() {
+                const alertEl = document.getElementById('offline-alert');
+                if (alertEl) alertEl.style.display = 'none';
+                if (window.Swal) {
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Conexión restablecida',
+                        toast: true,
+                        position: 'top-end',
+                        showConfirmButton: false,
+                        timer: 3000
+                    });
+                }
+            });
+
+            // Verificar al cargar la página
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', updateOnlineStatus);
+            } else {
+                updateOnlineStatus();
+            }
+
+            // Manejo de Errores en Livewire (Evitar Botones Congelados)
+            function initLivewireNetworkHook() {
+                if (typeof Livewire !== 'undefined' && Livewire.hook) {
+                    Livewire.hook('request', ({ fail }) => {
+                        fail(({ status, preventDefault }) => {
+                            if (status === 0 || status === 500) {
+                                if (window.Swal) {
+                                    Swal.fire({
+                                        icon: 'error',
+                                        title: 'Error de conexión',
+                                        text: 'No se pudo conectar con el servidor. Verifica tu internet o contacta al administrador.'
+                                    });
+                                } else {
+                                    alert('Error de conexión. Verifica tu internet o contacta al administrador.');
+                                }
+                                if (typeof preventDefault === 'function') {
+                                    preventDefault(); // Evita que la interfaz se quede cargando
+                                }
+                            }
+                        });
+                    });
+                }
+            }
+
+            document.addEventListener('livewire:init', initLivewireNetworkHook);
+            if (window.Livewire) {
+                initLivewireNetworkHook();
+            }
+        })();
     </script>
 
 </body>

@@ -205,11 +205,13 @@ body,
 }
 
 /* 3. Buscador interno del Sidebar */
+.sidebar-form,
+.sidebar-search-container,
 .main-sidebar .nav-sidebar .form-inline {
     width: 100% !important;
     box-sizing: border-box !important;
-    padding: 0.5rem 0.85rem 0.65rem !important;
-    margin: 0 !important;
+    padding: 0 15px !important;
+    margin-bottom: 24px !important;
 }
 
 .main-sidebar .nav-sidebar .form-inline .input-group {
@@ -283,31 +285,71 @@ body,
 }
 
 /* 5. Ítems del menú (normal) */
-.main-sidebar .nav-sidebar .nav-item {
-    margin-bottom: 5px !important;
+.nav-sidebar > .nav-item,
+.main-sidebar .nav-sidebar > .nav-item {
+    margin-bottom: 8px !important; /* Separación entre ítems principales */
 }
 
-.main-sidebar .nav-sidebar > .nav-item > .nav-link,
-.main-sidebar .nav-treeview > .nav-item > .nav-link {
-    width: calc(100% - 20px) !important;
+.nav-sidebar > .nav-item > .nav-link,
+.main-sidebar .nav-sidebar > .nav-item > .nav-link {
+    width: calc(100% - 16px) !important;
     box-sizing: border-box !important;
     display: flex !important;
     align-items: center !important;
     color: #CBD5E1 !important;
     border-radius: 8px !important;
-    margin: 0 10px !important;
-    padding: 10px 16px !important;
+    margin-left: 8px !important;
+    margin-right: 8px !important;
+    padding-top: 12px !important;
+    padding-bottom: 12px !important;
+    padding-left: 16px !important;
+    padding-right: 16px !important;
     font-size: 0.9rem !important;
     font-weight: 500 !important;
-    border-left: 3px solid transparent !important;
+    border-left: none !important;
     box-shadow: none !important;
     position: relative;
-    transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease !important;
+    transition: background-color 0.16s ease, color 0.16s ease !important;
 }
 
+/* Espaciado en los Submenús (Hijos) */
+.nav-sidebar .nav-treeview > .nav-item,
+.nav-treeview > .nav-item,
+.main-sidebar .nav-treeview > .nav-item {
+    margin-bottom: 6px !important; /* Separación entre sub-ítems */
+}
+
+.nav-sidebar .nav-treeview > .nav-item > .nav-link,
+.nav-treeview .nav-link,
 .main-sidebar .nav-treeview > .nav-item > .nav-link {
-    padding: 10px 16px 10px 36px !important;
+    width: calc(100% - 16px) !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    align-items: center !important;
+    color: #CBD5E1 !important;
+    border-radius: 8px !important;
+    margin-left: 8px !important;
+    margin-right: 8px !important;
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
+    padding-left: 45px !important; /* Sangría cómoda */
+    padding-right: 16px !important;
     font-size: 0.87rem !important;
+    border-left: none !important;
+    box-shadow: none !important;
+    position: relative;
+    transition: background-color 0.16s ease, color 0.16s ease !important;
+}
+
+.nav-sidebar .nav-link.active,
+.main-sidebar.sidebar-dark-primary .nav-sidebar > .nav-item > .nav-link.active,
+.main-sidebar.sidebar-dark-primary .nav-treeview > .nav-item > .nav-link.active {
+    border-radius: 8px !important;
+    margin-left: 8px !important;
+    margin-right: 8px !important;
+    width: calc(100% - 16px) !important;
+    border-left: none !important;
+    box-shadow: none !important;
 }
 
 .main-sidebar .nav-sidebar .nav-link .nav-icon {
@@ -353,13 +395,13 @@ body,
     transform: none !important;
 }
 
-/* 7. Estado Activo (SaaS translúcido + borde 3px azul brillante) */
+/* 7. Estado Activo (SaaS translúcido sin raya lateral) */
 .main-sidebar.sidebar-dark-primary .nav-sidebar > .nav-item > .nav-link.active,
 .main-sidebar.sidebar-dark-primary .nav-treeview > .nav-item > .nav-link.active {
     background-color: rgba(74, 111, 193, 0.15) !important;
     color: #FFFFFF !important;
     font-weight: 600 !important;
-    border-left: 3px solid #60A5FA !important;
+    border-left: none !important;
     box-shadow: none !important;
 }
 
@@ -473,3 +515,63 @@ body,
     background: rgba(148, 163, 184, 0.45);
 }
 
+
+
+/* REGLAS FORZADAS SIDEBAR */
+.nav-sidebar > .nav-item {
+    margin-bottom: 8px !important;
+}
+.nav-sidebar > .nav-item > .nav-link {
+    padding-top: 12px !important;
+    padding-bottom: 12px !important;
+}
+.nav-sidebar .nav-treeview > .nav-item {
+    margin-bottom: 6px !important;
+}
+.nav-sidebar .nav-treeview > .nav-item > .nav-link {
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
+}
+.nav-sidebar .nav-link.active {
+    border-radius: 8px !important;
+    margin: 0 8px !important;
+    background-color: #4A6FC1 !important;
+    color: #ffffff !important;
+    border-left: none !important;
+    box-shadow: none !important;
+}
+.sidebar-form, .sidebar-search-container {
+    margin-bottom: 24px !important;
+    padding: 0 15px !important;
+}
+.nav-sidebar .nav-treeview {
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+}
+
+
+/* FORZAR ESPACIADO DEL MENÚ */
+.main-sidebar .nav-sidebar > .nav-item {
+    margin-bottom: 12px !important;
+}
+.main-sidebar .nav-sidebar > .nav-item > .nav-link {
+    padding: 12px 16px !important;
+    border-radius: 8px !important;
+}
+.main-sidebar .nav-sidebar > .nav-item > .nav-link.active {
+    background-color: rgba(96, 165, 250, 0.15) !important;
+    color: #FFFFFF !important;
+}
+
+/* Submenús */
+.main-sidebar .nav-sidebar .nav-treeview > .nav-item {
+    margin-bottom: 4px !important;
+}
+.main-sidebar .nav-sidebar .nav-treeview > .nav-item > .nav-link {
+    padding: 10px 16px 10px 45px !important;
+    border-radius: 8px !important;
+}
+.main-sidebar .nav-sidebar .nav-treeview > .nav-item > .nav-link.active {
+    background-color: rgba(96, 165, 250, 0.1) !important;
+    color: #FFFFFF !important;
+}

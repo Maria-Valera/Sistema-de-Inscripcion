@@ -10,21 +10,12 @@ use Illuminate\Http\Request;
 class SeleccionarAnioEscolarController extends Controller
 {
     /**
-     * Muestra la vista con la lista de años escolares.
-     * Si solo hay un año (el activo), redirige directamente al dashboard.
+     * Muestra la vista con la lista de años escolares al hacer clic en "Cambiar".
      */
     public function index()
     {
         $anios = AnioEscolar::orderBy('inicio_anio_escolar', 'desc')->get();
         $anioActivo = AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->first();
-
-        // Si solo hay un año registrado y además está activo, se asigna en sesión y se redirige directamente al dashboard
-        if ($anios->count() === 1 && $anioActivo && $anios->first()->id === $anioActivo->id) {
-            session(['anio_escolar_id' => (int) $anioActivo->id]);
-
-            return redirect()->to(auth()->user()->rutaDashboard());
-        }
-
         $anioSeleccionadoId = AnioEscolarSeleccionado::id();
 
         return view('admin.maestros.stephania.seleccionar-anio', compact('anios', 'anioSeleccionadoId', 'anioActivo'));

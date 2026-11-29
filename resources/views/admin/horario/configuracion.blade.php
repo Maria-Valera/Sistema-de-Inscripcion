@@ -77,9 +77,9 @@
         }
         .timeline-block-item {
             background: #FFFFFF !important;
-            border: 1px solid #E5E7EB !important;
-            border-left: 4px solid #4A6FC1 !important;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+            border: 1px solid #E2E8F0 !important;
+            border-left: 1px solid #E2E8F0 !important;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
             border-radius: 8px !important;
             padding: 10px 14px !important;
             margin-bottom: 8px !important;
@@ -90,9 +90,9 @@
         }
         .timeline-block-item:hover {
             background: #FFFFFF !important;
-            border-color: #D1D5DB !important;
-            border-left-color: #3B5BA5 !important;
-            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08) !important;
+            border-color: #CBD5E1 !important;
+            border-left-color: #CBD5E1 !important;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.06) !important;
             transform: translateX(2px);
         }
         .timeline-receso-item {
@@ -110,6 +110,26 @@
         }
         .timeline-receso-item i {
             color: #6B7280 !important;
+        }
+        .timeline-block-item.is-reservado {
+            background-color: #F3E8FF !important;
+            border: 1px solid #E9D5FF !important;
+            border-left: 1px solid #E9D5FF !important;
+            border-radius: 8px !important;
+        }
+        .timeline-block-item.is-reservado:hover {
+            background-color: #F3E8FF !important;
+            border-color: #D8B4FE !important;
+            border-left-color: #D8B4FE !important;
+        }
+        .timeline-reservado-item {
+            background-color: transparent !important;
+            border: none !important;
+            border-left: none !important;
+            padding: 4px 6px !important;
+            display: flex !important;
+            align-items: center !important;
+            gap: 0.5rem;
         }
         .receso-row,
         .reservado-row {
@@ -695,6 +715,11 @@
                                     <i class="fas fa-coffee" style="color: #9A3412;"></i> 
                                     <span><span id="resumen-receso">{{ $minutosReceso }}</span>m</span>
                                 </div>
+                                <div class="d-inline-flex align-items-center gap-1 px-2 py-1"
+                                     style="background-color: #F5F3FF; color: #4F46E5; font-weight: 600; font-size: 0.78rem; border-radius: 8px; border: none; padding: 5px 10px;">
+                                    <i class="fas fa-lock" style="color: #6366F1;"></i> 
+                                    <span><span id="resumen-reservados">0</span> Reservados</span>
+                                </div>
                             </div>
 
                             {{-- Timeline de bloques --}}
@@ -757,6 +782,7 @@
             const statTotalBloques = document.getElementById('resumen-bloques');
             const statMinLectivos = document.getElementById('resumen-minutos');
             const statMinReceso = document.getElementById('resumen-receso');
+            const statTotalReservados = document.getElementById('resumen-reservados');
 
             let recesoIndex = 0;
 
@@ -989,22 +1015,27 @@
                 selectDesde.addEventListener('change', function () {
                     sincronizarHasta();
                     validarSolapamientoReservados();
+                    recalcularVistaPrevia();
                 });
                 selectHasta.addEventListener('change', function () {
                     validarSolapamientoReservados();
+                    recalcularVistaPrevia();
                 });
                 selectDia.addEventListener('change', function () {
                     validarSolapamientoReservados();
+                    recalcularVistaPrevia();
                 });
 
                 fila.querySelector('.btn-eliminar-reservado').addEventListener('click', function () {
                     fila.remove();
                     actualizarEstadoReservados();
                     validarSolapamientoReservados();
+                    recalcularVistaPrevia();
                 });
 
                 actualizarEstadoReservados();
                 validarSolapamientoReservados();
+                recalcularVistaPrevia();
             }
 
             function actualizarEstadoReservados() {
@@ -1162,6 +1193,8 @@
 
                 const recesosMap = {};
                 let totalMinRecesos = 0;
+                let hayRecesoGigante = false;
+                let recesosGigantesDetalles = [];
 
                 const filas = recesosContainer ? recesosContainer.querySelectorAll('.receso-row') : [];
                 filas.forEach(fila => {
@@ -1170,36 +1203,125 @@
                     if (despuesDe >= 1 && despuesDe < numBloques && duracion > 0) {
                         recesosMap[despuesDe] = duracion;
                         totalMinRecesos += duracion;
+                        if (duracion > 120) {
+                            hayRecesoGigante = true;
+                            recesosGigantesDetalles.push(`Bloque ${despuesDe} (${duracion} min)`);
+                        }
                     }
                 });
+
+                // Mapear bloques reservados por día y bloque
+                const diasNombres = {
+                    1: 'Lunes',
+                    2: 'Martes',
+                    3: 'Miércoles',
+                    4: 'Jueves',
+                    5: 'Viernes'
+                };
+                const reservadosMap = {}; // key: b (1..numBloques) -> array of { dia, diaNombre, desde, hasta }
+                let totalReservados = 0;
+
+                if (reservadosContainer) {
+                    const filasRes = reservadosContainer.querySelectorAll('.reservado-row');
+                    filasRes.forEach(f => {
+                        const dia = parseInt(f.querySelector('.select-reservado-dia')?.value, 10);
+                        const desde = parseInt(f.querySelector('.select-reservado-desde')?.value, 10);
+                        const hasta = parseInt(f.querySelector('.select-reservado-hasta')?.value, 10);
+
+                        if (!isNaN(dia) && !isNaN(desde) && !isNaN(hasta)) {
+                            totalReservados++;
+                            for (let b = desde; b <= hasta; b++) {
+                                if (!reservadosMap[b]) {
+                                    reservadosMap[b] = [];
+                                }
+                                reservadosMap[b].push({
+                                    dia,
+                                    diaNombre: diasNombres[dia] || `Día ${dia}`,
+                                    desde,
+                                    hasta
+                                });
+                            }
+                        }
+                    });
+                }
 
                 let currentMin = horaInicioMin;
                 let htmlTimeline = '';
 
+                // Alerta superior si hay receso gigante
+                if (hayRecesoGigante) {
+                    htmlTimeline += `
+                        <div class="alert alert-warning py-2 px-3 mb-2 d-flex align-items-center gap-2" style="border-radius: 8px; font-size: 0.8rem; border: 1px solid #FDE68A; background-color: #FFFBEB; color: #92400E;">
+                            <i class="fas fa-exclamation-triangle flex-shrink-0" style="color: #D97706; font-size: 0.95rem;"></i>
+                            <div>
+                                <strong>Receso extendido detectado:</strong> Hay recesos de más de 120 min (${recesosGigantesDetalles.join(', ')}) que pueden extender la jornada fuera del rango operacional habitual.
+                            </div>
+                        </div>
+                    `;
+                }
+
                 for (let b = 1; b <= numBloques; b++) {
                     const startMin = currentMin;
                     const endMin = startMin + duracionBloque;
+                    const reservadosDelBloque = reservadosMap[b] || [];
+                    const tieneReservados = reservadosDelBloque.length > 0;
+
+                    let reservadosHtml = '';
+                    if (tieneReservados) {
+                        reservadosHtml = `
+                            <div class="mt-2 pt-2 d-flex flex-column gap-1" style="border-top: 1px dashed #DDD6FE;">
+                                ${reservadosDelBloque.map(res => `
+                                    <div class="timeline-reservado-item d-flex align-items-center gap-2">
+                                        <i class="fas fa-lock flex-shrink-0" style="color: #6B21A8; font-size: 0.82rem;"></i>
+                                        <span class="text-truncate" style="font-size: 0.82rem; color: #6B21A8;">
+                                            <strong style="color: #6B21A8;">${res.diaNombre}:</strong> <span class="fw-bold" style="color: #6B21A8;">Bloque ${res.desde === res.hasta ? res.desde : `${res.desde} al ${res.hasta}`}</span>
+                                        </span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        `;
+                    }
 
                     htmlTimeline += `
-                        <div class="timeline-block-item">
-                            <div class="d-flex align-items-center gap-2">
-                                <span class="badge" style="background-color: #F8FAFC; color: #334155; border-radius: 6px; font-size: 0.78rem; border: 1px solid #E2E8F0; font-weight: 600; padding: 4px 8px;">Bloque ${b}</span>
-                                <strong style="color: #111827; font-size: 0.9rem; font-weight: 600;">${formatTime(startMin)} - ${formatTime(endMin)}</strong>
+                        <div class="timeline-block-item ${tieneReservados ? 'is-reservado' : ''} d-flex flex-column align-items-stretch" style="${tieneReservados ? 'background-color: #F3E8FF !important; border: 1px solid #E9D5FF !important; border-left: 1px solid #E9D5FF !important; border-radius: 8px !important;' : ''}">
+                            <div class="d-flex align-items-center justify-content-between w-100">
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="badge" style="background-color: ${tieneReservados ? '#FFFFFF' : '#F8FAFC'}; color: ${tieneReservados ? '#6B21A8' : '#334155'}; border-radius: 6px; font-size: 0.78rem; border: 1px solid ${tieneReservados ? '#E9D5FF' : '#E2E8F0'}; font-weight: 700; padding: 4px 8px;">
+                                        Bloque ${b}
+                                    </span>
+                                    <strong style="color: ${tieneReservados ? '#581C87' : '#111827'}; font-size: 0.9rem; font-weight: 600;">${formatTime(startMin)} - ${formatTime(endMin)}</strong>
+                                </div>
+                                <div class="d-flex align-items-center gap-1" style="color: ${tieneReservados ? '#7E22CE' : '#6B7280'}; font-size: 0.8rem;">
+                                    <i class="far fa-clock" style="color: ${tieneReservados ? '#9333EA' : '#60A5FA'};"></i> ${duracionBloque} min
+                                </div>
                             </div>
-                            <div class="d-flex align-items-center gap-1" style="color: #6B7280; font-size: 0.8rem;">
-                                <i class="far fa-clock" style="color: #60A5FA;"></i> ${duracionBloque} min
-                            </div>
+                            ${reservadosHtml}
                         </div>
                     `;
 
                     const receso = recesosMap[b] || 0;
                     if (receso > 0) {
-                        htmlTimeline += `
-                            <div class="timeline-receso-item">
-                                <i class="fas fa-coffee" style="color: #6B7280;"></i>
-                                <span>Receso (${receso} min): <strong>${formatTime(endMin)} - ${formatTime(endMin + receso)}</strong></span>
-                            </div>
-                        `;
+                        const esRecesoGigante = receso > 120;
+                        if (esRecesoGigante) {
+                            htmlTimeline += `
+                                <div class="timeline-receso-item timeline-receso-warning" style="background: #FFFBEB !important; border: 1px solid #F59E0B !important; border-left: 4px solid #D97706 !important; color: #92400E !important;">
+                                    <div class="d-flex align-items-center justify-content-between w-100">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <i class="fas fa-exclamation-triangle" style="color: #D97706;"></i>
+                                            <span>Receso extendido (<strong>${receso} min</strong>): <strong>${formatTime(endMin)} - ${formatTime(endMin + receso)}</strong></span>
+                                        </div>
+                                        <span class="badge" style="background-color: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; font-size: 0.72rem;">&gt; 120 min</span>
+                                    </div>
+                                </div>
+                            `;
+                        } else {
+                            htmlTimeline += `
+                                <div class="timeline-receso-item">
+                                    <i class="fas fa-coffee" style="color: #6B7280;"></i>
+                                    <span>Receso (${receso} min): <strong>${formatTime(endMin)} - ${formatTime(endMin + receso)}</strong></span>
+                                </div>
+                            `;
+                        }
                     }
 
                     currentMin = endMin + minEntreBloques + receso;
@@ -1208,10 +1330,22 @@
                 previewTimeline.innerHTML = htmlTimeline;
 
                 const horaFinJornada = currentMin - minEntreBloques;
-                if (kpiTotalHoras) kpiTotalHoras.textContent = `${formatTime(horaInicioMin)} - ${formatTime(horaFinJornada)}`;
+                if (kpiTotalHoras) {
+                    kpiTotalHoras.textContent = `${formatTime(horaInicioMin)} - ${formatTime(horaFinJornada)}`;
+                    if (hayRecesoGigante) {
+                        kpiTotalHoras.style.backgroundColor = '#FEF3C7';
+                        kpiTotalHoras.style.borderColor = '#F59E0B';
+                        kpiTotalHoras.style.color = '#92400E';
+                    } else {
+                        kpiTotalHoras.style.backgroundColor = '#F3F4F6';
+                        kpiTotalHoras.style.borderColor = '#E5E7EB';
+                        kpiTotalHoras.style.color = '#1F2937';
+                    }
+                }
                 if (statTotalBloques) statTotalBloques.textContent = numBloques;
                 if (statMinLectivos) statMinLectivos.textContent = `${numBloques * duracionBloque}`;
                 if (statMinReceso) statMinReceso.textContent = `${totalMinRecesos}`;
+                if (statTotalReservados) statTotalReservados.textContent = `${totalReservados}`;
             }
 
             // ==========================================================
@@ -1268,6 +1402,7 @@
                     ocultarErrorReservados();
                     agregarFilaReservado(siguiente.dia, siguiente.desde, siguiente.hasta);
                     validarSolapamientoReservados();
+                    recalcularVistaPrevia();
                 });
             }
 

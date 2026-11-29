@@ -2,7 +2,7 @@
 
 @section('title', 'Nuevo año escolar · Calendario académico')
 
-@section('classes_body', 'sidebar-collapse')
+@section('classes_body', 'sidebar-collapse layout-auth-fullscreen')
 
 @section('css')
     @include('asistente_anio._estilos')
@@ -13,49 +13,85 @@
         $fecha = fn ($f) => \Carbon\Carbon::parse($f)->format('d/m/Y');
         $rango = substr($anio['inicio_anio_escolar'], 0, 4) . ' - ' . substr($anio['cierre_anio_escolar'], 0, 4);
     @endphp
-    <div class="asistente">
-        @include('asistente_anio._pasos', ['pasoActual' => 3])
+    <div class="bg-asistente">
+        <div class="asistente-content asistente">
+            @include('asistente_anio._pasos', ['pasoActual' => 3])
 
-        <div class="asistente-tarjeta">
-            <div class="asistente-cabecera">
-                <h1><i class="fas fa-calendar-alt me-2"></i> Calendario académico {{ $rango }}</h1>
-                <p>Último paso: revisa todo y guarda. Recién aquí se crea el año escolar con su lapso y su calendario.</p>
-            </div>
+            @if (session('error'))
+                <div class="alert alert-danger py-2 px-3 small border-0 mb-3" style="border-radius: 8px;">
+                    <i class="fas fa-exclamation-circle me-1 mr-1"></i> {{ session('error') }}
+                </div>
+            @endif
 
-            <div class="asistente-cuerpo">
-                <div class="resumen">
-                    <div class="resumen-caja">
-                        <h6><i class="fas fa-calendar-plus me-1"></i> Año escolar {{ $rango }}</h6>
-                        <p>Del {{ $fecha($anio['inicio_anio_escolar']) }} al {{ $fecha($anio['cierre_anio_escolar']) }}</p>
-                        @if (! empty($anio['extencion_anio_escolar']))
-                            <p>Extensión hasta el {{ $fecha($anio['extencion_anio_escolar']) }}</p>
-                        @endif
-                        <p>Quedará <strong>activo</strong>.</p>
+            <div class="asistente-tarjeta">
+                {{-- Hero Header Blanco --}}
+                <div class="asistente-cabecera">
+                    <div class="asistente-cabecera-icon">
+                        <i class="fas fa-calendar-check"></i>
                     </div>
-                    <div class="resumen-caja">
-                        <h6><i class="fas fa-layer-group me-1"></i> {{ $lapso['nombre'] }}</h6>
-                        <p>Del {{ $fecha($lapso['fecha_inicio']) }} al {{ $fecha($lapso['fecha_fin']) }}</p>
-                        <p>Notas hasta el {{ $fecha($lapso['fecha_limite_carga']) }}</p>
-                        <p>{{ $cortes }} cortes de {{ $puntos }} puntos ({{ $cortes * $puntos }} en total).</p>
-                    </div>
-                    <div class="resumen-caja">
-                        <h6><i class="fas fa-calendar-alt me-1"></i> Calendario académico</h6>
-                        <p>Se crea para este año, ya confirmado. El lapso 1 se pinta en él.</p>
-                        <p>Los días no laborables y efemérides los agregas después, en el calendario.</p>
+                    <div class="asistente-cabecera-text">
+                        <h5>Calendario académico {{ $rango }}</h5>
+                        <p>Último paso: revisa el resumen y confirma. En este momento se creará el año escolar con su lapso y calendario.</p>
                     </div>
                 </div>
 
-                <form action="{{ route('admin.asistente.guardar') }}" method="POST">
-                    @csrf
-                    <div class="acciones">
-                        <a href="{{ route('admin.asistente.lapso') }}" class="btn-atras">
-                            <i class="fas fa-arrow-left me-1"></i> Atrás
-                        </a>
-                        <button type="submit" class="btn-asistente">
-                            <i class="fas fa-check me-1"></i> Guardar todo y entrar al sistema
-                        </button>
+                <div class="asistente-cuerpo">
+                    {{-- Tarjetas Modernas de Resumen --}}
+                    <div class="resumen">
+                        {{-- Tarjeta 1: Año Escolar --}}
+                        <div class="resumen-card">
+                            <div class="resumen-card-header">
+                                <i class="fas fa-calendar-alt text-primary"></i>
+                                <h6>Año escolar {{ $rango }}</h6>
+                            </div>
+                            <div class="resumen-card-body">
+                                <p>Vigencia: Del {{ $fecha($anio['inicio_anio_escolar']) }} al {{ $fecha($anio['cierre_anio_escolar']) }}</p>
+                                @if (! empty($anio['extencion_anio_escolar']))
+                                    <p>Extensión: Hasta el {{ $fecha($anio['extencion_anio_escolar']) }}</p>
+                                @endif
+                                <p>Condición: Quedará activo al confirmar</p>
+                            </div>
+                        </div>
+
+                        {{-- Tarjeta 2: Lapso 1 --}}
+                        <div class="resumen-card">
+                            <div class="resumen-card-header">
+                                <i class="fas fa-layer-group" style="color: #8B5CF6;"></i>
+                                <h6>{{ $lapso['nombre'] }}</h6>
+                            </div>
+                            <div class="resumen-card-body">
+                                <p>Período: Del {{ $fecha($lapso['fecha_inicio']) }} al {{ $fecha($lapso['fecha_fin']) }}</p>
+                                <p>Carga de notas: Hasta el {{ $fecha($lapso['fecha_limite_carga']) }}</p>
+                                <p>Estructura: {{ $cortes }} cortes de {{ $puntos }} pts ({{ $cortes * $puntos }} pts)</p>
+                            </div>
+                        </div>
+
+                        {{-- Tarjeta 3: Calendario Académico --}}
+                        <div class="resumen-card">
+                            <div class="resumen-card-header">
+                                <i class="fas fa-calendar-check" style="color: #10B981;"></i>
+                                <h6>Calendario académico</h6>
+                            </div>
+                            <div class="resumen-card-body">
+                                <p>Generación automática para el período {{ $rango }}</p>
+                                <p>El lapso 1 quedará programado e integrado</p>
+                                <p>Días no laborables y feriados configurables luego</p>
+                            </div>
+                        </div>
                     </div>
-                </form>
+
+                    <form action="{{ route('admin.asistente.guardar') }}" method="POST">
+                        @csrf
+                        <div class="acciones">
+                            <a href="{{ route('admin.asistente.lapso') }}" class="btn-secondary-modern">
+                                <i class="fas fa-arrow-left"></i> Atrás
+                            </a>
+                            <button type="submit" class="btn-primary-modern">
+                                <i class="fas fa-check"></i> <span>Guardar todo y entrar al sistema</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
     </div>

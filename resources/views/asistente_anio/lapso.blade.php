@@ -2,7 +2,7 @@
 
 @section('title', 'Nuevo año escolar · Lapso 1')
 
-@section('classes_body', 'sidebar-collapse')
+@section('classes_body', 'sidebar-collapse layout-auth-fullscreen')
 
 @section('css')
     @include('asistente_anio._estilos')
@@ -15,62 +15,132 @@
         // Lo escrito antes (si vuelve con "Atrás"), lo propuesto, o lo que mandó con errores.
         $valor = fn ($campo) => old($campo, $lapso[$campo]);
     @endphp
-    <div class="asistente">
-        @include('asistente_anio._pasos', ['pasoActual' => 2])
+    <div class="bg-asistente">
+        <div class="asistente-content asistente">
+            @include('asistente_anio._pasos', ['pasoActual' => 2])
 
-        <div class="asistente-tarjeta">
-            <div class="asistente-cabecera">
-                <h1><i class="fas fa-layer-group me-2"></i> Lapso 1 del año escolar {{ $rango }}</h1>
-                <p>Del {{ $fecha($anio['inicio_anio_escolar']) }} al {{ $fecha($anio['cierre_anio_escolar']) }}. Revisa las fechas propuestas y ajústalas si hace falta.</p>
-            </div>
+            @if (session('error'))
+                <div class="alert alert-danger py-2 px-3 small border-0 mb-3" style="border-radius: 8px;">
+                    <i class="fas fa-exclamation-circle me-1 mr-1"></i> {{ session('error') }}
+                </div>
+            @endif
 
-            <div class="asistente-cuerpo">
-                <div class="nota-info">
-                    <i class="fas fa-info-circle me-1"></i>
-                    Aquí se crea <strong>el lapso 1</strong>, con <strong>{{ \App\Models\Corte::CANTIDAD_POR_DEFECTO }} cortes de {{ \App\Models\Corte::PUNTOS_POR_DEFECTO }} puntos</strong>
-                    que se crean solos. Los demás lapsos los agregas después, dentro del sistema, en <em>Lapsos</em>.
-                    @if ($origen)
-                        La configuración de evaluación se copia del año {{ $origen->inicio_anio_escolar->format('Y') }} - {{ $origen->cierre_anio_escolar->format('Y') }}.
-                    @else
-                        Se usa la configuración de evaluación por defecto.
-                    @endif
+            <div class="asistente-tarjeta">
+                {{-- Hero Header Blanco --}}
+                <div class="asistente-cabecera">
+                    <div class="asistente-cabecera-icon">
+                        <i class="fas fa-layer-group"></i>
+                    </div>
+                    <div class="asistente-cabecera-text">
+                        <h5>Lapso 1 del año escolar {{ $rango }}</h5>
+                        <p>Del {{ $fecha($anio['inicio_anio_escolar']) }} al {{ $fecha($anio['cierre_anio_escolar']) }}. Revisa las fechas propuestas y ajústalas si hace falta.</p>
+                    </div>
                 </div>
 
-                <form action="{{ route('admin.asistente.lapso.store') }}" method="POST" id="form-asistente-lapso">
-                    @csrf
-
-                    <div class="row align-items-start">
-                        <div class="col-md-3 form-group-modern">
-                            <label class="form-label-modern" for="nombre">Nombre</label>
-                            <input type="text" class="form-control-modern" id="nombre" name="nombre" maxlength="50" value="{{ $valor('nombre') }}" required>
-                            @error('nombre') <small class="mensaje-error">{{ $message }}</small> @enderror
-                        </div>
-                        <div class="col-md-3 form-group-modern">
-                            <label class="form-label-modern" for="fecha_inicio">Desde</label>
-                            <input type="date" class="form-control-modern" id="fecha_inicio" name="fecha_inicio" value="{{ $valor('fecha_inicio') }}" required>
-                            @error('fecha_inicio') <small class="mensaje-error">{{ $message }}</small> @enderror
-                        </div>
-                        <div class="col-md-3 form-group-modern">
-                            <label class="form-label-modern" for="fecha_fin">Hasta</label>
-                            <input type="date" class="form-control-modern" id="fecha_fin" name="fecha_fin" value="{{ $valor('fecha_fin') }}" required>
-                            @error('fecha_fin') <small class="mensaje-error">{{ $message }}</small> @enderror
-                        </div>
-                        <div class="col-md-3 form-group-modern">
-                            <label class="form-label-modern" for="fecha_limite_carga">Límite para cargar notas</label>
-                            <input type="date" class="form-control-modern" id="fecha_limite_carga" name="fecha_limite_carga" value="{{ $valor('fecha_limite_carga') }}" required>
-                            @error('fecha_limite_carga') <small class="mensaje-error">{{ $message }}</small> @enderror
+                <div class="asistente-cuerpo">
+                    <div class="nota-info">
+                        <i class="fas fa-info-circle"></i>
+                        <div>
+                            Aquí se crea <strong>el lapso 1</strong>, con <strong>{{ \App\Models\Corte::CANTIDAD_POR_DEFECTO }} cortes de {{ \App\Models\Corte::PUNTOS_POR_DEFECTO }} puntos</strong>
+                            generados automáticamente. Los siguientes lapsos se configuran posteriormente dentro del módulo de <em>Lapsos</em>.
+                            @if ($origen)
+                                La configuración de evaluación se copiará del año {{ $origen->inicio_anio_escolar->format('Y') }} - {{ $origen->cierre_anio_escolar->format('Y') }}.
+                            @else
+                                Se aplicará la configuración de evaluación estándar del sistema.
+                            @endif
                         </div>
                     </div>
 
-                    <div class="acciones">
-                        <a href="{{ route('admin.asistente.anio') }}" class="btn-atras">
-                            <i class="fas fa-arrow-left me-1"></i> Atrás
-                        </a>
-                        <button type="submit" class="btn-asistente">
-                            Siguiente: calendario <i class="fas fa-arrow-right ms-1"></i>
-                        </button>
-                    </div>
-                </form>
+                    <form action="{{ route('admin.asistente.lapso.store') }}" method="POST" id="form-asistente-lapso">
+                        @csrf
+
+                        <div class="row g-3">
+                            {{-- Nombre del Lapso --}}
+                            <div class="col-md-3">
+                                <div class="floating-group">
+                                    <input type="text"
+                                           class="form-control @error('nombre') is-invalid @enderror"
+                                           id="nombre"
+                                           name="nombre"
+                                           maxlength="50"
+                                           value="{{ $valor('nombre') }}"
+                                           placeholder=" "
+                                           required>
+                                    <label for="nombre">
+                                        <i class="fas fa-tag text-primary"></i> Nombre del lapso *
+                                    </label>
+                                </div>
+                                @error('nombre')
+                                    <small class="mensaje-error">{{ $message }}</small>
+                                @enderror
+                            </div>
+
+                            {{-- Fecha de Inicio --}}
+                            <div class="col-md-3">
+                                <div class="floating-group">
+                                    <input type="date"
+                                           class="form-control @error('fecha_inicio') is-invalid @enderror"
+                                           id="fecha_inicio"
+                                           name="fecha_inicio"
+                                           value="{{ $valor('fecha_inicio') }}"
+                                           required>
+                                    <label for="fecha_inicio">
+                                        <i class="fas fa-calendar-alt text-primary"></i> Desde *
+                                    </label>
+                                </div>
+                                @error('fecha_inicio')
+                                    <small class="mensaje-error">{{ $message }}</small>
+                                @enderror
+                            </div>
+
+                            {{-- Fecha de Fin --}}
+                            <div class="col-md-3">
+                                <div class="floating-group">
+                                    <input type="date"
+                                           class="form-control @error('fecha_fin') is-invalid @enderror"
+                                           id="fecha_fin"
+                                           name="fecha_fin"
+                                           value="{{ $valor('fecha_fin') }}"
+                                           required>
+                                    <label for="fecha_fin">
+                                        <i class="fas fa-calendar-check text-primary"></i> Hasta *
+                                    </label>
+                                </div>
+                                @error('fecha_fin')
+                                    <small class="mensaje-error">{{ $message }}</small>
+                                @enderror
+                            </div>
+
+                            {{-- Fecha Límite de Carga --}}
+                            <div class="col-md-3">
+                                <div class="floating-group">
+                                    <input type="date"
+                                           class="form-control @error('fecha_limite_carga') is-invalid @enderror"
+                                           id="fecha_limite_carga"
+                                           name="fecha_limite_carga"
+                                           value="{{ $valor('fecha_limite_carga') }}"
+                                           required>
+                                    <label for="fecha_limite_carga">
+                                        <i class="fas fa-clock text-primary"></i> Límite de carga *
+                                    </label>
+                                </div>
+                                @error('fecha_limite_carga')
+                                    <small class="mensaje-error">{{ $message }}</small>
+                                @enderror
+                            </div>
+                        </div>
+
+                        {{-- Acciones --}}
+                        <div class="acciones">
+                            <a href="{{ route('admin.asistente.anio') }}" class="btn-secondary-modern">
+                                <i class="fas fa-arrow-left"></i> Atrás
+                            </a>
+                            <button type="submit" class="btn-primary-modern">
+                                <span>Siguiente: calendario</span> <i class="fas fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
     </div>

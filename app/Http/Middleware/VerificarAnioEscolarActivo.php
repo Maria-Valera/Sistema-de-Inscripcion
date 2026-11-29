@@ -15,9 +15,10 @@ class VerificarAnioEscolarActivo
      */
     public function handle(Request $request, Closure $next): Response
     {
-        // Excluir rutas relacionadas con Calendario Escolar
+        // Excluir rutas relacionadas con Calendario Escolar y Autenticación
         $rutasExcluidas = [
             'admin.anio_escolar.*',
+            'admin.anio-escolar.*',
             'logout',
             'login',
         ];
