@@ -229,6 +229,199 @@
         })();
     </script>
 
+    {{-- Buscador del Menú Lateral Multinivel (Tolerante a Acentos, Ñ y Mayúsculas) --}}
+    <script>
+        let catalogoSidebar = null;
+
+        function normalizarTexto(texto) {
+            if (!texto) return '';
+            return texto
+                .toString()
+                .toLowerCase()
+                .replace(/ñ/g, 'n')
+                .replace(/Ñ/g, 'n')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .trim();
+        }
+
+        function indexarCatalogoSidebar() {
+            catalogoSidebar = [];
+            let categoriaActual = 'MENÚ PRINCIPAL';
+
+            $('.main-sidebar .nav-sidebar').children().each(function() {
+                const $el = $(this);
+
+                if ($el.hasClass('nav-header')) {
+                    categoriaActual = $el.text().trim() || 'MENÚ PRINCIPAL';
+                    return;
+                }
+
+                if ($el.find('[data-widget="sidebar-search"]').length) {
+                    return;
+                }
+
+                const $treeview = $el.find('> .nav-treeview');
+                if ($treeview.length > 0) {
+                    const $parentLink = $el.find('> .nav-link');
+                    const tituloPadre = $parentLink.find('p').clone().children().remove().end().text().trim() 
+                                     || $parentLink.text().trim();
+
+                    $treeview.find('.nav-item > .nav-link').each(function() {
+                        const $subLink = $(this);
+                        const subHref = $subLink.attr('href');
+                        const subTitulo = $subLink.find('p').clone().children().remove().end().text().trim() 
+                                       || $subLink.text().trim();
+
+                        if (subTitulo && subHref && subHref !== '#' && subHref !== 'javascript:void(0)') {
+                            catalogoSidebar.push({
+                                texto: subTitulo,
+                                ruta: subHref,
+                                categoria: tituloPadre || categoriaActual,
+                                padre: tituloPadre,
+                                header: categoriaActual
+                            });
+                        }
+                    });
+                } else {
+                    const $link = $el.find('> .nav-link');
+                    const href = $link.attr('href');
+                    const titulo = $link.find('p').clone().children().remove().end().text().trim() 
+                                 || $link.text().trim();
+
+                    if (titulo && href && href !== '#' && href !== 'javascript:void(0)') {
+                        catalogoSidebar.push({
+                            texto: titulo,
+                            ruta: href,
+                            categoria: categoriaActual,
+                            padre: '',
+                            header: categoriaActual
+                        });
+                    }
+                }
+            });
+        }
+
+        function ejecutarBusquedaSidebar(query) {
+            const busqueda = normalizarTexto(query);
+            const $results = $('.sidebar-search-results');
+            const $resultsGroup = $('.sidebar-search-results .list-group');
+            const $widgetContainer = $('[data-widget="sidebar-search"]').parent();
+
+            // Asegurar clase dropdown-resultados en el contenedor
+            $resultsGroup.addClass('dropdown-resultados');
+
+            // 1. Si el buscador está vacío: ocultar dropdown y restaurar menú completo
+            if (busqueda === '') {
+                $('body').removeClass('sidebar-is-searching');
+                $results.hide();
+                $resultsGroup.empty();
+                $widgetContainer.removeClass('sidebar-search-open');
+                $('[data-widget="sidebar-search"] .btn-sidebar i, .sidebar-search .btn i')
+                    .removeClass('fa-times')
+                    .addClass('fa-search');
+
+                // Restaurar menú original del sidebar (todos los elementos y categorías)
+                $('.nav-sidebar > li, .nav-sidebar .nav-item, .nav-sidebar .nav-header').show();
+                $('.nav-sidebar .nav-treeview').each(function() {
+                    const $parent = $(this).closest('.nav-item');
+                    if (!$parent.hasClass('menu-open')) {
+                        $(this).hide();
+                    } else {
+                        $(this).show();
+                    }
+                });
+                return;
+            }
+
+            // 2. Si hay texto: ocultar el menú de fondo para evitar ruido visual
+            $('body').addClass('sidebar-is-searching');
+            $('.nav-sidebar > li').not(':has([data-widget="sidebar-search"])').hide();
+
+            // Asegurar que el catálogo esté indexado
+            if (!catalogoSidebar || catalogoSidebar.length === 0) {
+                indexarCatalogoSidebar();
+            }
+
+            // 3. Filtrar en el catálogo completo de todos los niveles
+            let resultados = [];
+            let urlsAgregadas = new Set();
+
+            catalogoSidebar.forEach(function(item) {
+                const normTexto = normalizarTexto(item.texto);
+                const normCat = normalizarTexto(item.categoria);
+                const normPadre = normalizarTexto(item.padre);
+                const normHeader = normalizarTexto(item.header);
+                const normRuta = normalizarTexto(item.ruta);
+
+                const coincide = normTexto.includes(busqueda) || 
+                                 normCat.includes(busqueda) || 
+                                 normPadre.includes(busqueda) || 
+                                 normHeader.includes(busqueda) ||
+                                 normRuta.includes(busqueda);
+
+                if (coincide && !urlsAgregadas.has(item.ruta)) {
+                    urlsAgregadas.add(item.ruta);
+                    resultados.push(item);
+                }
+            });
+
+            // 4. Renderizar TODOS los resultados en el dropdown
+            $resultsGroup.empty();
+
+            if (resultados.length === 0) {
+                $resultsGroup.append(
+                    $('<div class="list-group-item search-not-found" />').html(
+                        '<div class="search-title">No se encontraron resultados</div>'
+                    )
+                );
+            } else {
+                resultados.forEach(function(resultado) {
+                    const $itemA = $('<a />', {
+                        href: resultado.ruta,
+                        class: 'list-group-item dropdown-item'
+                    });
+                    const $title = $('<div class="search-title" />').text(resultado.texto);
+                    const $cat = $('<div class="search-path" />').text(resultado.categoria.toUpperCase());
+
+                    $itemA.append($title).append($cat);
+                    $resultsGroup.append($itemA);
+                });
+            }
+
+            $results.show();
+            $widgetContainer.addClass('sidebar-search-open');
+            $('[data-widget="sidebar-search"] .btn-sidebar i, .sidebar-search .btn i')
+                .removeClass('fa-search')
+                .addClass('fa-times');
+        }
+
+        $(document).ready(function() {
+            indexarCatalogoSidebar();
+        });
+
+        $(document).on('keyup input search', '[data-widget="sidebar-search"] input, .form-control-sidebar, .sidebar-search input', function() {
+            ejecutarBusquedaSidebar($(this).val());
+        });
+
+        // Asegurar que al hacer clic en el botón de cerrar o limpiar se oculte el dropdown y se restaure el menú
+        $(document).on('click', '[data-widget="sidebar-search"] .btn-sidebar, .sidebar-search .btn', function() {
+            setTimeout(function() {
+                const $input = $('[data-widget="sidebar-search"] input, .form-control-sidebar, .sidebar-search input');
+                if (!$input.val() || $input.val().trim() === '') {
+                    $('body').removeClass('sidebar-is-searching');
+                    $('.sidebar-search-results').hide();
+                    $('.sidebar-search-results .list-group').empty();
+                    $('[data-widget="sidebar-search"]').parent().removeClass('sidebar-search-open');
+                    $('.nav-sidebar > li, .nav-sidebar .nav-item, .nav-sidebar .nav-header').show();
+                } else {
+                    $input.val('');
+                    ejecutarBusquedaSidebar('');
+                }
+            }, 50);
+        });
+    </script>
+
 </body>
 
 </html>

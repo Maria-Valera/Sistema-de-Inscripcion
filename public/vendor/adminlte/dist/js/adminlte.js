@@ -2186,12 +2186,12 @@
   var SELECTOR_SEARCH_RESULTS_GROUP = SELECTOR_SEARCH_RESULTS + " ." + CLASS_NAME_LIST_GROUP;
   var Default$4 = {
     arrowSign: '->',
-    minLength: 3,
+    minLength: 1,
     maxResults: 7,
-    highlightName: true,
+    highlightName: false,
     highlightPath: false,
-    highlightClass: 'text-light',
-    notFoundText: 'No element found!'
+    highlightClass: '',
+    notFoundText: 'No se encontraron resultados'
   };
   var SearchItems = [];
   /**
@@ -2228,42 +2228,14 @@
         }));
       }
 
-      this._addNotFound();
-
       $__default["default"](SELECTOR_SIDEBAR).children().each(function (i, child) {
         _this._parseItem(child);
       });
     };
 
     _proto.search = function search() {
-      var _this2 = this;
-
-      var searchValue = $__default["default"](SELECTOR_SEARCH_INPUT$1).val().toLowerCase();
-
-      if (searchValue.length < this.options.minLength) {
-        $__default["default"](SELECTOR_SEARCH_RESULTS_GROUP).empty();
-
-        this._addNotFound();
-
-        this.close();
-        return;
-      }
-
-      var searchResults = SearchItems.filter(function (item) {
-        return item.name.toLowerCase().includes(searchValue);
-      });
-      var endResults = $__default["default"](searchResults.slice(0, this.options.maxResults));
-      $__default["default"](SELECTOR_SEARCH_RESULTS_GROUP).empty();
-
-      if (endResults.length === 0) {
-        this._addNotFound();
-      } else {
-        endResults.each(function (i, result) {
-          $__default["default"](SELECTOR_SEARCH_RESULTS_GROUP).append(_this2._renderItem(escape(result.name), encodeURI(result.link), result.path));
-        });
-      }
-
-      this.open();
+      // Búsqueda delegada al motor multinivel completo en master.blade.php
+      return;
     };
 
     _proto.open = function open() {
@@ -2320,39 +2292,21 @@
     };
 
     _proto._renderItem = function _renderItem(name, link, path) {
-      var _this4 = this;
-
       path = path.join(" " + this.options.arrowSign + " ");
       name = unescape(name);
       link = decodeURI(link);
 
-      if (this.options.highlightName || this.options.highlightPath) {
-        var searchValue = $__default["default"](SELECTOR_SEARCH_INPUT$1).val().toLowerCase();
-        var regExp = new RegExp(searchValue, 'gi');
-
-        if (this.options.highlightName) {
-          name = name.replace(regExp, function (str) {
-            return "<strong class=\"" + _this4.options.highlightClass + "\">" + str + "</strong>";
-          });
-        }
-
-        if (this.options.highlightPath) {
-          path = path.replace(regExp, function (str) {
-            return "<strong class=\"" + _this4.options.highlightClass + "\">" + str + "</strong>";
-          });
-        }
-      }
-
+      var isNotFound = (link === '#');
       var groupItemElement = $__default["default"]('<a/>', {
         href: decodeURIComponent(link),
-        class: 'list-group-item'
+        class: 'list-group-item' + (isNotFound ? ' search-not-found' : '')
       });
       var searchTitleElement = $__default["default"]('<div/>', {
         class: 'search-title'
-      }).html(name);
+      }).text(name);
       var searchPathElement = $__default["default"]('<div/>', {
         class: 'search-path'
-      }).html(path);
+      }).text(path);
       groupItemElement.append(searchTitleElement).append(searchPathElement);
       return groupItemElement;
     };
