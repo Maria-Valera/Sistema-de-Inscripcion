@@ -309,10 +309,13 @@
 }
 
 .modal-sidebar-header i {
+    color: white !important;
     font-size: 1rem;
 }
 
-.modal-sidebar-header h5 {
+.modal-sidebar-header h5,
+.modal-sidebar-header h6 {
+    color: white !important;
     margin: 0;
     font-weight: 600;
     font-size: 0.875rem;

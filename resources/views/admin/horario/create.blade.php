@@ -121,6 +121,39 @@
             border-color: rgba(79, 70, 229, 0.45) !important;
         }
 
+        /* Variantes de color pastel con borde coordinado para las tarjetas de docentes */
+        .drop-zone .assigned-docente.card-pastel-blue {
+            background-color: #EEF2FF !important;
+            color: #312E81 !important;
+            border: 1px solid #C7D2FE !important;
+        }
+        .drop-zone .assigned-docente.card-pastel-purple {
+            background-color: #F5F3FF !important;
+            color: #4C1D95 !important;
+            border: 1px solid #DDD6FE !important;
+        }
+        .drop-zone .assigned-docente.card-pastel-green {
+            background-color: #ECFDF5 !important;
+            color: #064E3B !important;
+            border: 1px solid #A7F3D0 !important;
+        }
+        .drop-zone .assigned-docente.card-pastel-orange,
+        .drop-zone .assigned-docente.card-pastel-yellow {
+            background-color: #FFF7ED !important;
+            color: #7C2D12 !important;
+            border: 1px solid #FED7AA !important;
+        }
+        .drop-zone .assigned-docente.card-pastel-pink {
+            background-color: #FDF2F8 !important;
+            color: #831843 !important;
+            border: 1px solid #FBCFE8 !important;
+        }
+        .drop-zone .assigned-docente.card-pastel-teal {
+            background-color: #F0FDFA !important;
+            color: #134E4A !important;
+            border: 1px solid #99F6E4 !important;
+        }
+
         .drop-zone .assigned-docente .adm-mini {
             display: flex;
             align-items: center;
@@ -2104,10 +2137,23 @@
                         const esReservada = Array.isArray(bloquesReservados) && bloquesReservados.some(r => Number(r.dia) === numDia && Number(r.bloque) === numBloque);
 
                         if (esReservada) {
-                            td.className = 'drop-zone celda-reservada text-center align-middle';
-                            td.style.backgroundColor = '#f1f5f9';
+                            td.className = 'drop-zone celda-reservada';
+                            td.style.backgroundColor = '#f8fafc';
                             td.style.cursor = 'not-allowed';
-                            td.innerHTML = '<span class="badge bg-secondary" style="background-color: #94a3b8 !important; font-size: 0.8rem; padding: 0.35rem 0.65rem;"><i class="fas fa-ban me-1"></i>Reservado</span>';
+                            td.style.padding = '0.35rem';
+                            td.style.verticalAlign = 'top';
+                            td.style.boxSizing = 'border-box';
+                            td.style.overflow = 'hidden';
+                            td.innerHTML = `
+                                <div class="assigned-docente" style="background-color: #f1f5f9 !important; color: #334155 !important; border: 1px solid #cbd5e1 !important; border-radius: 6px !important; padding: 6px 8px !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; cursor: not-allowed !important;">
+                                    <div style="font-weight: 700; font-size: 11px; line-height: 1.25; color: #1e293b; word-break: break-word;">
+                                        <i class="fas fa-shapes me-1 text-secondary" style="font-size: 10px;"></i>Grupo de Recreación
+                                    </div>
+                                    <div style="font-size: 9.5px; color: #64748b; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                        Grupos Estables
+                                    </div>
+                                </div>
+                            `;
                             tr.appendChild(td);
                             return;
                         }
@@ -2303,6 +2349,7 @@
                     aulaHtml = `
                         <select class="pildora-selector" id="aula-local-${uid}"
                                 data-key="${key}" data-index="${index}"
+                                data-aula-actual="${asignacion.aulaId || ''}"
                                 onchange="asignarAulaLocal(this)" ${!esEspecializada ? 'disabled' : ''}>
                             ${opciones}
                         </select>`;
@@ -2324,7 +2371,7 @@
                 const clasePastelLocal = obtenerClasePastel(asignacion.docenteId || asignacion.id, asignacion.nombre);
 
                 return `
-                    <div class="assigned-docente${fijadaClsLocal}" ${draggableAttrLocal} data-fijada="${esFijadaLocal}">
+                    <div class="assigned-docente${fijadaClsLocal} ${clasePastelLocal}" ${draggableAttrLocal} data-fijada="${esFijadaLocal}">
                         <div class="adm-mini event-card ${clasePastelLocal}" style="padding: 8px 10px; border-radius: 8px; border: none; margin-bottom: 4px; cursor: pointer; transition: all 0.2s;">
                             <div style="font-weight: 600; color: inherit; font-size: 13px; margin-bottom: 2px; line-height: 1.25;">
                                 ${asignacion.nombre}
@@ -2405,7 +2452,7 @@
                 const clasePastel = obtenerClasePastel(docenteIdRef, docenteNombre);
 
                 return `
-                    <div class="assigned-docente${fijadaCls}" ${draggableAttr} data-asignacion-id="${asignacionId}" data-fijada="${esFijada}">
+                    <div class="assigned-docente${fijadaCls} ${clasePastel}" ${draggableAttr} data-asignacion-id="${asignacionId}" data-fijada="${esFijada}">
                         <div class="adm-mini event-card ${clasePastel}" style="padding: 8px 10px; border-radius: 8px; border: none; margin-bottom: 4px; cursor: pointer; transition: all 0.2s;">
                             <div style="font-weight: 600; color: inherit; font-size: 13px; margin-bottom: 2px; line-height: 1.25;">
                                 ${docenteNombre}
@@ -3218,8 +3265,63 @@
                 const key = selectElement.dataset.key;
                 const index = parseInt(selectElement.dataset.index, 10);
                 const arr = horarioAsignaciones[key];
+                const nuevaAulaId = selectElement.value;
+                const aulaAnterior = selectElement.dataset.aulaActual || '';
+                const errorContainer = selectElement.parentElement.querySelector('.aula-error-message');
+
+                if (!nuevaAulaId) {
+                    if (Array.isArray(arr) && arr[index]) {
+                        arr[index].aulaId = '';
+                        selectElement.dataset.aulaActual = '';
+                    }
+                    if (errorContainer) {
+                        errorContainer.textContent = '';
+                        errorContainer.classList.remove('visible');
+                    }
+                    return;
+                }
+
+                const [diaStr, bloqueStr] = key.split('-');
+                const numDia = parseInt(diaStr, 10);
+                const numBloque = parseInt(bloqueStr, 10);
+
+                // 1. Validar si otra asignación local en este mismo día y bloque ya tiene esta aula
+                let ocupadaLocal = false;
+                if (Array.isArray(arr)) {
+                    ocupadaLocal = arr.some((item, i) => i !== index && String(item.aulaId) === String(nuevaAulaId));
+                }
+
+                // 2. Validar si en horarioData (persistidas) ya está ocupada en este día y bloque
+                let ocupadaPersistida = false;
+                if (Array.isArray(horarioData)) {
+                    ocupadaPersistida = horarioData.some(h => 
+                        Number(h.dia) === numDia && 
+                        Number(h.bloque) === numBloque && 
+                        String(h.aula_id) === String(nuevaAulaId)
+                    );
+                }
+
+                if (ocupadaLocal || ocupadaPersistida) {
+                    const aulaNombre = selectElement.options[selectElement.selectedIndex]?.text || 'Aula';
+                    const msg = `El aula ${aulaNombre} ya está ocupada en este bloque (Día ${numDia}, Bloque ${numBloque})`;
+                    if (errorContainer) {
+                        errorContainer.textContent = msg;
+                        errorContainer.classList.add('visible');
+                    }
+                    mostrarNotificacion(msg, 'error');
+                    // Revertir selección
+                    selectElement.value = aulaAnterior;
+                    return;
+                }
+
+                if (errorContainer) {
+                    errorContainer.textContent = '';
+                    errorContainer.classList.remove('visible');
+                }
+
                 if (Array.isArray(arr) && arr[index]) {
-                    arr[index].aulaId = selectElement.value;
+                    arr[index].aulaId = nuevaAulaId;
+                    selectElement.dataset.aulaActual = nuevaAulaId;
                     mostrarNotificacion('Aula asignada correctamente', 'success');
                 }
             };
@@ -3333,6 +3435,52 @@
                     });
                 });
 
+                // Validar colisiones antes de enviar al backend
+                const aulasOcupadasCheck = {};
+                const docentesOcupadosCheck = {};
+                const seccionesOcupadasCheck = {};
+
+                for (const asig of asignacionesParaGuardar) {
+                    const dia = asig.dia;
+                    const bloque = asig.bloque;
+
+                    // Validar colisión de aula
+                    if (asig.aula_id && asig.aula_id > 0) {
+                        const slotAula = `${dia}-${bloque}-${asig.aula_id}`;
+                        if (aulasOcupadasCheck[slotAula]) {
+                            const aulaSelectGlobal = document.getElementById('aula');
+                            let nomAula = `Aula ID ${asig.aula_id}`;
+                            if (aulaSelectGlobal) {
+                                const opt = Array.from(aulaSelectGlobal.options).find(o => o.value == asig.aula_id);
+                                if (opt) nomAula = opt.text;
+                            }
+                            mostrarNotificacion(`Conflicto de aula: Hay dos o más clases asignadas a ${nomAula} en el Día ${dia}, Bloque ${bloque}. Por favor corrige la colisión antes de guardar.`, 'error');
+                            return;
+                        }
+                        aulasOcupadasCheck[slotAula] = true;
+                    }
+
+                    // Validar colisión de docente
+                    if (asig.docente_id && asig.docente_id > 0) {
+                        const slotDocente = `${dia}-${bloque}-${asig.docente_id}`;
+                        if (docentesOcupadosCheck[slotDocente]) {
+                            mostrarNotificacion(`Conflicto de docente: El mismo docente tiene más de una clase asignada en el Día ${dia}, Bloque ${bloque}.`, 'error');
+                            return;
+                        }
+                        docentesOcupadosCheck[slotDocente] = true;
+                    }
+
+                    // Validar colisión de sección
+                    if (asig.seccion_id && asig.seccion_id > 0) {
+                        const slotSec = `${dia}-${bloque}-${asig.seccion_id}`;
+                        if (seccionesOcupadasCheck[slotSec]) {
+                            mostrarNotificacion(`Conflicto de sección: La misma sección tiene más de una clase asignada en el Día ${dia}, Bloque ${bloque}.`, 'error');
+                            return;
+                        }
+                        seccionesOcupadasCheck[slotSec] = true;
+                    }
+                }
+
                 // Mostrar indicador de carga
                 const btn = this;
                 const originalText = btn.innerHTML;
@@ -3365,7 +3513,7 @@
                         mostrarNotificacion(data.mensaje, 'success');
                         window.location.href = "{{ route('admin.horario.index') }}";
                     } else {
-                        mostrarNotificacion(data.mensaje, 'warning');
+                        mostrarNotificacion(data.error || data.mensaje || 'Conflictos detectados al guardar', 'error');
                         console.error('Errores al guardar:', data.errores);
                     }
 
@@ -3383,6 +3531,7 @@
             window.actualizarAula = async function(selectElement) {
                 const asignacionId = selectElement.dataset.asignacionId;
                 const nuevaAulaId = selectElement.value;
+                const aulaAnterior = selectElement.dataset.aulaActual || '';
                 const errorContainer = selectElement.parentElement.querySelector('.aula-error-message');
 
                 if (!nuevaAulaId) {
@@ -3411,10 +3560,20 @@
                         errorContainer.textContent = errMsg;
                         errorContainer.classList.add('visible');
                         mostrarNotificacion(errMsg, 'error');
+                        selectElement.value = aulaAnterior;
                         return;
                     }
 
-                    // Success: actualizar visualmente
+                    // Success: actualizar visualmente y datos en memoria
+                    selectElement.dataset.aulaActual = nuevaAulaId;
+                    if (Array.isArray(horarioData)) {
+                        const idx = horarioData.findIndex(h => h.id == asignacionId);
+                        if (idx !== -1) {
+                            horarioData[idx].aula_id = nuevaAulaId;
+                            horarioData[idx].aula_nombre = selectElement.options[selectElement.selectedIndex]?.text || '';
+                        }
+                    }
+
                     errorContainer.classList.remove('visible');
                     mostrarNotificacion('Aula actualizada correctamente', 'success');
 
@@ -3422,6 +3581,7 @@
                     console.error('Error al actualizar aula:', error);
                     errorContainer.textContent = 'Error de conexión al servidor';
                     errorContainer.classList.add('visible');
+                    selectElement.value = aulaAnterior;
                     mostrarNotificacion('Error de conexión al servidor', 'error');
                 } finally {
                     ocultarPantallaCarga();

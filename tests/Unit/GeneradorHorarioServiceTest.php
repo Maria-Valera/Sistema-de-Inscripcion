@@ -1204,6 +1204,175 @@ class GeneradorHorarioServiceTest extends TestCase
         $martesCount = HorarioAsignacion::where('carga_academica_id', $carga->id)->where('dia', 2)->count();
         $this->assertEquals(1, $martesCount, "No debe haberse asignado otro bloque el Martes porque ya tenía la clase fijada ese día.");
     }
+
+    public function test_generador_no_duplica_aula_regular_compartida(): void
+    {
+        $anio = AnioEscolar::create([
+            'inicio_anio_escolar' => now()->toDateString(),
+            'cierre_anio_escolar' => now()->addYear()->toDateString(),
+            'status' => 'Activo',
+        ]);
+        ConfiguracionHorario::create([
+            'hora_inicio' => '07:00:00',
+            'numero_bloques' => 4,
+            'duracion_bloque_min' => 45,
+            'minutos_entre_bloques' => 0,
+        ]);
+
+        $aulaCompartida = Aula::create([
+            'nombre_aula' => 'Aula Compartida 101',
+            'tipo_aula' => Aula::TIPO_REGULAR,
+            'capacidad_maxima' => 40,
+            'status' => 1,
+        ]);
+
+        $grado = Grado::create(['numero_grado' => '1', 'capacidad_max' => 30, 'min_seccion' => 1, 'max_seccion' => 2, 'status' => 1]);
+        $secA = Seccion::create(['nombre' => 'A', 'grado_id' => $grado->id, 'cantidad_actual' => 20, 'status' => 1]);
+        $secB = Seccion::create(['nombre' => 'B', 'grado_id' => $grado->id, 'cantidad_actual' => 20, 'status' => 1]);
+
+        \App\Models\seccion_aula::create(['id_seccion' => $secA->id, 'id_aula' => $aulaCompartida->id_aula, 'status' => 1]);
+        \App\Models\seccion_aula::create(['id_seccion' => $secB->id, 'id_aula' => $aulaCompartida->id_aula, 'status' => 1]);
+
+        $doc1 = $this->crearDocentePrueba('Docente 1', 36);
+        $doc2 = $this->crearDocentePrueba('Docente 2', 36);
+
+        $materiaA = AreaFormacion::create(['nombre_area_formacion' => 'Historia A', 'codigo_area' => 'HIS-A', 'siglas' => 'HA', 'bloques_semanales' => 2, 'status' => 1]);
+        $materiaB = AreaFormacion::create(['nombre_area_formacion' => 'Geografía B', 'codigo_area' => 'GEO-B', 'siglas' => 'GB', 'bloques_semanales' => 2, 'status' => 1]);
+
+        $cal = CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anio->id]);
+        $gsA = GradoSeccion::firstOrCreate(['grado_id' => $grado->id, 'seccion_id' => $secA->id]);
+        $gsB = GradoSeccion::firstOrCreate(['grado_id' => $grado->id, 'seccion_id' => $secB->id]);
+
+        CargaAcademica::create(['calendario_academico_id' => $cal->id, 'docente_id' => $doc1->id, 'tipo' => 'area', 'area_formacion_id' => $materiaA->id, 'grado_seccion_id' => $gsA->id]);
+        CargaAcademica::create(['calendario_academico_id' => $cal->id, 'docente_id' => $doc2->id, 'tipo' => 'area', 'area_formacion_id' => $materiaB->id, 'grado_seccion_id' => $gsB->id]);
+
+        $resultado = $this->service->generar($anio->id, totalDias: 5, totalBloques: 4);
+
+        $this->assertEmpty($resultado['conflictos'], 'Todas las clases debieron asignarse sin conflicto');
+
+        // Verificar que no existen 2 clases con la misma aula_id en el mismo (dia, bloque)
+        $choques = HorarioAsignacion::where('anio_escolar_id', $anio->id)
+            ->where('aula_id', $aulaCompartida->id_aula)
+            ->selectRaw('dia, bloque, COUNT(*) as total')
+            ->groupBy('dia', 'bloque')
+            ->havingRaw('COUNT(*) > 1')
+            ->get();
+
+        $this->assertCount(0, $choques, 'No debe haber choques en el aula regular compartida.');
+    }
+
+    public function test_generador_marca_aula_ocupada_en_resultado(): void
+    {
+        $anio = AnioEscolar::create([
+            'inicio_anio_escolar' => now()->toDateString(),
+            'cierre_anio_escolar' => now()->addYear()->toDateString(),
+            'status' => 'Activo',
+        ]);
+        ConfiguracionHorario::create([
+            'hora_inicio' => '07:00:00',
+            'numero_bloques' => 2,
+            'duracion_bloque_min' => 45,
+            'minutos_entre_bloques' => 0,
+        ]);
+
+        $aulaCompartida = Aula::create([
+            'nombre_aula' => 'Aula Minima',
+            'tipo_aula' => Aula::TIPO_REGULAR,
+            'capacidad_maxima' => 40,
+            'status' => 1,
+        ]);
+
+        $grado = Grado::create(['numero_grado' => '1', 'capacidad_max' => 30, 'min_seccion' => 1, 'max_seccion' => 2, 'status' => 1]);
+        $secA = Seccion::create(['nombre' => 'A', 'grado_id' => $grado->id, 'cantidad_actual' => 20, 'status' => 1]);
+        $secB = Seccion::create(['nombre' => 'B', 'grado_id' => $grado->id, 'cantidad_actual' => 20, 'status' => 1]);
+
+        \App\Models\seccion_aula::create(['id_seccion' => $secA->id, 'id_aula' => $aulaCompartida->id_aula, 'status' => 1]);
+        \App\Models\seccion_aula::create(['id_seccion' => $secB->id, 'id_aula' => $aulaCompartida->id_aula, 'status' => 1]);
+
+        $doc1 = $this->crearDocentePrueba('Docente M1', 36);
+        $doc2 = $this->crearDocentePrueba('Docente M2', 36);
+
+        // En 1 solo día con 2 bloques: el aula compartida solo tiene 2 celdas disponibles.
+        // Pero secA pide 2 bloques y secB pide 1 bloque (total demanda 3 > 2 oferta).
+        $materiaA = AreaFormacion::create(['nombre_area_formacion' => 'Materia X', 'codigo_area' => 'MAT-X', 'siglas' => 'MX', 'bloques_semanales' => 2, 'status' => 1]);
+        $materiaB = AreaFormacion::create(['nombre_area_formacion' => 'Materia Y', 'codigo_area' => 'MAT-Y', 'siglas' => 'MY', 'bloques_semanales' => 1, 'status' => 1]);
+
+        $cal = CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anio->id]);
+        $gsA = GradoSeccion::firstOrCreate(['grado_id' => $grado->id, 'seccion_id' => $secA->id]);
+        $gsB = GradoSeccion::firstOrCreate(['grado_id' => $grado->id, 'seccion_id' => $secB->id]);
+
+        CargaAcademica::create(['calendario_academico_id' => $cal->id, 'docente_id' => $doc1->id, 'tipo' => 'area', 'area_formacion_id' => $materiaA->id, 'grado_seccion_id' => $gsA->id]);
+        CargaAcademica::create(['calendario_academico_id' => $cal->id, 'docente_id' => $doc2->id, 'tipo' => 'area', 'area_formacion_id' => $materiaB->id, 'grado_seccion_id' => $gsB->id]);
+
+        $resultado = $this->service->generar($anio->id, totalDias: 1, totalBloques: 2);
+
+        $this->assertArrayHasKey('aulas_regulares_ocupadas', $resultado);
+        $this->assertArrayHasKey('conflictos_aula', $resultado);
+        $this->assertNotEmpty($resultado['conflictos_aula'], 'Debe registrar conflicto de aula ocupada al agotarse los bloques del aula.');
+        $this->assertEquals('aula_ocupada', $resultado['conflictos_aula'][0]['tipo_conflicto']);
+    }
+
+    public function test_generador_respeta_aulas_especializadas(): void
+    {
+        $anio = AnioEscolar::create([
+            'inicio_anio_escolar' => now()->toDateString(),
+            'cierre_anio_escolar' => now()->addYear()->toDateString(),
+            'status' => 'Activo',
+        ]);
+        ConfiguracionHorario::create([
+            'hora_inicio' => '07:00:00',
+            'numero_bloques' => 4,
+            'duracion_bloque_min' => 45,
+            'minutos_entre_bloques' => 0,
+        ]);
+
+        $lab = Aula::create([
+            'nombre_aula' => 'Laboratorio Especial 1',
+            'tipo_aula' => 'Laboratorio',
+            'capacidad_maxima' => 35,
+            'status' => 1,
+        ]);
+        $aulaReg = Aula::create([
+            'nombre_aula' => 'Aula Reg 1',
+            'tipo_aula' => Aula::TIPO_REGULAR,
+            'capacidad_maxima' => 35,
+            'status' => 1,
+        ]);
+
+        $grado = Grado::create(['numero_grado' => '1', 'capacidad_max' => 30, 'min_seccion' => 1, 'max_seccion' => 1, 'status' => 1]);
+        $sec = Seccion::create(['nombre' => 'A', 'grado_id' => $grado->id, 'cantidad_actual' => 20, 'status' => 1]);
+        \App\Models\seccion_aula::create(['id_seccion' => $sec->id, 'id_aula' => $aulaReg->id_aula, 'status' => 1]);
+
+        $doc = $this->crearDocentePrueba('Docente Lab', 36);
+        $materiaLab = AreaFormacion::create([
+            'nombre_area_formacion' => 'Química Lab',
+            'codigo_area' => 'QUI-L',
+            'siglas' => 'QL',
+            'bloques_semanales' => 2,
+            'aula_id' => $lab->id_aula,
+            'status' => 1,
+        ]);
+
+        $cal = CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anio->id]);
+        $gs = GradoSeccion::firstOrCreate(['grado_id' => $grado->id, 'seccion_id' => $sec->id]);
+
+        CargaAcademica::create([
+            'calendario_academico_id' => $cal->id,
+            'docente_id' => $doc->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $materiaLab->id,
+            'grado_seccion_id' => $gs->id,
+        ]);
+
+        $resultado = $this->service->generar($anio->id, totalDias: 5, totalBloques: 4);
+
+        $this->assertEmpty($resultado['conflictos']);
+        $asignaciones = HorarioAsignacion::where('anio_escolar_id', $anio->id)->get();
+        $this->assertCount(2, $asignaciones);
+        foreach ($asignaciones as $asig) {
+            $this->assertEquals($lab->id_aula, $asig->aula_id, 'La materia especializada debe asignarse al laboratorio.');
+        }
+    }
 }
 
 

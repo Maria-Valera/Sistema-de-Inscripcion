@@ -1296,4 +1296,98 @@ class HorarioCreateTest extends TestCase
             'bloque' => 3,
         ]);
     }
+
+    /**
+     * Verifica que guardar asignaciones rechace dos clases distintas asignadas a la misma aula en el mismo bloque.
+     */
+    public function test_guardar_asignaciones_rechaza_colision_de_aula_en_mismo_bloque(): void
+    {
+        $admin = $this->crearAdmin();
+
+        $anio = AnioEscolar::create([
+            'inicio_anio_escolar' => '2026-09-15',
+            'cierre_anio_escolar' => '2027-07-15',
+            'status' => 'Activo',
+        ]);
+
+        $tipoDocId = \DB::table('tipo_documentos')->insertGetId(['nombre' => 'CI-Aula', 'status' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $generoId = \DB::table('generos')->insertGetId(['genero' => 'M', 'status' => 1, 'created_at' => now(), 'updated_at' => now()]);
+
+        $p1 = Persona::create(['primer_nombre' => 'Docente', 'primer_apellido' => 'Uno', 'tipo_documento_id' => $tipoDocId, 'numero_documento' => 'V55111222', 'fecha_nacimiento' => '1985-01-01', 'genero_id' => $generoId, 'status' => true]);
+        $docente1 = Docente::create(['persona_id' => $p1->id, 'status' => true]);
+
+        $p2 = Persona::create(['primer_nombre' => 'Docente', 'primer_apellido' => 'Dos', 'tipo_documento_id' => $tipoDocId, 'numero_documento' => 'V55111333', 'fecha_nacimiento' => '1987-01-01', 'genero_id' => $generoId, 'status' => true]);
+        $docente2 = Docente::create(['persona_id' => $p2->id, 'status' => true]);
+
+        $grado = Grado::create(['numero_grado' => '1', 'capacidad_max' => 35, 'min_seccion' => 1, 'max_seccion' => 3, 'status' => true]);
+        $seccionA = Seccion::create(['nombre' => 'A', 'grado_id' => $grado->id, 'cantidad_actual' => 20, 'status' => true]);
+        $seccionB = Seccion::create(['nombre' => 'B', 'grado_id' => $grado->id, 'cantidad_actual' => 20, 'status' => true]);
+
+        $aulaCompartida = Aula::create(['nombre_aula' => 'Laboratorio Test', 'tipo_aula' => 'Laboratorio', 'capacidad_maxima' => 40, 'status' => true]);
+
+        $area1 = AreaFormacion::create(['nombre_area_formacion' => 'Arte', 'codigo_area' => 'ART-1', 'siglas' => 'ART', 'bloques_semanales' => 2, 'aula_id' => $aulaCompartida->id_aula, 'status' => true]);
+        $area2 = AreaFormacion::create(['nombre_area_formacion' => 'Biología', 'codigo_area' => 'BIO-1', 'siglas' => 'BIO', 'bloques_semanales' => 2, 'aula_id' => $aulaCompartida->id_aula, 'status' => true]);
+
+        $cal = CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anio->id]);
+        $gsA = GradoSeccion::firstOrCreate(['grado_id' => $grado->id, 'seccion_id' => $seccionA->id]);
+        $gsB = GradoSeccion::firstOrCreate(['grado_id' => $grado->id, 'seccion_id' => $seccionB->id]);
+
+        $carga1 = CargaAcademica::create([
+            'calendario_academico_id' => $cal->id,
+            'docente_id' => $docente1->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $area1->id,
+            'grado_seccion_id' => $gsA->id,
+        ]);
+
+        $carga2 = CargaAcademica::create([
+            'calendario_academico_id' => $cal->id,
+            'docente_id' => $docente2->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $area2->id,
+            'grado_seccion_id' => $gsB->id,
+        ]);
+
+        \DB::table('dias_semana')->insert([
+            ['id' => 3, 'nombre_dia' => 'Miércoles', 'status' => 1]
+        ]);
+        \DB::table('bloque_horarios')->insert(['id' => 4, 'hora_inicio' => '09:30:00', 'hora_fin' => '10:15:00', 'status' => 1]);
+
+        // Intentar guardar ambas clases en la MISMA aula en Día 3, Bloque 4
+        $response = $this->actingAs($admin)->postJson('/api/horario/guardar-asignaciones', [
+            'anio_escolar_id' => $anio->id,
+            'asignaciones' => [
+                [
+                    'carga_academica_id' => $carga1->id,
+                    'aula_id' => $aulaCompartida->id_aula,
+                    'dia' => 3,
+                    'bloque' => 4,
+                    'fijada' => false,
+                ],
+                [
+                    'carga_academica_id' => $carga2->id,
+                    'aula_id' => $aulaCompartida->id_aula,
+                    'dia' => 3,
+                    'bloque' => 4,
+                    'fijada' => false,
+                ]
+            ],
+        ]);
+
+        $response->assertStatus(207);
+        $response->assertJson([
+            'success' => false,
+            'guardadas' => 1,
+        ]);
+        $this->assertStringContainsString('ya está ocupada', $response->json('errores.0.error'));
+
+        // Verificar que solo se guardó 1 asignación en esa aula para ese bloque, nunca 2
+        $asignacionesEnAula = HorarioAsignacion::where('anio_escolar_id', $anio->id)
+            ->where('dia', 3)
+            ->where('bloque', 4)
+            ->where('aula_id', $aulaCompartida->id_aula)
+            ->count();
+
+        $this->assertEquals(1, $asignacionesEnAula);
+    }
 }
