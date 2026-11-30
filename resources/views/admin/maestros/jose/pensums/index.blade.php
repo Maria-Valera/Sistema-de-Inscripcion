@@ -5,9 +5,9 @@
 @section('title', 'Planes de Estudio (Pensums)')
 
 @section('content_header')
-    <div class="content-header-modern">
-        <div class="header-content">
-            <div class="header-title">
+    <div class="content-header-modern hero-header-modern">
+        <div class="header-content d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div class="header-title d-flex align-items-center gap-3">
                 <div class="icon-wrapper">
                     <i class="fas fa-graduation-cap"></i>
                 </div>
@@ -18,7 +18,7 @@
             </div>
 
             @can('pensums.gestionar')
-                <button type="button" class="btn-create" data-bs-toggle="modal" data-bs-target="#modalCrearPensum">
+                <button type="button" class="btn-hero-white" data-bs-toggle="modal" data-bs-target="#modalCrearPensum" title="Nuevo Plan de Estudio">
                     <i class="fas fa-plus"></i>
                     <span>Nuevo Plan</span>
                 </button>
@@ -33,17 +33,87 @@
     <link rel="stylesheet" href="{{ asset('css/pagination.css') }}">
     <link rel="stylesheet" href="{{ asset('css/design-system.css') }}?v={{ @filemtime(public_path('css/design-system.css')) }}">
     <style>
+        /* Hero Header Azul Institucional */
+        .hero-header-modern {
+            background: linear-gradient(135deg, #4A6FC1 0%, #3B5BA5 100%) !important;
+            border: none !important;
+            border-radius: 14px !important;
+            box-shadow: 0 4px 14px rgba(74, 111, 193, 0.25) !important;
+            padding: 1.25rem 1.5rem !important;
+            margin-bottom: 1.5rem !important;
+            color: #FFFFFF !important;
+        }
+        .hero-header-modern .icon-wrapper {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.2) !important;
+            color: #FFFFFF !important;
+            border: 1px solid rgba(255, 255, 255, 0.25) !important;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            flex-shrink: 0;
+            box-shadow: none !important;
+        }
+        .hero-header-modern .icon-wrapper i {
+            color: #FFFFFF !important;
+        }
+        .hero-header-modern .title-main {
+            color: #FFFFFF !important;
+            font-size: 1.45rem !important;
+            font-weight: 700 !important;
+            margin: 0 !important;
+            line-height: 1.25 !important;
+        }
+        .hero-header-modern .title-subtitle {
+            color: rgba(255, 255, 255, 0.9) !important;
+            font-size: 0.88rem !important;
+            margin: 0.25rem 0 0 0 !important;
+            line-height: 1.35 !important;
+        }
+        .btn-hero-white {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 0.5rem !important;
+            background-color: #FFFFFF !important;
+            color: #4A6FC1 !important;
+            border: 1px solid #FFFFFF !important;
+            padding: 0.55rem 1.15rem !important;
+            border-radius: 8px !important;
+            font-size: 0.9rem !important;
+            font-weight: 600 !important;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12) !important;
+            cursor: pointer !important;
+            transition: all 0.18s ease !important;
+            text-decoration: none !important;
+        }
+        .btn-hero-white i {
+            color: #4A6FC1 !important;
+        }
+        .btn-hero-white:hover {
+            background-color: #F8FAFC !important;
+            color: #37549A !important;
+            border-color: #F8FAFC !important;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18) !important;
+        }
+        .btn-hero-white:hover i {
+            color: #37549A !important;
+        }
+
         .badge-codigo-plan {
             background-color: #EFF6FF;
             color: #1E3A8A;
             border: 1px solid #DBEAFE;
             font-weight: 600;
-            padding: 0.3rem 0.65rem;
-            border-radius: 6px;
-            font-size: 0.85rem;
+            padding: 4px 12px;
+            border-radius: 50px;
+            font-size: 12px;
             display: inline-flex;
             align-items: center;
-            gap: 0.35rem;
+            gap: 6px;
             letter-spacing: 0.5px;
         }
         .badge-codigo-plan i {
@@ -55,12 +125,12 @@
             color: #065F46;
             border: 1px solid #A7F3D0;
             font-weight: 600;
-            padding: 0.25rem 0.55rem;
-            border-radius: 6px;
-            font-size: 0.8rem;
+            padding: 4px 12px;
+            border-radius: 50px;
+            font-size: 12px;
             display: inline-flex;
             align-items: center;
-            gap: 0.35rem;
+            gap: 6px;
         }
         .badge-vigente i {
             color: #059669;
@@ -70,13 +140,13 @@
             background-color: #F1F5F9;
             color: #475569;
             border: 1px solid #CBD5E1;
-            font-weight: 500;
-            padding: 0.25rem 0.55rem;
-            border-radius: 6px;
-            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 4px 12px;
+            border-radius: 50px;
+            font-size: 12px;
             display: inline-flex;
             align-items: center;
-            gap: 0.35rem;
+            gap: 6px;
         }
         .badge-historico i {
             font-size: 0.72rem;
@@ -168,6 +238,30 @@
             box-shadow: 0 0 0 3px rgba(74, 111, 193, 0.1) !important;
             outline: none !important;
         }
+        .card-footer-modern {
+            background-color: #FFFFFF !important;
+            border-top: 1px solid #F1F5F9 !important;
+            border-bottom-left-radius: 14px;
+            border-bottom-right-radius: 14px;
+            box-shadow: none !important;
+        }
+        .card-footer-modern .pagination-info {
+            background: transparent !important;
+            border: none !important;
+            border-radius: 0 !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            color: #64748B !important;
+            font-size: 0.85rem !important;
+            font-weight: 500 !important;
+            box-shadow: none !important;
+        }
+        .card-footer-modern .pagination-info:hover {
+            background: transparent !important;
+        }
+        .card-footer-modern .pagination {
+            margin: 0 !important;
+        }
     </style>
 @stop
 
@@ -223,15 +317,16 @@
         @endif
 
         {{-- Tarjeta Principal con Filtros y Tabla --}}
-        <div class="card-modern">
-            <div class="card-header-modern">
-                <div class="header-left">
-                    <div class="header-icon">
+        <div class="card-modern shadow-sm" style="border: 1px solid #E2E8F0; border-radius: 14px; overflow: hidden; background: #FFFFFF;">
+            <div class="card-header-modern d-flex justify-content-between align-items-center flex-wrap gap-3">
+                <div class="header-left d-flex align-items-center gap-3">
+                    <div class="header-icon d-flex align-items-center justify-content-center"
+                         style="width: 40px; height: 40px; border-radius: 10px; background-color: #EFF6FF; color: #4A6FC1;">
                         <i class="fas fa-list-ul"></i>
                     </div>
                     <div>
-                        <h3>Planes Curriculares</h3>
-                        <p>{{ $pensums->total() }} planes registrados</p>
+                        <h3 class="fw-bold mb-0" style="font-size: 1.05rem; color: #1E293B;">Planes Curriculares</h3>
+                        <p class="text-muted mb-0" style="font-size: 0.82rem;">{{ $pensums->total() }} planes registrados</p>
                     </div>
                 </div>
 
@@ -449,15 +544,15 @@
                         </tbody>
                     </table>
                 </div>
+            </div>
 
-                {{-- Paginación y Resumen --}}
-                <div class="card-footer-modern d-flex justify-content-between align-items-center flex-wrap gap-2 px-4 py-3 mb-3">
-                    <div class="pagination-info text-start m-0">
-                        Mostrando {{ $pensums->firstItem() ?? 0 }} a {{ $pensums->lastItem() ?? 0 }} de {{ $pensums->total() }} planes
-                    </div>
-                    <div>
-                        {{ $pensums->links() }}
-                    </div>
+            {{-- Paginación y Resumen Integrada en el Fondo de la Tabla --}}
+            <div class="card-footer-modern d-flex justify-content-between align-items-center flex-wrap gap-2 px-4 py-3">
+                <div class="pagination-info text-start m-0">
+                    Mostrando {{ $pensums->firstItem() ?? 0 }} a {{ $pensums->lastItem() ?? 0 }} de {{ $pensums->total() }} planes
+                </div>
+                <div>
+                    {{ $pensums->links() }}
                 </div>
             </div>
         </div>

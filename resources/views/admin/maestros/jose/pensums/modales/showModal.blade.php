@@ -29,8 +29,8 @@
                     <div class="col-md-4">
                         <label class="text-muted fw-bold" style="font-size: 12px; letter-spacing: 0.4px;">CÓDIGO MPPE</label>
                         <div class="d-block mt-1">
-                            <span class="badge bg-primary-subtle text-primary fs-6"
-                                  style="background-color: #EFF6FF; color: #1E3A8A; border: 1px solid #DBEAFE; font-size: 0.95rem; font-weight: 600; padding: 0.35rem 0.65rem; border-radius: 6px; letter-spacing: 0.5px;">
+                            <span class="badge bg-primary-subtle text-primary"
+                                  style="background-color: #EFF6FF; color: #1E3A8A; border: 1px solid #DBEAFE; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px; letter-spacing: 0.5px;">
                                 # {{ $pensum->codigo }}
                             </span>
                         </div>
@@ -48,17 +48,17 @@
                         <div class="d-block mt-1">
                             @if($pensum->es_vigente)
                                 <span class="badge bg-success-subtle text-success"
-                                      style="background-color: #D1FAE5; color: #065F46; border: 1px solid #A7F3D0; font-size: 0.82rem; font-weight: 600; padding: 0.35rem 0.65rem; border-radius: 6px;">
+                                      style="background-color: #D1FAE5; color: #065F46; border: 1px solid #A7F3D0; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px;">
                                     <i class="fas fa-check-circle me-1"></i> Vigente (Desde {{ $pensum->anio_inicio }})
                                 </span>
                             @elseif(!empty($pensum->anio_fin))
                                 <span class="badge bg-secondary-subtle text-secondary"
-                                      style="background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; font-size: 0.82rem; font-weight: 500; padding: 0.35rem 0.65rem; border-radius: 6px;">
+                                      style="background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px;">
                                     <i class="fas fa-history me-1"></i> {{ $pensum->anio_inicio }} - {{ $pensum->anio_fin }}
                                 </span>
                             @else
                                 <span class="badge bg-secondary-subtle text-secondary"
-                                      style="background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; font-size: 0.82rem; font-weight: 500; padding: 0.35rem 0.65rem; border-radius: 6px;">
+                                      style="background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px;">
                                     <i class="fas fa-clock me-1"></i> Inactivo
                                 </span>
                             @endif
@@ -69,12 +69,12 @@
                         <div class="d-block mt-1">
                             @if($pensum->status)
                                 <span class="badge bg-success-subtle text-success"
-                                      style="background-color: #D1FAE5; color: #065F46; border: 1px solid #A7F3D0; font-size: 0.82rem; font-weight: 600; padding: 0.35rem 0.65rem; border-radius: 6px;">
+                                      style="background-color: #D1FAE5; color: #065F46; border: 1px solid #A7F3D0; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px;">
                                     <i class="fas fa-circle me-1" style="font-size: 0.55rem; vertical-align: middle;"></i> Activo
                                 </span>
                             @else
                                 <span class="badge bg-danger-subtle text-danger"
-                                      style="background-color: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; font-size: 0.82rem; font-weight: 600; padding: 0.35rem 0.65rem; border-radius: 6px;">
+                                      style="background-color: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px;">
                                     <i class="fas fa-circle me-1" style="font-size: 0.55rem; vertical-align: middle;"></i> Inactivo
                                 </span>
                             @endif

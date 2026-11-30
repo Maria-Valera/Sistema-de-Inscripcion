@@ -5,9 +5,9 @@
 @section('title', 'Reglas de Conversión entre Pensums')
 
 @section('content_header')
-    <div class="content-header-modern">
-        <div class="header-content">
-            <div class="header-title">
+    <div class="content-header-modern hero-header-modern">
+        <div class="header-content d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div class="header-title d-flex align-items-center gap-3">
                 <div class="icon-wrapper">
                     <i class="fas fa-exchange-alt"></i>
                 </div>
@@ -18,7 +18,7 @@
             </div>
 
             @can('conversion_reglas.gestionar')
-                <button type="button" class="btn-create" data-bs-toggle="modal" data-bs-target="#modalCrearRegla">
+                <button type="button" class="btn-hero-white" data-bs-toggle="modal" data-bs-target="#modalCrearRegla" title="Nueva Regla">
                     <i class="fas fa-plus"></i>
                     <span>Nueva Regla</span>
                 </button>
@@ -31,102 +31,177 @@
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
     <link rel="stylesheet" href="{{ asset('css/modal-styles.css') }}">
     <link rel="stylesheet" href="{{ asset('css/pagination.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/design-system.css') }}?v={{ @filemtime(public_path('css/design-system.css')) }}">
     <style>
-        .filter-panel {
-            background: #ffffff;
-            border-radius: 12px;
-            padding: 1rem 1.25rem;
-            margin-bottom: 1.25rem;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-            border: 1px solid #e5e7eb;
+        /* Hero Header Azul Institucional */
+        .hero-header-modern {
+            background: linear-gradient(135deg, #4A6FC1 0%, #3B5BA5 100%) !important;
+            border: none !important;
+            border-radius: 14px !important;
+            box-shadow: 0 4px 14px rgba(74, 111, 193, 0.25) !important;
+            padding: 1.25rem 1.5rem !important;
+            margin-bottom: 1.5rem !important;
+            color: #FFFFFF !important;
         }
-        .badge-regla-directa,
-        .badge-regla-promedio,
-        .badge-regla-exonerada,
-        .badge-regla-no-cuenta {
-            display: inline-flex !important;
+        .hero-header-modern .icon-wrapper {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.2) !important;
+            color: #FFFFFF !important;
+            border: 1px solid rgba(255, 255, 255, 0.25) !important;
+            display: inline-flex;
             align-items: center;
             justify-content: center;
-            white-space: nowrap !important;
-            gap: 0.45rem;
-            padding: 0.35rem 0.85rem;
-            border-radius: 20px;
-            font-size: 0.82rem;
-            font-weight: 600;
-            line-height: 1.2;
-            text-align: center;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+            font-size: 1.25rem;
+            flex-shrink: 0;
+            box-shadow: none !important;
         }
-        .badge-regla-directa {
-            background-color: #ecfdf5;
-            color: #065f46;
-            border: 1px solid #a7f3d0;
+        .hero-header-modern .icon-wrapper i {
+            color: #FFFFFF !important;
         }
-        .badge-regla-promedio {
-            background-color: #eff6ff;
-            color: #1e40af;
-            border: 1px solid #bfdbfe;
+        .hero-header-modern .title-main {
+            color: #FFFFFF !important;
+            font-size: 1.45rem !important;
+            font-weight: 700 !important;
+            margin: 0 !important;
+            line-height: 1.25 !important;
         }
-        .badge-regla-exonerada {
-            background-color: #fffbeb;
-            color: #92400e;
-            border: 1px solid #fde68a;
-            white-space: nowrap !important;
+        .hero-header-modern .title-subtitle {
+            color: rgba(255, 255, 255, 0.9) !important;
+            font-size: 0.88rem !important;
+            margin: 0.25rem 0 0 0 !important;
+            line-height: 1.35 !important;
         }
-        .badge-regla-exonerada span {
-            white-space: nowrap !important;
+        .btn-hero-white {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 0.5rem !important;
+            background-color: #FFFFFF !important;
+            color: #4A6FC1 !important;
+            border: 1px solid #FFFFFF !important;
+            padding: 0.55rem 1.15rem !important;
+            border-radius: 8px !important;
+            font-size: 0.9rem !important;
+            font-weight: 600 !important;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12) !important;
+            cursor: pointer !important;
+            transition: all 0.18s ease !important;
+            text-decoration: none !important;
         }
-        .badge-regla-no-cuenta {
-            background-color: #f1f5f9;
-            color: #475569;
-            border: 1px solid #cbd5e1;
+        .btn-hero-white i {
+            color: #4A6FC1 !important;
         }
-        .col-tipo-regla {
-            white-space: nowrap !important;
-            min-width: 175px !important;
-            width: 175px !important;
-            text-align: center !important;
+        .btn-hero-white:hover {
+            background-color: #F8FAFC !important;
+            color: #37549A !important;
+            border-color: #F8FAFC !important;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18) !important;
         }
-        .origen-pill {
-            display: inline-block;
-            background: #f8fafc;
-            color: #0f172a !important;
-            border: 1px solid #cbd5e1;
-            padding: 0.2rem 0.5rem;
-            border-radius: 6px;
-            font-size: 0.8rem;
-            font-weight: 600;
-            margin: 2px;
+        .btn-hero-white:hover i {
+            color: #37549A !important;
         }
-        .badge-grado {
-            background-color: #f1f5f9;
-            color: #0f172a !important;
-            border: 1px solid #cbd5e1;
-            font-weight: 700;
-            padding: 0.3rem 0.65rem;
-            border-radius: 6px;
-            font-size: 0.85rem;
-            display: inline-block;
+
+        /* Tabla compacta y sin scroll horizontal */
+        .table-modern {
+            width: 100% !important;
+            min-width: 0 !important;
+        }
+        .table-modern th,
+        .table-modern td {
+            padding: 8px 10px !important;
+            vertical-align: middle !important;
         }
         .table-modern td {
-            color: #1e293b !important;
+            color: #1E293B !important;
+            font-size: 0.85rem !important;
         }
-        .modal-body-create,
-        .modal-body-edit,
-        .modal-body-view {
-            max-height: calc(88vh - 140px) !important;
-            overflow-y: auto !important;
+
+        .search-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+            border: 1px solid #E2E8F0;
+            border-radius: 8px;
+            background-color: #FFFFFF;
+            height: 38px;
+            transition: all 0.2s ease;
         }
-        .modal-body-create::-webkit-scrollbar,
-        .modal-body-edit::-webkit-scrollbar,
-        .modal-body-view::-webkit-scrollbar {
-            width: 8px;
+        .search-wrapper i {
+            position: absolute;
+            left: 12px;
+            color: #64748B;
+            pointer-events: none;
+            font-size: 0.85rem;
         }
-        .modal-body-create::-webkit-scrollbar-thumb,
-        .modal-body-edit::-webkit-scrollbar-thumb,
-        .modal-body-view::-webkit-scrollbar-thumb {
-            background-color: #cbd5e1;
-            border-radius: 4px;
+        .search-wrapper input {
+            padding-left: 36px !important;
+            height: 38px;
+            border: none !important;
+            outline: none !important;
+            background-color: transparent !important;
+            border-radius: 8px;
+            font-size: 0.86rem;
+            color: #1E293B;
+            width: 100%;
+            box-shadow: none !important;
+        }
+        .search-wrapper:focus-within {
+            border-color: #4A6FC1 !important;
+            box-shadow: 0 0 0 3px rgba(74, 111, 193, 0.1) !important;
+        }
+
+        select.form-select {
+            height: 38px !important;
+            border: 1px solid #E2E8F0 !important;
+            border-radius: 8px !important;
+            background-color: #FFFFFF !important;
+            color: #1E293B !important;
+            box-shadow: none !important;
+            font-size: 0.86rem;
+        }
+        select.form-select:focus {
+            border-color: #4A6FC1 !important;
+            box-shadow: 0 0 0 3px rgba(74, 111, 193, 0.1) !important;
+            outline: none !important;
+        }
+
+        .origen-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #F1F5F9;
+            color: #334155;
+            border: 1px solid #E2E8F0;
+            padding: 4px 12px;
+            border-radius: 50px;
+            font-size: 12px;
+            font-weight: 600;
+            margin: 0;
+            line-height: 1.3;
+        }
+
+        .card-footer-modern {
+            background-color: #FFFFFF !important;
+            border-top: 1px solid #F1F5F9 !important;
+            border-bottom-left-radius: 14px;
+            border-bottom-right-radius: 14px;
+            box-shadow: none !important;
+        }
+        .card-footer-modern .pagination-info {
+            background: transparent !important;
+            border: none !important;
+            border-radius: 0 !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            color: #64748B !important;
+            font-size: 0.85rem !important;
+            font-weight: 500 !important;
+            box-shadow: none !important;
+        }
+        .card-footer-modern .pagination {
+            margin: 0 !important;
         }
     </style>
 @stop
@@ -182,107 +257,75 @@
             </div>
         @endif
 
-        {{-- Panel de Filtros por Planes --}}
-        <div class="filter-panel">
-            <form action="{{ route('admin.conversion-reglas.index') }}" method="GET" class="row g-3 align-items-end">
-                <div class="col-md-3">
-                    <label class="form-label font-weight-bold text-muted small mb-1">
-                        <i class="fas fa-sign-out-alt text-primary mr-1"></i> Plan de Origen
-                    </label>
-                    <select name="pensum_origen_id" class="form-select form-select-sm" onchange="this.form.submit()">
-                        @foreach($pensums as $p)
-                            <option value="{{ $p->id }}" {{ $origenId == $p->id ? 'selected' : '' }}>
-                                {{ $p->codigo }} - {{ $p->nombre }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label font-weight-bold text-muted small mb-1">
-                        <i class="fas fa-sign-in-alt text-primary mr-1"></i> Plan de Destino
-                    </label>
-                    <select name="pensum_destino_id" class="form-select form-select-sm" onchange="this.form.submit()">
-                        @foreach($pensums as $p)
-                            <option value="{{ $p->id }}" {{ $destinoId == $p->id ? 'selected' : '' }}>
-                                {{ $p->codigo }} - {{ $p->nombre }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="col-md-2">
-                    <label class="form-label font-weight-bold text-muted small mb-1">
-                        <i class="fas fa-user-graduate text-primary mr-1"></i> Grado Destino
-                    </label>
-                    <select name="grado_id" class="form-select form-select-sm" onchange="this.form.submit()">
-                        <option value="">Todos los grados</option>
-                        @foreach($grados as $g)
-                            <option value="{{ $g->id }}" {{ $gradoId == $g->id ? 'selected' : '' }}>
-                                {{ $g->nombre_grado }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label font-weight-bold text-muted small mb-1">
-                        <i class="fas fa-filter text-primary mr-1"></i> Tipo de Regla
-                    </label>
-                    <select name="tipo_regla" class="form-select form-select-sm" onchange="this.form.submit()">
-                        <option value="">Todos los tipos</option>
-                        <option value="directa" {{ $tipo === 'directa' ? 'selected' : '' }}>Homologación Directa</option>
-                        <option value="promedio" {{ $tipo === 'promedio' ? 'selected' : '' }}>Promedio de Materias</option>
-                        <option value="exonerada" {{ $tipo === 'exonerada' ? 'selected' : '' }}>Exonerada (EX)</option>
-                        <option value="no_cuenta" {{ $tipo === 'no_cuenta' ? 'selected' : '' }}>No se toma en cuenta</option>
-                    </select>
-                </div>
-
-                <div class="col-md-1 text-end">
-                    @if(!empty($gradoId) || !empty($tipo))
-                        <a href="{{ route('admin.conversion-reglas.index', ['pensum_origen_id' => $origenId, 'pensum_destino_id' => $destinoId]) }}" class="btn btn-outline-secondary btn-sm w-100" title="Restablecer">
-                            <i class="fas fa-undo"></i>
-                        </a>
-                    @endif
-                </div>
-            </form>
-        </div>
-
         {{-- Tarjeta Principal con Listado --}}
-        <div class="card-modern">
-            <div class="card-header-modern d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div class="header-left">
-                    <div class="header-icon">
+        <div class="card-modern shadow-sm" style="border: 1px solid #E2E8F0; border-radius: 14px; overflow: hidden; background: #FFFFFF;">
+            <div class="card-header-modern d-flex justify-content-between align-items-center flex-wrap gap-3">
+                <div class="header-left d-flex align-items-center gap-3">
+                    <div class="header-icon d-flex align-items-center justify-content-center"
+                         style="width: 40px; height: 40px; border-radius: 10px; background-color: #EFF6FF; color: #4A6FC1;">
                         <i class="fas fa-sync-alt"></i>
                     </div>
                     <div>
-                        <h3>Matriz de Conversión: {{ $pensumOrigen?->codigo ?? '31059' }} &rarr; {{ $pensumDestino?->codigo ?? '31060' }}</h3>
-                        <p>{{ $reglas->total() }} reglas de conversión registradas</p>
+                        <h3 class="fw-bold mb-0" style="font-size: 1.05rem; color: #1E293B;">
+                            Matriz de Conversión: {{ $pensumOrigen?->codigo ?? '31059' }} &rarr; {{ $pensumDestino?->codigo ?? '31060' }}
+                        </h3>
+                        <p class="text-muted mb-0" style="font-size: 0.82rem;">
+                            {{ $reglas->total() }} reglas registradas
+                            @if(!empty($gradoId))
+                                &bull; <span class="badge" style="background-color: #EFF6FF; color: #1E3A8A; border: 1px solid #DBEAFE; font-size: 0.75rem;">{{ $grados->firstWhere('id', $gradoId)?->nombre_grado ?? 'Grado filtrado' }}</span>
+                            @endif
+                            @if(!empty($tipo))
+                                &bull; <span class="badge" style="background-color: #F1F5F9; color: #334155; border: 1px solid #CBD5E1; font-size: 0.75rem;">Tipo: {{ ucfirst($tipo) }}</span>
+                            @endif
+                        </p>
                     </div>
                 </div>
-                <div class="header-right">
-                    <div class="input-group input-group-sm" style="min-width: 240px; max-width: 300px;">
-                        <span class="input-group-text bg-white border-end-0 text-muted">
-                            <i class="fas fa-search"></i>
-                        </span>
-                        <input type="text" id="filtroTablaConversion" class="form-control border-start-0" placeholder="Filtrar materia o tipo..." style="box-shadow: none;">
+
+                <div class="header-right d-flex align-items-center gap-2">
+                    {{-- Buscador en vivo con .search-wrapper --}}
+                    <div class="search-wrapper" style="min-width: 220px; max-width: 280px;">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="filtroTablaConversion" class="form-control" placeholder="Buscar materia o tipo...">
                     </div>
+
+                    {{-- Botón de Filtros Global (Offcanvas) --}}
+                    <button class="btn btn-filter-global"
+                            type="button"
+                            data-bs-toggle="offcanvas"
+                            data-bs-target="#reglasFiltros"
+                            aria-controls="reglasFiltros">
+                        <i class="fas fa-sliders-h me-1"></i> Filtrar
+                        @if(!empty($gradoId) || !empty($tipo))
+                            <span class="badge rounded-pill bg-primary ms-1" style="font-size: 0.7rem; padding: 0.25em 0.6em;">
+                                {{ (!empty($gradoId) ? 1 : 0) + (!empty($tipo) ? 1 : 0) }}
+                            </span>
+                        @endif
+                    </button>
+
+                    @if(!empty($gradoId) || !empty($tipo))
+                        <a href="{{ route('admin.conversion-reglas.index', ['pensum_origen_id' => $origenId, 'pensum_destino_id' => $destinoId]) }}"
+                           class="btn btn-secondary-modern d-inline-flex align-items-center justify-content-center"
+                           style="height: 38px; padding: 0 12px;"
+                           title="Restablecer filtros">
+                            <i class="fas fa-times"></i>
+                        </a>
+                    @endif
                 </div>
             </div>
 
-            <div class="card-body-modern">
+            <div class="card-body-modern p-0">
                 <div class="table-wrapper">
                     <table class="table-modern">
                         <thead>
                             <tr style="text-align: center">
-                                <th>#</th>
-                                <th>Grado Destino</th>
-                                <th style="text-align: left;">Materia Resultante (Destino)</th>
-                                <th class="col-tipo-regla">Tipo de Regla</th>
-                                <th style="text-align: left;">Materias de Origen (Aportan)</th>
-                                <th>Base Legal / Cita</th>
-                                <th>Estado</th>
-                                <th>Acciones</th>
+                                <th style="width: 45px;">#</th>
+                                <th style="width: 95px;">Grado Destino</th>
+                                <th style="text-align: left; min-width: 170px;">Materia Resultante (Destino)</th>
+                                <th style="width: 140px; text-align: center;">Tipo de Regla</th>
+                                <th style="text-align: left; min-width: 190px;">Materias de Origen (Aportan)</th>
+                                <th class="d-none d-lg-table-cell" style="width: 160px;">Base Legal / Cita</th>
+                                <th style="width: 90px;">Estado</th>
+                                <th style="width: 60px;">Acciones</th>
                             </tr>
                         </thead>
                         <tbody style="text-align: center">
@@ -290,71 +333,72 @@
                                 <tr>
                                     <td>{{ $reglas->firstItem() + $index }}</td>
                                     <td>
-                                        <span class="badge-grado">
+                                        <span class="badge" style="background-color: #EFF6FF; color: #1E3A8A; border: 1px solid #BFDBFE; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px;">
                                             {{ $regla->gradoDestino ? ($regla->gradoDestino->nombre_grado ?? ($regla->gradoDestino->numero_grado . '° Año')) : 'N/A' }}
                                         </span>
                                     </td>
                                     <td style="text-align: left;">
                                         @if($regla->areaDestino)
-                                            <div class="font-weight-bold text-dark">{{ $regla->areaDestino->nombre_area_formacion }}</div>
-                                            <small class="text-muted">Siglas: {{ $regla->areaDestino->siglas ?? '-' }}</small>
+                                            <div class="fw-bold text-dark" style="font-size: 0.88rem; color: #1E293B;">{{ $regla->areaDestino->nombre_area_formacion }}</div>
+                                            @if(!empty($regla->areaDestino->siglas))
+                                                <span class="badge" style="background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; font-size: 11px; padding: 2px 8px; border-radius: 50px;">{{ $regla->areaDestino->siglas }}</span>
+                                            @endif
                                         @else
-                                            <span class="text-muted font-italic small">
-                                                <i class="fas fa-ban mr-1"></i> Sin área destino (Descartada)
+                                            <span class="text-muted font-italic small" style="font-size: 12px;">
+                                                <i class="fas fa-ban me-1"></i> Sin área destino (Descartada)
                                             </span>
                                         @endif
                                     </td>
-                                    <td class="col-tipo-regla">
+                                    <td style="text-align: center;">
                                         @if($regla->tipo_regla === 'directa')
-                                            <span class="badge-regla-directa">
-                                                <i class="fas fa-check-circle"></i> Directa
+                                            <span class="badge" style="background-color: #DCFCE7; color: #166534; border: 1px solid #BBF7D0; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px; display: inline-flex; align-items: center; gap: 6px;">
+                                                <i class="fas fa-check-circle" style="font-size: 0.72rem; color: #16A34A;"></i> Directa
                                             </span>
                                         @elseif($regla->tipo_regla === 'promedio')
-                                            <span class="badge-regla-promedio">
-                                                <i class="fas fa-calculator"></i> Promedio
+                                            <span class="badge" style="background-color: #F3E8FF; color: #6B21A8; border: 1px solid #E9D5FF; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px; display: inline-flex; align-items: center; gap: 6px;">
+                                                <i class="fas fa-calculator" style="font-size: 0.72rem; color: #7C3AED;"></i> Promedio
                                             </span>
                                         @elseif($regla->tipo_regla === 'exonerada')
-                                            <span class="badge-regla-exonerada" title="Exonerada por Circular N° 01">
-                                                <i class="fas fa-ban"></i> <span>Exonerada&nbsp;(EX)</span>
+                                            <span class="badge" style="background-color: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px; display: inline-flex; align-items: center; gap: 6px;" title="Exonerada por Circular N° 01">
+                                                <i class="fas fa-ban" style="font-size: 0.72rem; color: #D97706;"></i> Exonerada (EX)
                                             </span>
                                         @else
-                                            <span class="badge-regla-no-cuenta">
-                                                <i class="fas fa-minus-circle"></i> No cuenta
+                                            <span class="badge" style="background-color: #F1F5F9; color: #334155; border: 1px solid #E2E8F0; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px; display: inline-flex; align-items: center; gap: 6px;">
+                                                <i class="fas fa-minus-circle" style="font-size: 0.72rem; color: #64748B;"></i> No cuenta
                                             </span>
                                         @endif
                                     </td>
                                     <td style="text-align: left;">
-                                        @forelse($regla->origenes as $orig)
-                                            <span class="origen-pill">
-                                                <i class="fas fa-caret-right text-primary mr-1"></i>
-                                                {{ $orig->areaOrigen->nombre_area_formacion ?? 'N/A' }}
-                                                <small class="text-muted">({{ $orig->gradoOrigen->nombre_grado ?? '' }})</small>
-                                            </span>
-                                        @empty
-                                            <span class="text-muted font-italic small">
-                                                @if($regla->tipo_regla === 'exonerada')
-                                                    Aprobación directa por ley (EX)
-                                                @else
-                                                    Sin materias requeridas
-                                                @endif
-                                            </span>
-                                        @endforelse
+                                        <div class="d-flex flex-column gap-1 align-items-start">
+                                            @forelse($regla->origenes as $orig)
+                                                <span class="origen-pill">
+                                                    <span>{{ $orig->areaOrigen->nombre_area_formacion ?? 'N/A' }}</span>
+                                                    <small class="text-muted">({{ $orig->gradoOrigen->nombre_grado ?? '' }})</small>
+                                                </span>
+                                            @empty
+                                                <span class="text-muted font-italic small" style="font-size: 12px;">
+                                                    @if($regla->tipo_regla === 'exonerada')
+                                                        Aprobación directa por ley (EX)
+                                                    @else
+                                                        Sin materias requeridas
+                                                    @endif
+                                                </span>
+                                            @endforelse
+                                        </div>
                                     </td>
-                                    <td>
-                                        <small class="text-muted text-truncate d-inline-block" style="max-width: 180px;" title="{{ $regla->observacion }}">
+                                    <td class="d-none d-lg-table-cell">
+                                        <small class="text-muted text-truncate d-inline-block" style="max-width: 170px; font-size: 12px;" title="{{ $regla->observacion }}">
                                             {{ $regla->observacion ?: 'Circular N° 01' }}
                                         </small>
                                     </td>
                                     <td>
                                         @if($regla->status)
-                                            <span class="status-badge status-active">
-                                                <span class="status-dot"></span>
-                                                Activa
+                                            <span class="badge" style="background-color: #DCFCE7; color: #166534; border: 1px solid #BBF7D0; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px;">
+                                                <i class="fas fa-circle me-1" style="font-size: 0.5rem; vertical-align: middle; color: #10B981;"></i> Activa
                                             </span>
                                         @else
-                                            <span class="status-badge status-inactive">
-                                                <span class="status-dot"></span>
-                                                Inactiva
+                                            <span class="badge" style="background-color: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px;">
+                                                <i class="fas fa-circle me-1" style="font-size: 0.5rem; vertical-align: middle; color: #EF4444;"></i> Inactiva
                                             </span>
                                         @endif
                                     </td>
@@ -411,32 +455,32 @@
                                 {{-- Modal Confirmar Eliminación --}}
                                 <div class="modal fade" id="confirmarEliminarRegla{{ $regla->id }}" tabindex="-1" aria-hidden="true">
                                     <div class="modal-dialog modal-dialog-centered">
-                                        <div class="modal-content modal-modern shadow-lg border-0" style="border-radius: 16px; overflow: hidden;">
-                                            <div class="modal-header-delete py-3 px-4 d-flex align-items-center">
-                                                <div class="modal-icon-delete" style="width: 40px; height: 40px; min-width: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; margin: 0;">
-                                                    <i class="fas fa-exclamation-triangle"></i>
+                                        <div class="modal-content modal-modern shadow-lg" style="border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; background: #FFFFFF;">
+                                            <div class="modal-header d-flex align-items-center justify-content-between px-4 py-3 bg-white border-bottom" style="border-bottom-color: #F1F5F9 !important;">
+                                                <div class="d-flex align-items-center gap-3">
+                                                    <div class="d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px; border-radius: 10px; background-color: #FEE2E2; color: #DC2626;">
+                                                        <i class="fas fa-exclamation-triangle"></i>
+                                                    </div>
+                                                    <div>
+                                                        <h5 class="modal-title m-0 fw-bold" style="color: #1E293B; font-size: 1.05rem;">Eliminar Regla</h5>
+                                                        <small class="text-muted" style="font-size: 0.8rem;">Destino: {{ $regla->areaDestino->nombre_area_formacion ?? 'Sin área destino' }}</small>
+                                                    </div>
                                                 </div>
-                                                <div class="ml-3 me-auto">
-                                                    <h5 class="modal-title-delete mb-0" style="font-size: 1.15rem; font-weight: 700;">Eliminar Regla</h5>
-                                                    <small class="text-muted" style="font-size: 0.8rem;">Destino: {{ $regla->areaDestino->nombre_area_formacion ?? '' }}</small>
-                                                </div>
-                                                <button type="button" class="btn-close-modal ml-auto" data-bs-dismiss="modal" aria-label="Cerrar" style="background: transparent; border: none; font-size: 1.1rem;">
-                                                    <i class="fas fa-times"></i>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                                            </div>
+                                            <div class="modal-body p-4">
+                                                <p class="mb-2" style="color: #1E293B;">¿Deseas eliminar la regla de conversión para <strong>{{ $regla->areaDestino->nombre_area_formacion ?? 'esta asignatura' }}</strong> de {{ $regla->gradoDestino->nombre_grado ?? '' }}?</p>
+                                                <p class="text-danger small mb-0">Esta equivalencia dejará de estar disponible al transferir expedientes entre pensums.</p>
+                                            </div>
+                                            <div class="modal-footer d-flex justify-content-end align-items-center gap-2 px-4 py-3 bg-white border-top" style="border-top-color: #F1F5F9 !important;">
+                                                <button type="button" class="btn-secondary-modern" data-bs-dismiss="modal">
+                                                    <i class="fas fa-times me-1"></i> Cancelar
                                                 </button>
-                                            </div>
-                                            <div class="modal-body-delete p-4">
-                                                <p>¿Deseas eliminar la regla de conversión para <strong>{{ $regla->areaDestino->nombre_area_formacion ?? '' }}</strong> de {{ $regla->gradoDestino->nombre_grado ?? '' }}?</p>
-                                                <p class="delete-warning mb-0">Esta equivalencia dejará de estar disponible al transferir expedientes entre pensums.</p>
-                                            </div>
-                                            <div class="modal-footer-delete py-3 px-4 d-flex justify-content-end align-items-center border-top" style="background: #f9fafb; gap: 0.75rem;">
-                                                <form action="{{ route('admin.conversion-reglas.destroy', $regla) }}" method="POST" class="w-100 d-flex justify-content-end gap-2">
+                                                <form action="{{ route('admin.conversion-reglas.destroy', $regla) }}" method="POST" class="d-inline">
                                                     @csrf
                                                     @method('DELETE')
-                                                    <button type="button" class="btn btn-secondary px-3" data-bs-dismiss="modal" style="border-radius: 8px;">
-                                                        Cancelar
-                                                    </button>
-                                                    <button type="submit" class="btn btn-danger px-3 shadow-sm" style="border-radius: 8px;">
-                                                        <i class="fas fa-trash-alt mr-1"></i> Eliminar
+                                                    <button type="submit" class="btn-danger-modern" style="padding: 7px 16px; border-radius: 8px;">
+                                                        <i class="fas fa-trash-alt me-1"></i> Eliminar
                                                     </button>
                                                 </form>
                                             </div>
@@ -446,65 +490,99 @@
                             @empty
                                 <tr>
                                     <td colspan="8" class="text-center py-5 text-muted">
-                                        <i class="fas fa-exchange-alt fa-3x mb-3 text-secondary" style="opacity: 0.3;"></i>
-                                        <p class="mb-0">No hay reglas de conversión registradas para la transición de pensums seleccionada.</p>
+                                        <div class="py-4">
+                                            <i class="fas fa-exchange-alt fa-3x mb-3 text-secondary" style="opacity: 0.35; color: #94A3B8;"></i>
+                                            <p class="mb-0 fw-semibold" style="color: #64748B; font-size: 0.95rem;">
+                                                No hay reglas de conversión registradas para la transición de pensums seleccionada.
+                                            </p>
+                                            <small class="text-muted d-block mt-1" style="font-size: 0.82rem;">
+                                                Prueba cambiando los planes de estudio o los filtros en el panel lateral.
+                                            </small>
+                                        </div>
                                     </td>
                                 </tr>
                             @endforelse
                         </tbody>
                     </table>
                 </div>
+            </div>
 
-                {{-- Paginación --}}
-                <div class="card-footer-modern d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <div class="pagination-info m-0">
-                        Mostrando <span>{{ $reglas->firstItem() ?? 0 }}</span> a <span>{{ $reglas->lastItem() ?? 0 }}</span> de <span>{{ $reglas->total() }}</span> reglas
-                    </div>
-                    <div>
-                        @if ($reglas->hasPages())
-                            <nav aria-label="Navegación de páginas">
-                                <ul class="pagination mb-0">
-                                    {{-- Botón Anterior --}}
-                                    @if ($reglas->onFirstPage())
-                                        <li class="page-item disabled" aria-disabled="true" aria-label="Anterior">
-                                            <span class="page-link" aria-hidden="true">&laquo;</span>
-                                        </li>
-                                    @else
-                                        <li class="page-item">
-                                            <a class="page-link" href="{{ $reglas->previousPageUrl() }}" rel="prev" aria-label="Anterior">&laquo;</a>
-                                        </li>
-                                    @endif
-
-                                    {{-- Números de Página --}}
-                                    @foreach ($reglas->getUrlRange(1, $reglas->lastPage()) as $page => $url)
-                                        @if ($page == $reglas->currentPage())
-                                            <li class="page-item active" aria-current="page">
-                                                <span class="page-link">{{ $page }}</span>
-                                            </li>
-                                        @else
-                                            <li class="page-item">
-                                                <a class="page-link" href="{{ $url }}">{{ $page }}</a>
-                                            </li>
-                                        @endif
-                                    @endforeach
-
-                                    {{-- Botón Siguiente --}}
-                                    @if ($reglas->hasMorePages())
-                                        <li class="page-item">
-                                            <a class="page-link" href="{{ $reglas->nextPageUrl() }}" rel="next" aria-label="Siguiente">&raquo;</a>
-                                        </li>
-                                    @else
-                                        <li class="page-item disabled" aria-disabled="true" aria-label="Siguiente">
-                                            <span class="page-link" aria-hidden="true">&raquo;</span>
-                                        </li>
-                                    @endif
-                                </ul>
-                            </nav>
-                        @endif
-                    </div>
+            {{-- Paginación y Resumen Integrada en el Fondo de la Tabla --}}
+            <div class="card-footer-modern d-flex justify-content-between align-items-center flex-wrap gap-2 px-4 py-3">
+                <div class="pagination-info text-start m-0">
+                    Mostrando {{ $reglas->firstItem() ?? 0 }} a {{ $reglas->lastItem() ?? 0 }} de {{ $reglas->total() }} reglas
+                </div>
+                <div>
+                    {{ $reglas->links() }}
                 </div>
             </div>
         </div>
+
+        {{-- Panel Lateral de Filtros (Offcanvas) --}}
+        <x-ui.filter-panel target="reglasFiltros" formId="reglas-filtros-form" headerTitle="Filtrar Reglas de Conversión">
+            <form id="reglas-filtros-form" method="GET" action="{{ route('admin.conversion-reglas.index') }}" class="d-flex flex-column gap-3">
+                <!-- Plan de Origen -->
+                <div>
+                    <label for="filtro_pensum_origen" class="form-label fw-bold text-dark mb-1" style="font-size: 0.88rem;">
+                        <i class="fas fa-sign-out-alt text-primary me-1"></i> Plan de Origen
+                    </label>
+                    <select id="filtro_pensum_origen" name="pensum_origen_id" class="form-select">
+                        @foreach($pensums as $p)
+                            <option value="{{ $p->id }}" {{ $origenId == $p->id ? 'selected' : '' }}>
+                                {{ $p->codigo }} - {{ $p->nombre }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <small class="text-muted" style="font-size: 11px;">Plan desde donde provienen las calificaciones.</small>
+                </div>
+
+                <!-- Plan de Destino -->
+                <div>
+                    <label for="filtro_pensum_destino" class="form-label fw-bold text-dark mb-1" style="font-size: 0.88rem;">
+                        <i class="fas fa-sign-in-alt text-primary me-1"></i> Plan de Destino
+                    </label>
+                    <select id="filtro_pensum_destino" name="pensum_destino_id" class="form-select">
+                        @foreach($pensums as $p)
+                            <option value="{{ $p->id }}" {{ $destinoId == $p->id ? 'selected' : '' }}>
+                                {{ $p->codigo }} - {{ $p->nombre }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <small class="text-muted" style="font-size: 11px;">Plan oficial al que se transferirá el expediente.</small>
+                </div>
+
+                <!-- Grado Destino -->
+                <div>
+                    <label for="filtro_grado_id" class="form-label fw-bold text-dark mb-1" style="font-size: 0.88rem;">
+                        <i class="fas fa-user-graduate text-primary me-1"></i> Grado Destino
+                    </label>
+                    <select id="filtro_grado_id" name="grado_id" class="form-select">
+                        <option value="">Todos los grados</option>
+                        @foreach($grados as $g)
+                            <option value="{{ $g->id }}" {{ $gradoId == $g->id ? 'selected' : '' }}>
+                                {{ $g->nombre_grado ?? ($g->numero_grado ? $g->numero_grado . '° Año' : 'Grado ' . $g->id) }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <small class="text-muted" style="font-size: 11px;">Filtra por año escolar de la materia resultante.</small>
+                </div>
+
+                <!-- Tipo de Regla -->
+                <div>
+                    <label for="filtro_tipo_regla" class="form-label fw-bold text-dark mb-1" style="font-size: 0.88rem;">
+                        <i class="fas fa-filter text-primary me-1"></i> Tipo de Regla
+                    </label>
+                    <select id="filtro_tipo_regla" name="tipo_regla" class="form-select">
+                        <option value="">Todos los tipos</option>
+                        <option value="directa" {{ $tipo === 'directa' ? 'selected' : '' }}>Homologación Directa</option>
+                        <option value="promedio" {{ $tipo === 'promedio' ? 'selected' : '' }}>Promedio de Materias</option>
+                        <option value="exonerada" {{ $tipo === 'exonerada' ? 'selected' : '' }}>Exonerada (EX)</option>
+                        <option value="no_cuenta" {{ $tipo === 'no_cuenta' ? 'selected' : '' }}>No se toma en cuenta</option>
+                    </select>
+                    <small class="text-muted" style="font-size: 11px;">Modalidad de homologación según Circular 01.</small>
+                </div>
+            </form>
+        </x-ui.filter-panel>
 
     </div>
 
@@ -540,4 +618,3 @@
     });
 </script>
 @stop
-

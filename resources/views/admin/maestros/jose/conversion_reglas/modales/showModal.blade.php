@@ -1,97 +1,132 @@
-<div class="modal fade" id="modalVerRegla{{ $regla->id }}" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content modal-modern shadow-lg border-0" style="border-radius: 16px; overflow: hidden; max-height: 90vh;">
+<div class="modal fade" id="modalVerRegla{{ $regla->id }}" tabindex="-1" aria-labelledby="modalVerReglaLabel{{ $regla->id }}" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width: 640px;">
+        <div class="modal-content modal-modern shadow-lg"
+            style="border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; background: #FFFFFF;">
 
-            {{-- Cabecera --}}
-            <div class="modal-header-show py-3 px-4 d-flex align-items-center" style="background: linear-gradient(135deg, #0ea5e9, #0284c7); border-bottom: none; flex-shrink: 0;">
-                <div class="modal-icon-show" style="width: 40px; height: 40px; min-width: 40px; border-radius: 10px; background: rgba(255, 255, 255, 0.2); color: #ffffff; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; margin: 0;">
-                    <i class="fas fa-eye"></i>
+            <!-- Header Limpio (Fondo Blanco) -->
+            <div class="modal-header d-flex align-items-center justify-content-between px-4 py-3 bg-white border-bottom"
+                style="border-bottom-color: #F1F5F9 !important;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                        style="width: 40px; height: 40px; border-radius: 10px; background-color: #EFF6FF; color: #4A6FC1;">
+                        <i class="fas fa-eye" style="font-size: 1.1rem;"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title m-0 fw-bold" id="modalVerReglaLabel{{ $regla->id }}"
+                            style="color: #1E293B; font-size: 1.05rem;">
+                            Detalle de la Regla
+                        </h5>
+                        <p class="text-muted m-0" style="font-size: 0.8rem;">
+                            Equivalencia oficial entre planes curriculares
+                        </p>
+                    </div>
                 </div>
-                <div class="ml-3 me-auto">
-                    <h5 class="modal-title-show mb-0" style="font-size: 1.15rem; font-weight: 700; color: #ffffff;">Regla de Equivalencia</h5>
-                    <small class="text-white-50" style="font-size: 0.8rem;">Plan {{ $regla->pensumOrigen->codigo ?? '31059' }} &rarr; Plan {{ $regla->pensumDestino->codigo ?? '31060' }}</small>
-                </div>
-                <button type="button" class="btn-close-modal text-white ml-auto" data-bs-dismiss="modal" aria-label="Cerrar" style="background: transparent; border: none; font-size: 1.1rem; opacity: 0.8;">
-                    <i class="fas fa-times"></i>
-                </button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
 
-            <div class="modal-body-show p-4" style="max-height: calc(85vh - 140px); overflow-y: auto;">
-                <div class="list-group list-group-flush">
-                    <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2 border-bottom">
-                        <span class="text-muted"><i class="fas fa-arrows-alt-h mr-2 me-2 text-primary"></i> Transición:</span>
-                        <span class="font-weight-bold fw-bold badge badge-primary px-3 py-1">
-                            Plan {{ $regla->pensumOrigen->codigo ?? '' }} &rarr; Plan {{ $regla->pensumDestino->codigo ?? '' }}
-                        </span>
+            <!-- Cuerpo del modal: Ficha de Lectura con Grid (2 Columnas) -->
+            <div class="modal-body p-4" style="background-color: #FFFFFF;">
+                <div class="row g-3">
+                    <!-- Fila 1: Transición y Asignatura Destino -->
+                    <div class="col-md-6">
+                        <label class="d-block text-uppercase" style="font-size: 11px; font-weight: 600; color: #64748B; letter-spacing: 0.5px; margin-bottom: 4px;">TRANSICIÓN DE PLANES</label>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge" style="background-color: #EFF6FF; color: #1E3A8A; border: 1px solid #BFDBFE; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px;">
+                                Plan {{ $regla->pensumOrigen->codigo ?? '31059' }} &rarr; Plan {{ $regla->pensumDestino->codigo ?? '31060' }}
+                            </span>
+                        </div>
                     </div>
-
-                    <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2 border-bottom">
-                        <span class="text-muted"><i class="fas fa-book mr-2 me-2 text-primary"></i> Asignatura Destino:</span>
-                        <div class="text-end text-right">
-                            <span class="font-weight-bold fw-bold text-dark d-block">{{ $regla->areaDestino->nombre_area_formacion ?? 'Sin área destino (No se toma en cuenta)' }}</span>
-                            <small class="text-muted">{{ $regla->gradoDestino ? ($regla->gradoDestino->nombre_grado ?? ($regla->gradoDestino->numero_grado . '° Año')) : '' }}</small>
+                    <div class="col-md-6">
+                        <label class="d-block text-uppercase" style="font-size: 11px; font-weight: 600; color: #64748B; letter-spacing: 0.5px; margin-bottom: 4px;">ASIGNATURA DESTINO</label>
+                        <div style="font-size: 14px; font-weight: 600; color: #1E293B;">
+                            {{ $regla->areaDestino->nombre_area_formacion ?? 'Sin área destino (No cuenta)' }}
+                            @if($regla->gradoDestino)
+                                <span class="badge ms-1" style="background-color: #F1F5F9; color: #334155; border: 1px solid #CBD5E1; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 50px;">
+                                    {{ $regla->gradoDestino->nombre_grado ?? ($regla->gradoDestino->numero_grado . '° Año') }}
+                                </span>
+                            @endif
                         </div>
                     </div>
 
-                    <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2 border-bottom">
-                        <span class="text-muted"><i class="fas fa-cogs mr-2 me-2 text-primary"></i> Tipo de Conversión:</span>
-                        @if($regla->tipo_regla === 'directa')
-                            <span class="badge badge-success px-2 py-1"><i class="fas fa-check mr-1"></i> Homologación Directa</span>
-                        @elseif($regla->tipo_regla === 'promedio')
-                            <span class="badge badge-info px-2 py-1"><i class="fas fa-calculator mr-1"></i> Promedio de Materias</span>
-                        @elseif($regla->tipo_regla === 'exonerada')
-                            <span class="badge badge-warning text-dark px-2 py-1"><i class="fas fa-ban mr-1"></i> Exonerada (EX)</span>
-                        @else
-                            <span class="badge badge-secondary px-2 py-1"><i class="fas fa-minus-circle mr-1"></i> No se toma en cuenta</span>
-                        @endif
+                    <!-- Fila 2: Tipo de Conversión y Estado -->
+                    <div class="col-md-6 pt-2" style="border-top: 1px solid #F1F5F9;">
+                        <label class="d-block text-uppercase" style="font-size: 11px; font-weight: 600; color: #64748B; letter-spacing: 0.5px; margin-bottom: 4px;">TIPO DE CONVERSIÓN</label>
+                        <div>
+                            @if($regla->tipo_regla === 'directa')
+                                <span class="badge" style="background-color: #DCFCE7; color: #166534; border: 1px solid #BBF7D0; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px;">
+                                    <i class="fas fa-check-circle me-1" style="font-size: 0.72rem; color: #16A34A;"></i> Homologación Directa
+                                </span>
+                            @elseif($regla->tipo_regla === 'promedio')
+                                <span class="badge" style="background-color: #F3E8FF; color: #6B21A8; border: 1px solid #E9D5FF; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px;">
+                                    <i class="fas fa-calculator me-1" style="font-size: 0.72rem; color: #7C3AED;"></i> Promedio de Materias
+                                </span>
+                            @elseif($regla->tipo_regla === 'exonerada')
+                                <span class="badge" style="background-color: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px;">
+                                    <i class="fas fa-ban me-1" style="font-size: 0.72rem; color: #D97706;"></i> Exonerada (EX)
+                                </span>
+                            @else
+                                <span class="badge" style="background-color: #F1F5F9; color: #334155; border: 1px solid #E2E8F0; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px;">
+                                    <i class="fas fa-minus-circle me-1" style="font-size: 0.72rem; color: #64748B;"></i> No se toma en cuenta
+                                </span>
+                            @endif
+                        </div>
+                    </div>
+                    <div class="col-md-6 pt-2" style="border-top: 1px solid #F1F5F9;">
+                        <label class="d-block text-uppercase" style="font-size: 11px; font-weight: 600; color: #64748B; letter-spacing: 0.5px; margin-bottom: 4px;">ESTADO</label>
+                        <div>
+                            @if($regla->status)
+                                <span class="badge" style="background-color: #DCFCE7; color: #166534; border: 1px solid #BBF7D0; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px;">
+                                    <i class="fas fa-circle me-1" style="font-size: 0.5rem; vertical-align: middle; color: #10B981;"></i> Activa
+                                </span>
+                            @else
+                                <span class="badge" style="background-color: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px;">
+                                    <i class="fas fa-circle me-1" style="font-size: 0.5rem; vertical-align: middle; color: #EF4444;"></i> Inactiva
+                                </span>
+                            @endif
+                        </div>
                     </div>
 
-                    <div class="list-group-item px-0 py-3 border-bottom">
-                        <span class="text-muted d-block mb-2 font-weight-bold"><i class="fas fa-link mr-2 me-2 text-primary"></i> Asignaturas de Origen:</span>
+                    <!-- Fila 3: Asignaturas de Origen (Ancho completo con pastillas verticales) -->
+                    <div class="col-12 pt-2" style="border-top: 1px solid #F1F5F9;">
+                        <label class="d-block text-uppercase" style="font-size: 11px; font-weight: 600; color: #64748B; letter-spacing: 0.5px; margin-bottom: 6px;">ASIGNATURAS DE ORIGEN (APORTAN)</label>
                         @if($regla->origenes->isEmpty())
-                            <div class="p-2 bg-light rounded text-muted font-italic small">
+                            <div class="text-muted font-italic" style="font-size: 13px;">
                                 No requiere asignaturas de origen (asignatura exonerada o no contemplada).
                             </div>
                         @else
-                            <ul class="list-group list-group-sm">
+                            <div class="d-flex flex-column gap-2">
                                 @foreach($regla->origenes as $idx => $origen)
-                                    <li class="list-group-item d-flex justify-content-between align-items-center p-2 bg-light mb-1 rounded border-0">
-                                        <span>
-                                            <span class="badge badge-secondary mr-2">#{{ $idx + 1 }}</span>
-                                            <strong>{{ $origen->areaOrigen->nombre_area_formacion ?? 'N/A' }}</strong>
+                                    <div class="d-inline-flex align-items-center gap-2 px-3 py-2" style="background-color: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 50px; font-size: 12px; color: #1E293B; width: fit-content; max-width: 100%;">
+                                        <span class="badge" style="background-color: #E2E8F0; color: #334155; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 50px;">#{{ $idx + 1 }}</span>
+                                        <span class="fw-semibold">{{ $origen->areaOrigen->nombre_area_formacion ?? 'N/A' }}</span>
+                                        <span class="badge" style="background-color: #EFF6FF; color: #1E3A8A; border: 1px solid #BFDBFE; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 50px;">
+                                            {{ $origen->gradoOrigen->nombre_grado ?? '' }}
                                         </span>
-                                        <small class="badge badge-outline-dark border">{{ $origen->gradoOrigen->nombre_grado ?? '' }}</small>
-                                    </li>
+                                    </div>
                                 @endforeach
-                            </ul>
+                            </div>
                         @endif
                     </div>
 
-                    <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2 border-bottom">
-                        <span class="text-muted"><i class="fas fa-toggle-on mr-2 me-2 text-primary"></i> Estado:</span>
-                        @if($regla->status)
-                            <span class="badge badge-success"><i class="fas fa-check mr-1"></i> Activa</span>
-                        @else
-                            <span class="badge badge-danger"><i class="fas fa-times mr-1"></i> Inactiva</span>
-                        @endif
-                    </div>
-
-                    <div class="px-0 pt-3">
-                        <label class="text-muted mb-1 d-block"><i class="fas fa-file-contract mr-2 me-2 text-primary"></i> Cita Oficial en Certificación:</label>
-                        <div class="p-2 bg-light rounded text-dark small" style="line-height: 1.5;">
+                    <!-- Fila 4: Cita Oficial en Certificación (Ancho completo como texto normal) -->
+                    <div class="col-12 pt-2" style="border-top: 1px solid #F1F5F9;">
+                        <label class="d-block text-uppercase" style="font-size: 11px; font-weight: 600; color: #64748B; letter-spacing: 0.5px; margin-bottom: 4px;">CITA OFICIAL EN CERTIFICACIÓN</label>
+                        <div style="font-size: 14px; font-weight: 500; color: #1E293B; line-height: 1.4;">
                             {{ $regla->observacion ?: 'Sin observación adicional registrada.' }}
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div class="modal-footer-show py-3 px-4 d-flex justify-content-end align-items-center border-top" style="background: #f8fafc; flex-shrink: 0;">
-                <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal" style="border-radius: 8px; font-weight: 600;">
-                    Cerrar
+            <!-- Footer con acción Cerrar alineada a la derecha -->
+            <div class="modal-footer d-flex justify-content-end align-items-center gap-2 px-4 py-3 bg-white border-top"
+                style="border-top-color: #F1F5F9 !important;">
+                <button type="button" class="btn-secondary-modern" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-1"></i>
+                    <span>Cerrar</span>
                 </button>
             </div>
 
         </div>
     </div>
 </div>
-

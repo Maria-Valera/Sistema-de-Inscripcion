@@ -437,67 +437,224 @@ button.btn-primary-modern.disabled {
 }
 
 /* ============================================================================
-   4. PÍLDORAS Y BADGES (.badge-*)
+   4. PÍLDORAS Y BADGES GLOBALES (.badge-*, .status-*, .pill-*) - FORMA CÁPSULA
    ============================================================================ */
-.badge-primary,
-.badge.bg-primary {
-    background-color: #EFF6FF !important;
-    color: var(--navy-dark) !important;
-    border-radius: var(--radius-pill) !important;
-    padding: 0.35rem 0.85rem !important;
-    font-size: 0.8rem !important;
+.badge,
+.badge-pill,
+.badge-modern,
+.status-badge,
+.status-pill,
+.pill-badge,
+.origen-pill,
+.badge-vigente,
+.badge-historico,
+.badge-codigo-plan,
+.badge-grado,
+.badge-literal,
+.badge-numerica,
+.badge-regla-directa,
+.badge-regla-promedio,
+.badge-regla-exonerada,
+.badge-regla-no-cuenta,
+.badge-pill-progenitor,
+.badge-pill-legal,
+.badge-pastel-blue,
+.badge-pastel-purple,
+.badge-pastel-green,
+.badge-pastel-amber,
+.badge-pastel-red,
+.badge-pastel-gray,
+.badge-status-activo,
+.badge-status-consultar,
+.pill-solid-primary,
+.pill-success,
+.pill-danger,
+.pill-warning,
+.pill-info,
+.pill-secondary {
+    border-radius: 50px !important;
+    padding: 4px 12px !important;
+    font-size: 12px !important;
     font-weight: 600 !important;
     display: inline-flex !important;
     align-items: center !important;
-    gap: 0.35rem !important;
+    gap: 6px !important;
+    line-height: 1.3 !important;
+    white-space: nowrap !important;
 }
 
+/* Dots e íconos en badges y píldoras */
+.status-dot,
+.pill-dot {
+    width: 7px !important;
+    height: 7px !important;
+    border-radius: 50% !important;
+    display: inline-block !important;
+    flex-shrink: 0 !important;
+}
+
+/* Dots con color sólido nítido */
+.status-active .status-dot,
+.pill-success .pill-dot,
+.dot-success {
+    background-color: #10B981 !important;
+}
+
+.status-inactive .status-dot,
+.pill-danger .pill-dot,
+.dot-danger {
+    background-color: #EF4444 !important;
+}
+
+.status-pending .status-dot,
+.status-extended .status-dot,
+.pill-warning .pill-dot,
+.dot-warning {
+    background-color: #F59E0B !important;
+}
+
+.status-parent .status-dot,
+.pill-solid-primary .pill-dot,
+.dot-primary {
+    background-color: #4A6FC1 !important;
+}
+
+/* Contraste y paletas pastel normalizadas */
+/* Verde Pastel: fondo verde suave, texto verde oscuro */
 .badge-success,
-.badge.bg-success {
-    background-color: var(--success-bg) !important;
-    color: var(--success-text) !important;
-    border-radius: var(--radius-pill) !important;
-    padding: 0.35rem 0.85rem !important;
-    font-size: 0.8rem !important;
-    font-weight: 600 !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    gap: 0.35rem !important;
+.badge.bg-success,
+.badge.bg-success-subtle,
+.status-active,
+.pill-success,
+.badge-pastel-green,
+.badge-status-activo,
+.badge-vigente,
+.badge-regla-directa {
+    background-color: #DCFCE7 !important;
+    color: #166534 !important;
+    border: 1px solid #BBF7D0 !important;
+}
+.badge-success i,
+.badge.bg-success i,
+.badge.bg-success-subtle i,
+.status-active i,
+.badge-vigente i,
+.badge-regla-directa i {
+    color: #16A34A !important;
 }
 
-.badge-danger,
-.badge.bg-danger {
-    background-color: var(--danger-bg) !important;
-    color: var(--danger-text) !important;
-    border-radius: var(--radius-pill) !important;
-    padding: 0.35rem 0.85rem !important;
-    font-size: 0.8rem !important;
-    font-weight: 600 !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    gap: 0.35rem !important;
+/* Azul Pastel: fondo azul suave, texto azul oscuro */
+.badge-primary,
+.badge.bg-primary,
+.badge.bg-primary-subtle,
+.status-parent,
+.pill-solid-primary,
+.badge-pastel-blue,
+.badge-pill-progenitor,
+.badge-codigo-plan,
+.badge-grado,
+.badge-numerica {
+    background-color: #EFF6FF !important;
+    color: #1E3A8A !important;
+    border: 1px solid #BFDBFE !important;
+}
+.badge-primary i,
+.badge.bg-primary i,
+.badge.bg-primary-subtle i,
+.badge-codigo-plan i,
+.badge-numerica i {
+    color: #2563EB !important;
 }
 
+/* Morado Pastel: fondo morado suave, texto morado oscuro */
+.badge-pastel-purple,
+.badge-pill-legal,
+.badge-regla-promedio {
+    background-color: #F3E8FF !important;
+    color: #6B21A8 !important;
+    border: 1px solid #E9D5FF !important;
+}
+.badge-pastel-purple i,
+.badge-pill-legal i,
+.badge-regla-promedio i {
+    color: #7C3AED !important;
+}
+
+/* Ámbar / Amarillo Pastel: fondo ámbar suave, texto ámbar oscuro */
 .badge-warning,
-.badge.bg-warning {
-    background-color: var(--warning-bg) !important;
-    color: var(--warning-text) !important;
-    border-radius: var(--radius-pill) !important;
-    padding: 0.35rem 0.85rem !important;
-    font-size: 0.8rem !important;
-    font-weight: 600 !important;
-    display: inline-flex !important;
-    align-items: center !important;
-    gap: 0.35rem !important;
+.badge.bg-warning,
+.badge.bg-warning-subtle,
+.status-pending,
+.status-extended,
+.pill-warning,
+.badge-regla-exonerada {
+    background-color: #FEF3C7 !important;
+    color: #92400E !important;
+    border: 1px solid #FDE68A !important;
+}
+.badge-warning i,
+.badge.bg-warning i,
+.badge.bg-warning-subtle i,
+.status-pending i,
+.badge-regla-exonerada i {
+    color: #D97706 !important;
+}
+
+/* Rojo Pastel: fondo rojo suave, texto rojo oscuro */
+.badge-danger,
+.badge.bg-danger,
+.badge.bg-danger-subtle,
+.status-inactive,
+.pill-danger,
+.badge-status-consultar {
+    background-color: #FEE2E2 !important;
+    color: #991B1B !important;
+    border: 1px solid #FECACA !important;
+}
+.badge-danger i,
+.badge.bg-danger i,
+.badge.bg-danger-subtle i,
+.status-inactive i,
+.badge-status-consultar i {
+    color: #DC2626 !important;
+}
+
+/* Gris Pastel: fondo gris suave, texto gris oscuro */
+.badge-secondary,
+.badge.bg-secondary,
+.badge.bg-secondary-subtle,
+.origen-pill,
+.badge-historico,
+.badge-regla-no-cuenta {
+    background-color: #F1F5F9 !important;
+    color: #334155 !important;
+    border: 1px solid #E2E8F0 !important;
+}
+.badge-secondary i,
+.badge.bg-secondary i,
+.badge.bg-secondary-subtle i,
+.origen-pill i,
+.badge-historico i,
+.badge-regla-no-cuenta i {
+    color: #64748B !important;
+}
+
+/* Contador en botones (ej. filtro global) */
+.btn-filter-global .badge,
+.btn .badge {
+    border-radius: 50px !important;
+    padding: 2px 7px !important;
+    font-size: 11px !important;
+    gap: 0 !important;
 }
 
 .badge-kpi {
     background-color: var(--primary-light) !important;
     color: var(--primary-dark) !important;
     border: 1px solid rgba(74, 111, 193, 0.25) !important;
-    border-radius: var(--radius-pill) !important;
-    padding: 0.35rem 0.85rem !important;
-    font-size: 0.8rem !important;
+    border-radius: 50px !important;
+    padding: 4px 12px !important;
+    font-size: 12px !important;
     font-weight: 600 !important;
 }
 
