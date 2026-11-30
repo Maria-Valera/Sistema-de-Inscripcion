@@ -1214,36 +1214,37 @@ textarea::-webkit-input-placeholder {
 /* Buscador Moderno */
 .search-wrapper {
     position: relative !important;
+    display: flex !important;
+    align-items: center !important;
     border: 1px solid #E2E8F0 !important;
     border-radius: 8px !important;
     height: 38px !important;
     background: #FFFFFF !important;
-    width: 250px !important;
-    display: flex !important;
-    align-items: center !important;
+    width: 260px;
     transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
 }
 
 .search-wrapper:focus-within {
     border-color: #4A6FC1 !important;
-    box-shadow: 0 0 0 3px rgba(74, 111, 193, 0.15) !important;
+    box-shadow: 0 0 0 3px rgba(74, 111, 193, 0.1) !important;
 }
 
 .search-wrapper input.search-input-modern,
+.search-wrapper input.form-control,
 .search-wrapper input {
     border: none !important;
     outline: none !important;
     background: transparent !important;
-    padding-left: 40px !important;
+    padding-left: 36px !important;
     padding-right: 12px !important;
-    width: 250px !important;
+    width: 100% !important;
     height: 100% !important;
     font-size: 0.85rem !important;
     color: #1E293B !important;
     box-shadow: none !important;
 }
 
-.search-wrapper i.fas.fa-search {
+.search-wrapper i {
     position: absolute !important;
     left: 12px !important;
     top: 50% !important;
@@ -1251,6 +1252,7 @@ textarea::-webkit-input-placeholder {
     color: #64748B !important;
     font-size: 0.85rem !important;
     pointer-events: none !important;
+    z-index: 2 !important;
 }
 
 .search-input-modern {
@@ -3629,7 +3631,7 @@ select.select-modern {
     border: 1px solid #E2E8F0 !important;
     border-radius: 8px !important;
     padding: 8px 36px 8px 12px !important;
-    height: 42px !important;
+    height: 38px !important;
     font-size: 14px !important;
     font-weight: 500 !important;
     color: #1E293B !important;
@@ -3639,7 +3641,7 @@ select.select-modern {
 select.form-select:focus,
 select.select-modern:focus {
     border-color: #4A6FC1 !important;
-    box-shadow: 0 0 0 3px rgba(74, 111, 193, 0.15) !important;
+    box-shadow: 0 0 0 3px rgba(74, 111, 193, 0.1) !important;
     outline: none !important;
 }
 
