@@ -71,6 +71,7 @@ class DatabaseSeeder extends Seeder
             // ===== Maestros de notas y calendario (un seeder por persona) =====
             StephaniaMaestrosSeeder::class,
             MariaMaestrosSeeder::class,
+            TituloSerialSeeder::class,
             JoseMaestrosSeeder::class,
 
             /*InscripcionProsecucionSeeder::class,
