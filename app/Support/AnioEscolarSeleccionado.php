@@ -17,8 +17,12 @@ class AnioEscolarSeleccionado
         }
 
         $activo = AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->first();
+        if ($activo) {
+            session(['anio_escolar_id' => (int) $activo->id]);
+            return (int) $activo->id;
+        }
 
-        return $activo ? (int) $activo->id : null;
+        return null;
     }
 
     /**

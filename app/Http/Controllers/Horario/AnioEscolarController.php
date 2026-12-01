@@ -22,7 +22,15 @@ class AnioEscolarController extends Controller
     }
 
     /**
-     * Almacena un nuevo año escolar.
+     * Muestra la vista de formulario con asistente (wizard) para crear un nuevo año escolar (Paso 1).
+     */
+    public function create(): View
+    {
+        return view('admin.maestros.stephania.anio_escolar.create');
+    }
+
+    /**
+     * Almacena un nuevo año escolar y avanza al paso 2 del asistente (Lapsos).
      * Regla de negocio: Si se crea con status = 'Activo', desactiva todos los demás años escolares.
      */
     public function store(AnioEscolarRequest $request): RedirectResponse
@@ -42,14 +50,6 @@ class AnioEscolarController extends Controller
         }
 
         if ($request->header('referer') && str_contains($request->header('referer'), 'seleccionar-anio')) {
-            // Asistente de año nuevo (María): si el año quedó activo, siguen sus lapsos y su calendario.
-            if ($request->status === 'Activo' && $nuevoAnio && auth()->user()->can('lapsos.gestionar')) {
-                \App\Support\AsistenteAnioEscolar::iniciar($nuevoAnio);
-
-                return redirect()->route('admin.asistente.lapsos')
-                    ->with('success', 'Año escolar creado y activado. Ahora carga sus lapsos.');
-            }
-
             return redirect()->to(auth()->user()->rutaDashboard())
                 ->with('success', 'Año escolar creado y activado exitosamente.');
         }

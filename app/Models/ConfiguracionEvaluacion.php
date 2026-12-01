@@ -16,9 +16,7 @@ class ConfiguracionEvaluacion extends Model
         'nota_maxima',
         'nota_aprobatoria',
         'regla_redondeo',
-        'num_cortes',
-        'puntos_corte',
-        'num_lapsos',
+        'max_lapsos',
         'momentos_quedada',
         'max_areas_pendientes',
     ];
@@ -31,4 +29,7 @@ class ConfiguracionEvaluacion extends Model
     {
         return $this->belongsTo(AnioEscolar::class, 'anio_escolar_id');
     }
+
+
+
 }

@@ -5,9 +5,9 @@
 @section('title', 'Malla Curricular')
 
 @section('content_header')
-    <div class="content-header-modern">
-        <div class="header-content">
-            <div class="header-title">
+    <div class="content-header-modern hero-header-modern">
+        <div class="header-content d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div class="header-title d-flex align-items-center gap-3">
                 <div class="icon-wrapper">
                     <i class="fas fa-layer-group"></i>
                 </div>
@@ -18,7 +18,7 @@
             </div>
 
             @can('malla_curricular.gestionar')
-                <button type="button" class="btn-create" data-bs-toggle="modal" data-bs-target="#modalCrearMalla">
+                <button type="button" class="btn-hero-white" data-bs-toggle="modal" data-bs-target="#modalCrearMalla" title="Nueva Asignatura">
                     <i class="fas fa-plus"></i>
                     <span>Nueva Asignatura</span>
                 </button>
@@ -31,78 +31,208 @@
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
     <link rel="stylesheet" href="{{ asset('css/modal-styles.css') }}">
     <link rel="stylesheet" href="{{ asset('css/pagination.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/design-system.css') }}?v={{ @filemtime(public_path('css/design-system.css')) }}">
     <style>
+        /* Hero Header Azul Institucional */
+        .hero-header-modern {
+            background: linear-gradient(135deg, #4A6FC1 0%, #3B5BA5 100%) !important;
+            border: none !important;
+            border-radius: 14px !important;
+            box-shadow: 0 4px 14px rgba(74, 111, 193, 0.25) !important;
+            padding: 1.25rem 1.5rem !important;
+            margin-bottom: 1.5rem !important;
+            color: #FFFFFF !important;
+        }
+        .hero-header-modern .icon-wrapper {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.2) !important;
+            color: #FFFFFF !important;
+            border: 1px solid rgba(255, 255, 255, 0.25) !important;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            flex-shrink: 0;
+            box-shadow: none !important;
+        }
+        .hero-header-modern .icon-wrapper i {
+            color: #FFFFFF !important;
+        }
+        .hero-header-modern .title-main {
+            color: #FFFFFF !important;
+            font-size: 1.45rem !important;
+            font-weight: 700 !important;
+            margin: 0 !important;
+            line-height: 1.25 !important;
+        }
+        .hero-header-modern .title-subtitle {
+            color: rgba(255, 255, 255, 0.9) !important;
+            font-size: 0.88rem !important;
+            margin: 0.25rem 0 0 0 !important;
+            line-height: 1.35 !important;
+        }
+        .btn-hero-white {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 0.5rem !important;
+            background-color: #FFFFFF !important;
+            color: #4A6FC1 !important;
+            border: 1px solid #FFFFFF !important;
+            padding: 0.55rem 1.15rem !important;
+            border-radius: 8px !important;
+            font-size: 0.9rem !important;
+            font-weight: 600 !important;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12) !important;
+            cursor: pointer !important;
+            transition: all 0.18s ease !important;
+            text-decoration: none !important;
+        }
+        .btn-hero-white i {
+            color: #4A6FC1 !important;
+        }
+        .btn-hero-white:hover {
+            background-color: #F8FAFC !important;
+            color: #37549A !important;
+            border-color: #F8FAFC !important;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18) !important;
+        }
+        .btn-hero-white:hover i {
+            color: #37549A !important;
+        }
+
+        .table-modern {
+            width: 100% !important;
+            min-width: 0 !important;
+        }
+        .table-modern th,
+        .table-modern td {
+            padding: 8px 10px !important;
+            vertical-align: middle !important;
+        }
+        .table-modern td {
+            color: #1E293B !important;
+            font-size: 0.85rem !important;
+        }
         .badge-orden {
-            width: 30px;
-            height: 30px;
-            border-radius: 8px;
-            background-color: #f1f5f9;
+            width: 26px;
+            height: 26px;
+            border-radius: 6px;
+            background-color: #F1F5F9;
             color: #334155;
             font-weight: 700;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            border: 1px solid #cbd5e1;
+            border: 1px solid #CBD5E1;
+            font-size: 0.78rem;
         }
         .badge-literal,
         .badge-numerica {
             display: inline-flex !important;
             align-items: center;
             white-space: nowrap !important;
-            gap: 0.4rem;
-            padding: 0.35rem 0.75rem;
-            border-radius: 20px;
-            font-size: 0.82rem;
+            gap: 6px;
+            padding: 4px 12px !important;
+            border-radius: 50px !important;
+            font-size: 12px !important;
             font-weight: 600;
             line-height: 1.2;
         }
         .badge-literal {
-            background-color: #fdf2f8;
-            color: #be185d;
-            border: 1px solid #fbcfe8;
+            background-color: #FDF2F8;
+            color: #BE185D;
+            border: 1px solid #FBCFE8;
         }
         .badge-numerica {
-            background-color: #eff6ff;
-            color: #1d4ed8;
-            border: 1px solid #bfdbfe;
-        }
-        .filter-panel {
-            background: #ffffff;
-            border-radius: 12px;
-            padding: 1rem 1.25rem;
-            margin-bottom: 1.25rem;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-            border: 1px solid #e5e7eb;
+            background-color: #EFF6FF;
+            color: #1D4ED8;
+            border: 1px solid #BFDBFE;
         }
         .badge-grado {
-            background-color: #f1f5f9;
-            color: #0f172a !important;
-            border: 1px solid #cbd5e1;
-            font-weight: 700;
-            padding: 0.3rem 0.65rem;
-            border-radius: 6px;
+            background-color: #F1F5F9;
+            color: #0F172A !important;
+            border: 1px solid #CBD5E1;
+            font-weight: 600;
+            padding: 4px 12px !important;
+            border-radius: 50px !important;
+            font-size: 12px !important;
+            display: inline-flex;
+            align-items: center;
+            white-space: nowrap;
+        }
+        .search-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+            border: 1px solid #E2E8F0;
+            border-radius: 8px;
+            background-color: #FFFFFF;
+            height: 38px;
+            transition: all 0.2s ease;
+        }
+        .search-wrapper i {
+            position: absolute;
+            left: 12px;
+            color: #64748B;
+            pointer-events: none;
             font-size: 0.85rem;
-            display: inline-block;
         }
-        .table-modern td {
-            color: #1e293b !important;
+        .search-wrapper input {
+            padding-left: 36px !important;
+            height: 38px;
+            border: none !important;
+            outline: none !important;
+            background-color: transparent !important;
+            border-radius: 8px;
+            font-size: 0.86rem;
+            color: #1E293B;
+            width: 100%;
+            box-shadow: none !important;
         }
-        .modal-body-create,
-        .modal-body-edit,
-        .modal-body-view {
-            max-height: calc(88vh - 140px) !important;
-            overflow-y: auto !important;
+        .search-wrapper:focus-within {
+            border-color: #4A6FC1 !important;
+            box-shadow: 0 0 0 3px rgba(74, 111, 193, 0.1) !important;
         }
-        .modal-body-create::-webkit-scrollbar,
-        .modal-body-edit::-webkit-scrollbar,
-        .modal-body-view::-webkit-scrollbar {
-            width: 8px;
+        select.form-select {
+            height: 38px !important;
+            border: 1px solid #E2E8F0 !important;
+            border-radius: 8px !important;
+            background-color: #FFFFFF !important;
+            color: #1E293B !important;
+            box-shadow: none !important;
+            font-size: 0.86rem;
         }
-        .modal-body-create::-webkit-scrollbar-thumb,
-        .modal-body-edit::-webkit-scrollbar-thumb,
-        .modal-body-view::-webkit-scrollbar-thumb {
-            background-color: #cbd5e1;
-            border-radius: 4px;
+        select.form-select:focus {
+            border-color: #4A6FC1 !important;
+            box-shadow: 0 0 0 3px rgba(74, 111, 193, 0.1) !important;
+            outline: none !important;
+        }
+        .card-footer-modern {
+            background-color: #FFFFFF !important;
+            border-top: 1px solid #F1F5F9 !important;
+            border-bottom-left-radius: 14px;
+            border-bottom-right-radius: 14px;
+            box-shadow: none !important;
+        }
+        .card-footer-modern .pagination-info {
+            background: transparent !important;
+            border: none !important;
+            border-radius: 0 !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            color: #64748B !important;
+            font-size: 0.85rem !important;
+            font-weight: 500 !important;
+            box-shadow: none !important;
+        }
+        .card-footer-modern .pagination-info:hover {
+            background: transparent !important;
+        }
+        .card-footer-modern .pagination {
+            margin: 0 !important;
         }
     </style>
 @stop
@@ -158,90 +288,71 @@
             </div>
         @endif
 
-        {{-- Panel de Selección de Pensum y Grado --}}
-        <div class="filter-panel">
-            <form action="{{ route('admin.malla-curricular.index') }}" method="GET" class="row g-3 align-items-end">
-                <div class="col-md-4">
-                    <label class="form-label font-weight-bold text-muted small mb-1">
-                        <i class="fas fa-graduation-cap text-primary mr-1"></i> Plan de Estudio (Pensum)
-                    </label>
-                    <select name="pensum_id" class="form-select form-select-sm" onchange="this.form.submit()">
-                        @foreach($pensums as $p)
-                            <option value="{{ $p->id }}" {{ $pensumId == $p->id ? 'selected' : '' }}>
-                                {{ $p->codigo }} - {{ $p->nombre }} {{ $p->es_vigente ? '★ (Vigente)' : '' }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="col-md-3">
-                    <label class="form-label font-weight-bold text-muted small mb-1">
-                        <i class="fas fa-user-graduate text-primary mr-1"></i> Grado / Año Escolar
-                    </label>
-                    <select name="grado_id" class="form-select form-select-sm" onchange="this.form.submit()" style="color: #0f172a !important; background-color: #ffffff !important;">
-                        <option value="">Todos los años escolares (grados)</option>
-                        @foreach($grados as $g)
-                            <option value="{{ $g->id }}" {{ $gradoId == $g->id ? 'selected' : '' }} style="color: #0f172a !important;">
-                                {{ $g->nombre_grado ?? ($g->numero_grado ? $g->numero_grado . '° Año' : 'Grado ' . $g->id) }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div class="col-md-4">
-                    <label class="form-label font-weight-bold text-muted small mb-1">
-                        <i class="fas fa-search text-primary mr-1"></i> Buscar Asignatura
-                    </label>
-                    <div class="input-group input-group-sm">
-                        <input type="text"
-                               name="buscar"
-                               class="form-control"
-                               placeholder="Nombre o siglas..."
-                               value="{{ $busqueda }}">
-                        <button class="btn btn-primary" type="submit">
-                            <i class="fas fa-search"></i>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="col-md-1 text-end">
-                    @if(!empty($gradoId) || !empty($busqueda))
-                        <a href="{{ route('admin.malla-curricular.index', ['pensum_id' => $pensumId]) }}" class="btn btn-outline-secondary btn-sm w-100" title="Restablecer">
-                            <i class="fas fa-undo"></i>
-                        </a>
-                    @endif
-                </div>
-            </form>
-        </div>
-
         {{-- Tarjeta Principal con Listado --}}
-        <div class="card-modern">
-            <div class="card-header-modern">
-                <div class="header-left">
-                    <div class="header-icon">
+        <div class="card-modern shadow-sm" style="border: 1px solid #E2E8F0; border-radius: 14px; overflow: hidden; background: #FFFFFF;">
+            <div class="card-header-modern d-flex justify-content-between align-items-center flex-wrap gap-3">
+                <div class="header-left d-flex align-items-center gap-3">
+                    <div class="header-icon d-flex align-items-center justify-content-center"
+                         style="width: 40px; height: 40px; border-radius: 10px; background-color: #EFF6FF; color: #4A6FC1;">
                         <i class="fas fa-book-open"></i>
                     </div>
                     <div>
-                        <h3>Malla Curricular: {{ $pensumSeleccionado?->codigo ?? '31059' }} - {{ $pensumSeleccionado?->nombre ?? '' }}</h3>
-                        <p>{{ $mallas->total() }} asignaturas registradas</p>
+                        <h3 class="fw-bold mb-0" style="font-size: 1.05rem; color: #1E293B;">
+                            Malla Curricular: {{ $pensumSeleccionado?->codigo ?? '31059' }} - {{ $pensumSeleccionado?->nombre ?? 'Plan Oficial' }}
+                        </h3>
+                        <p class="text-muted mb-0" style="font-size: 0.82rem;">
+                            {{ $mallas->total() }} asignaturas registradas
+                            @if(!empty($gradoId))
+                                &bull; <span class="badge" style="background-color: #EFF6FF; color: #1E3A8A; border: 1px solid #DBEAFE; font-size: 0.75rem;">{{ $grados->firstWhere('id', $gradoId)?->nombre_grado ?? 'Grado filtrado' }}</span>
+                            @endif
+                            @if(!empty($busqueda))
+                                &bull; <span class="text-primary font-weight-bold" style="font-size: 0.78rem;">"{{ $busqueda }}"</span>
+                            @endif
+                        </p>
                     </div>
+                </div>
+
+                {{-- Botón de Filtros Global (Offcanvas) --}}
+                <div class="header-right d-flex align-items-center gap-2">
+                    <button class="btn btn-filter-global"
+                            type="button"
+                            data-bs-toggle="offcanvas"
+                            data-bs-target="#mallaFiltros"
+                            aria-controls="mallaFiltros">
+                        <i class="fas fa-sliders-h me-1"></i> Filtrar
+                        @if(!empty($gradoId) || !empty($busqueda))
+                            <span class="badge rounded-pill bg-primary ms-1" style="font-size: 0.7rem; padding: 0.25em 0.6em;">
+                                {{ (!empty($gradoId) ? 1 : 0) + (!empty($busqueda) ? 1 : 0) }}
+                            </span>
+                        @endif
+                    </button>
+
+                    @if(!empty($gradoId) || !empty($busqueda))
+                        <a href="{{ route('admin.malla-curricular.index', ['pensum_id' => $pensumId]) }}"
+                           class="btn btn-secondary-modern d-inline-flex align-items-center justify-content-center"
+                           style="height: 38px; padding: 0 12px;"
+                           title="Limpiar filtros">
+                            <i class="fas fa-times"></i>
+                        </a>
+                    @endif
                 </div>
             </div>
 
-            <div class="card-body-modern">
+            <div class="card-body-modern p-0">
                 <div class="table-wrapper">
                     <table class="table-modern">
                         <thead>
                             <tr style="text-align: center">
-                                <th>Orden</th>
-                                <th>Código</th>
-                                <th>Grado</th>
+                                <th style="width: 45px;">#</th>
+                                <th style="width: 85px;">Código</th>
+                                <th style="width: 100px;">Nivel</th>
                                 <th style="text-align: left;">Área de Formación</th>
-                                <th>Horas</th>
-                                <th>Escala</th>
-                                <th>Mínima</th>
-                                <th>Componente</th>
-                                <th>Acciones</th>
+                                <th style="width: 65px;">Horas</th>
+                                <th style="width: 110px;">Escala</th>
+                                <th style="width: 80px;">Mínima</th>
+                                <th class="d-none d-lg-table-cell" style="width: 130px;">Componente</th>
+                                <th style="width: 90px;">Estado</th>
+                                <th style="width: 60px;">Acciones</th>
                             </tr>
                         </thead>
                         <tbody style="text-align: center">
@@ -250,9 +361,12 @@
                                 @if (empty($gradoId) && $currentGradoId !== $malla->grado_id)
                                     @php $currentGradoId = $malla->grado_id; @endphp
                                     <tr style="background-color: #f1f5f9; border-top: 2px solid #cbd5e1; border-bottom: 2px solid #cbd5e1;">
-                                        <td colspan="9" class="text-start text-left py-2 px-3 font-weight-bold" style="color: #0f172a !important; background-color: #f1f5f9 !important; font-size: 0.95rem;">
+                                        <td colspan="10" class="text-start text-left py-2 px-3 font-weight-bold" style="color: #0f172a !important; background-color: #f1f5f9 !important; font-size: 0.95rem;">
                                             <i class="fas fa-graduation-cap text-primary mr-2 me-2"></i>
                                             <strong>{{ $malla->grado ? ($malla->grado->nombre_grado ?? ($malla->grado->numero_grado . '° Año de Educación Media General')) : 'Año ' . $malla->grado_id }}</strong>
+                                            <span class="badge badge-light border ml-2 ms-2 font-weight-normal text-muted" style="font-size: 0.8rem;">
+                                                Año Escolar
+                                            </span>
                                         </td>
                                     </tr>
                                 @endif
@@ -261,7 +375,7 @@
                                         <span class="badge-orden">{{ $malla->orden }}</span>
                                     </td>
                                     <td>
-                                        <span class="font-monospace font-weight-bold text-dark">{{ $malla->codigo }}</span>
+                                        <span class="font-monospace fw-bold text-dark" style="font-size: 0.82rem;">{{ $malla->codigo }}</span>
                                     </td>
                                     <td>
                                         <span class="badge-grado">
@@ -269,12 +383,12 @@
                                         </span>
                                     </td>
                                     <td style="text-align: left;">
-                                        <div class="font-weight-bold text-dark">{{ $malla->area_formacion->nombre_area_formacion ?? 'N/A' }}</div>
-                                        <small class="text-muted">Siglas: {{ $malla->area_formacion->siglas ?? '-' }}</small>
+                                        <div class="fw-bold text-dark" style="font-size: 0.88rem;">{{ $malla->area_formacion->nombre_area_formacion ?? 'N/A' }}</div>
+                                        <small class="text-muted" style="font-size: 11px;">Siglas: {{ $malla->area_formacion->siglas ?? '-' }}</small>
                                     </td>
                                     <td>
                                         @if($malla->horas)
-                                            <span class="font-weight-bold">{{ $malla->horas }} h</span>
+                                            <span class="fw-bold">{{ $malla->horas }} h</span>
                                         @else
                                             <span class="text-muted font-italic">-</span>
                                         @endif
@@ -282,22 +396,18 @@
                                     <td>
                                         @if($malla->escala === 'literal')
                                             <span class="badge-literal">
-                                                <i class="fas fa-font mr-1"></i> Literal (A-E)
+                                                <i class="fas fa-font me-1"></i> Literal
                                             </span>
                                         @else
                                             <span class="badge-numerica">
-                                                <i class="fas fa-hashtag mr-1"></i> Numérica (1-20)
+                                                <i class="fas fa-hashtag me-1"></i> Numérica
                                             </span>
                                         @endif
                                     </td>
                                     <td>
-                                        @if($malla->escala === 'literal')
-                                            <span class="font-weight-bold text-success">C</span>
-                                        @else
-                                            <span class="font-weight-bold text-success">{{ number_format($malla->nota_aprobatoria, 0) }} pts</span>
-                                        @endif
+                                        <span class="font-weight-bold text-success">{{ number_format($malla->nota_aprobatoria, 0) }} pts</span>
                                     </td>
-                                    <td>
+                                    <td class="d-none d-lg-table-cell">
                                         <small class="text-muted">{{ $malla->componente ?: 'Formación General' }}</small>
                                     </td>
                                     <td>
@@ -314,7 +424,7 @@
                                                                 data-bs-toggle="modal"
                                                                 data-bs-target="#modalVerMalla{{ $malla->id }}"
                                                                 title="Ver detalles">
-                                                            <i class="fas fa-eye me-2 mr-2"></i>
+                                                            <i class="fas fa-eye me-2"></i>
                                                             Ver detalles
                                                         </button>
                                                     </li>
@@ -325,7 +435,7 @@
                                                                     data-bs-toggle="modal"
                                                                     data-bs-target="#modalEditarMalla{{ $malla->id }}"
                                                                     title="Editar">
-                                                                <i class="fas fa-edit me-2 mr-2"></i>
+                                                                <i class="fas fa-edit me-2"></i>
                                                                 Editar
                                                             </button>
                                                         </li>
@@ -335,7 +445,7 @@
                                                                     data-bs-toggle="modal"
                                                                     data-bs-target="#confirmarEliminarMalla{{ $malla->id }}"
                                                                     title="Remover de la malla">
-                                                                <i class="fas fa-trash-alt me-2 mr-2"></i>
+                                                                <i class="fas fa-trash-alt me-2"></i>
                                                                 Remover
                                                             </button>
                                                         </li>
@@ -350,35 +460,40 @@
                                 @include('admin.maestros.jose.malla_curricular.modales.showModal', ['malla' => $malla])
                                 @include('admin.maestros.jose.malla_curricular.modales.editModal', ['malla' => $malla])
 
-                                {{-- Modal Confirmar Eliminación --}}
+                                {{-- Modal Confirmar Eliminación (Modern) --}}
                                 <div class="modal fade" id="confirmarEliminarMalla{{ $malla->id }}" tabindex="-1" aria-hidden="true">
-                                    <div class="modal-dialog modal-dialog-centered">
-                                        <div class="modal-content modal-modern shadow-lg border-0" style="border-radius: 16px; overflow: hidden;">
-                                            <div class="modal-header-delete py-3 px-4 d-flex align-items-center">
-                                                <div class="modal-icon-delete" style="width: 40px; height: 40px; min-width: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; margin: 0;">
-                                                    <i class="fas fa-exclamation-triangle"></i>
+                                    <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
+                                        <div class="modal-content modal-modern shadow-lg" style="border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; background: #FFFFFF;">
+                                            <div class="modal-header d-flex align-items-center justify-content-between px-4 py-3 bg-white border-bottom" style="border-bottom-color: #F1F5F9 !important;">
+                                                <div class="d-flex align-items-center gap-3">
+                                                    <div class="d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                                                         style="width: 42px; height: 42px; border-radius: 12px; background-color: #FEE2E2; color: #DC2626;">
+                                                        <i class="fas fa-exclamation-triangle" style="font-size: 1.15rem;"></i>
+                                                    </div>
+                                                    <div>
+                                                        <h5 class="modal-title m-0 fw-bold" style="color: #1E293B; font-size: 1.1rem;">Remover de la Malla</h5>
+                                                        <p class="text-muted m-0" style="font-size: 0.82rem;">{{ $malla->area_formacion->nombre_area_formacion ?? '' }}</p>
+                                                    </div>
                                                 </div>
-                                                <div class="ml-3 me-auto">
-                                                    <h5 class="modal-title-delete mb-0" style="font-size: 1.15rem; font-weight: 700;">Remover de la Malla</h5>
-                                                    <small class="text-muted" style="font-size: 0.8rem;">{{ $malla->area_formacion->nombre_area_formacion ?? '' }}</small>
+                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                                            </div>
+                                            <div class="modal-body px-4 py-3 text-dark" style="background-color: #FFFFFF;">
+                                                <p class="mb-2">¿Deseas remover el área <strong>{{ $malla->area_formacion->nombre_area_formacion ?? '' }}</strong> de <strong>{{ $malla->grado->nombre_grado ?? '' }}</strong> en el plan <strong>{{ $malla->pensum->codigo ?? '' }}</strong>?</p>
+                                                <div class="p-3 rounded" style="background-color: #FFFBEB; border-left: 4px solid #F59E0B; color: #92400E; font-size: 0.85rem;">
+                                                    <i class="fas fa-info-circle me-1"></i> Esta acción desvinculará la asignatura del plan de estudio seleccionado.
                                                 </div>
-                                                <button type="button" class="btn-close-modal ml-auto" data-bs-dismiss="modal" aria-label="Cerrar" style="background: transparent; border: none; font-size: 1.1rem;">
-                                                    <i class="fas fa-times"></i>
-                                                </button>
                                             </div>
-                                            <div class="modal-body-delete p-4">
-                                                <p>¿Deseas remover el área <strong>{{ $malla->area_formacion->nombre_area_formacion ?? '' }}</strong> de <strong>{{ $malla->grado->nombre_grado ?? '' }}</strong> en el plan <strong>{{ $malla->pensum->codigo ?? '' }}</strong>?</p>
-                                                <p class="delete-warning mb-0">Esta acción desvinculará la asignatura del plan de estudio seleccionado.</p>
-                                            </div>
-                                            <div class="modal-footer-delete py-3 px-4 d-flex justify-content-end align-items-center border-top" style="background: #f9fafb; gap: 0.75rem;">
-                                                <form action="{{ route('admin.malla-curricular.destroy', $malla) }}" method="POST" class="w-100 d-flex justify-content-end gap-2">
+                                            <div class="modal-footer d-flex justify-content-end align-items-center gap-2 px-4 py-3 bg-white border-top" style="border-top-color: #F1F5F9 !important;">
+                                                <form action="{{ route('admin.malla-curricular.destroy', $malla) }}" method="POST" class="d-flex justify-content-end gap-2 m-0">
                                                     @csrf
                                                     @method('DELETE')
-                                                    <button type="button" class="btn btn-secondary px-3" data-bs-dismiss="modal" style="border-radius: 8px;">
-                                                        Cancelar
+                                                    <button type="button" class="btn-secondary-modern" data-bs-dismiss="modal">
+                                                        <i class="fas fa-times me-1"></i>
+                                                        <span>Cancelar</span>
                                                     </button>
-                                                    <button type="submit" class="btn btn-danger px-3 shadow-sm" style="border-radius: 8px;">
-                                                        <i class="fas fa-trash-alt mr-1"></i> Remover
+                                                    <button type="submit" class="btn-danger-modern" style="padding: 7px 16px; border-radius: 8px;">
+                                                        <i class="fas fa-trash-alt me-1"></i>
+                                                        <span>Remover</span>
                                                     </button>
                                                 </form>
                                             </div>
@@ -387,7 +502,7 @@
                                 </div>
                             @empty
                                 <tr>
-                                    <td colspan="9" class="text-center py-5 text-muted">
+                                    <td colspan="10" class="text-center py-5 text-muted">
                                         <i class="fas fa-layer-group fa-3x mb-3 text-secondary" style="opacity: 0.3;"></i>
                                         <p class="mb-0">No hay asignaturas configuradas para el pensum y filtros seleccionados.</p>
                                     </td>
@@ -396,57 +511,71 @@
                         </tbody>
                     </table>
                 </div>
+            </div>
 
-                {{-- Paginación --}}
-                <div class="card-footer-modern">
-                    <div class="pagination-info">
-                        Mostrando {{ $mallas->firstItem() ?? 0 }} a {{ $mallas->lastItem() ?? 0 }} de {{ $mallas->total() }} asignaturas
-                    </div>
-                    <div>
-                        @if ($mallas->hasPages())
-                            <nav aria-label="Navegación de páginas">
-                                <ul class="pagination mb-0">
-                                    {{-- Anterior --}}
-                                    @if ($mallas->onFirstPage())
-                                        <li class="page-item disabled" aria-disabled="true">
-                                            <span class="page-link" aria-hidden="true">&laquo;</span>
-                                        </li>
-                                    @else
-                                        <li class="page-item">
-                                            <a class="page-link" href="{{ $mallas->previousPageUrl() }}" rel="prev">&laquo;</a>
-                                        </li>
-                                    @endif
-
-                                    {{-- Números de página --}}
-                                    @foreach ($mallas->getUrlRange(1, $mallas->lastPage()) as $page => $url)
-                                        @if ($page == $mallas->currentPage())
-                                            <li class="page-item active" aria-current="page">
-                                                <span class="page-link">{{ $page }}</span>
-                                            </li>
-                                        @else
-                                            <li class="page-item">
-                                                <a class="page-link" href="{{ $url }}">{{ $page }}</a>
-                                            </li>
-                                        @endif
-                                    @endforeach
-
-                                    {{-- Siguiente --}}
-                                    @if ($mallas->hasMorePages())
-                                        <li class="page-item">
-                                            <a class="page-link" href="{{ $mallas->nextPageUrl() }}" rel="next">&raquo;</a>
-                                        </li>
-                                    @else
-                                        <li class="page-item disabled" aria-disabled="true">
-                                            <span class="page-link" aria-hidden="true">&raquo;</span>
-                                        </li>
-                                    @endif
-                                </ul>
-                            </nav>
-                        @endif
-                    </div>
+            {{-- Paginación y Resumen Integrada en el Fondo de la Tabla --}}
+            <div class="card-footer-modern d-flex justify-content-between align-items-center flex-wrap gap-2 px-4 py-3">
+                <div class="pagination-info text-start m-0">
+                    Mostrando {{ $mallas->firstItem() ?? 0 }} a {{ $mallas->lastItem() ?? 0 }} de {{ $mallas->total() }} asignaturas
+                </div>
+                <div>
+                    {{ $mallas->links() }}
                 </div>
             </div>
         </div>
+
+        {{-- Panel Lateral de Filtros (Offcanvas) --}}
+        <x-ui.filter-panel target="mallaFiltros" formId="malla-filtros-form" headerTitle="Filtrar Malla Curricular">
+            <form id="malla-filtros-form" method="GET" action="{{ route('admin.malla-curricular.index') }}" class="d-flex flex-column gap-3">
+                <!-- Pensum -->
+                <div>
+                    <label for="filtro_pensum_id" class="form-label fw-bold text-dark mb-1" style="font-size: 0.88rem;">
+                        <i class="fas fa-graduation-cap text-primary me-1"></i> Plan de Estudio (Pensum)
+                    </label>
+                    <select id="filtro_pensum_id" name="pensum_id" class="form-select">
+                        @foreach($pensums as $p)
+                            <option value="{{ $p->id }}" {{ $pensumId == $p->id ? 'selected' : '' }}>
+                                {{ $p->codigo }} - {{ $p->nombre }} {{ $p->es_vigente ? '★ (Vigente)' : '' }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <small class="text-muted" style="font-size: 11px;">Selecciona el plan curricular oficial.</small>
+                </div>
+
+                <!-- Grado / Año Escolar -->
+                <div>
+                    <label for="filtro_grado_id" class="form-label fw-bold text-dark mb-1" style="font-size: 0.88rem;">
+                        <i class="fas fa-user-graduate text-primary me-1"></i> Grado / Año Escolar
+                    </label>
+                    <select id="filtro_grado_id" name="grado_id" class="form-select">
+                        <option value="">Todos los años escolares (grados)</option>
+                        @foreach($grados as $g)
+                            <option value="{{ $g->id }}" {{ $gradoId == $g->id ? 'selected' : '' }}>
+                                {{ $g->nombre_grado ?? ($g->numero_grado ? $g->numero_grado . '° Año' : 'Grado ' . $g->id) }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <small class="text-muted" style="font-size: 11px;">Filtra por año escolar específico o deja todos.</small>
+                </div>
+
+                <!-- Buscador de Asignatura -->
+                <div>
+                    <label for="filtro_buscar" class="form-label fw-bold text-dark mb-1" style="font-size: 0.88rem;">
+                        <i class="fas fa-search text-primary me-1"></i> Buscar Asignatura
+                    </label>
+                    <div class="search-wrapper">
+                        <i class="fas fa-search"></i>
+                        <input type="text"
+                               id="filtro_buscar"
+                               name="buscar"
+                               class="form-control"
+                               placeholder="Nombre o siglas..."
+                               value="{{ $busqueda }}">
+                    </div>
+                    <small class="text-muted" style="font-size: 11px;">Filtra por nombre o siglas de materia.</small>
+                </div>
+            </form>
+        </x-ui.filter-panel>
 
     </div>
 
@@ -454,3 +583,19 @@
     @include('admin.maestros.jose.malla_curricular.modales.createModal')
 @stop
 
+@push('js')
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const panel = document.getElementById('mallaFiltros');
+            if (panel) {
+                const btnLimpiar = panel.querySelector('.btn-secondary-modern');
+                if (btnLimpiar) {
+                    btnLimpiar.addEventListener('click', function (e) {
+                        e.preventDefault();
+                        window.location.href = "{{ route('admin.malla-curricular.index', ['pensum_id' => $pensumId]) }}";
+                    });
+                }
+            }
+        });
+    </script>
+@endpush

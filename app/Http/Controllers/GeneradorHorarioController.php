@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\GeneradorHorarioService;
 use App\Services\ValidadorHorarioService;
 use App\Models\HorarioAsignacion;
-use App\Models\AnioEscolar;
+use App\Support\AnioEscolarSeleccionado;
 use App\Models\AreaFormacion;
 use App\Models\CargaAcademica;
 use App\Models\BloqueReservado;
@@ -22,11 +22,6 @@ class GeneradorHorarioController extends Controller
     {
         $this->generador = $generador;
         $this->validador = $validador;
-    }
-
-    private function getAnioEscolarActivo()
-    {
-        return AnioEscolar::activos()->first();
     }
 
     private function obtenerAulaRegularDeSeccion($seccionId)
@@ -56,17 +51,20 @@ class GeneradorHorarioController extends Controller
             'area_formacion_id' => 'nullable|integer',
         ]);
 
-        // Si no se proporciona anio_escolar_id, usar el activo
-        $anioEscolarId = $validado['anio_escolar_id'] ?? $this->getAnioEscolarActivo()?->id;
+        // Si no se proporciona anio_escolar_id, usar el seleccionado
+        $anioEscolarId = $validado['anio_escolar_id'] ?? AnioEscolarSeleccionado::id();
 
         if (!$anioEscolarId) {
-            return response()->json(['error' => 'No hay año escolar activo'], 400);
+            return response()->json(['error' => 'No hay año escolar seleccionado'], 400);
         }
+
+        $configActual = app(\App\Services\ConfiguracionHorarioService::class)->actual();
+        $totalBloquesDefecto = ($configActual && !empty($configActual->numero_bloques)) ? (int) $configActual->numero_bloques : 6;
 
         $resultado = $this->generador->generar(
             $anioEscolarId,
             $validado['total_dias'] ?? 5,
-            $validado['total_bloques'] ?? 8,
+            $validado['total_bloques'] ?? $totalBloquesDefecto,
             $validado['grado_id'] ?? null,
             $validado['area_formacion_id'] ?? null
         );
@@ -81,10 +79,10 @@ class GeneradorHorarioController extends Controller
             'grado_id' => 'nullable|integer',
         ]);
 
-        $anioEscolarId = $validado['anio_escolar_id'] ?? $this->getAnioEscolarActivo()?->id;
+        $anioEscolarId = $validado['anio_escolar_id'] ?? AnioEscolarSeleccionado::id();
 
         if (!$anioEscolarId) {
-            return response()->json(['error' => 'No hay año escolar activo'], 400);
+            return response()->json(['error' => 'No hay año escolar seleccionado'], 400);
         }
 
         $resultado = $this->validador->validar(
@@ -97,9 +95,9 @@ class GeneradorHorarioController extends Controller
 
     public function getAnioEscolarActivoAPI()
     {
-        $anioEscolar = $this->getAnioEscolarActivo();
+        $anioEscolar = AnioEscolarSeleccionado::modelo();
         if (!$anioEscolar) {
-            return response()->json(['error' => 'No hay año escolar activo'], 404);
+            return response()->json(['error' => 'No hay año escolar seleccionado'], 404);
         }
         return response()->json($anioEscolar);
     }
@@ -112,17 +110,18 @@ class GeneradorHorarioController extends Controller
             'area_formacion_id' => 'nullable|integer',
         ]);
 
-        // Si no se proporciona anio_escolar_id, usar el activo
-        $anioEscolarId = $validado['anio_escolar_id'] ?? $this->getAnioEscolarActivo()?->id;
+        // Si no se proporciona anio_escolar_id, usar el seleccionado
+        $anioEscolarId = $validado['anio_escolar_id'] ?? AnioEscolarSeleccionado::id();
 
         if (!$anioEscolarId) {
-            return response()->json(['error' => 'No hay año escolar activo'], 400);
+            return response()->json(['error' => 'No hay año escolar seleccionado'], 400);
         }
 
         $query = HorarioAsignacion::with([
             'cargaAcademica.docente.persona',
             'cargaAcademica.areaFormacion.aula',
-            'cargaAcademica.seccion.grado',
+            'cargaAcademica.gradoSeccion.seccion',
+            'cargaAcademica.gradoSeccion.grado',
             'aula'
         ])
         ->where('anio_escolar_id', $anioEscolarId)
@@ -130,7 +129,7 @@ class GeneradorHorarioController extends Controller
 
         // Filtrar por grado_id si se proporciona
         if (isset($validado['grado_id']) && $validado['grado_id']) {
-            $query->whereHas('cargaAcademica.seccion', function($q) use ($validado) {
+            $query->whereHas('cargaAcademica.gradoSeccion', function($q) use ($validado) {
                 $q->where('grado_id', $validado['grado_id']);
             });
         }
@@ -148,8 +147,8 @@ class GeneradorHorarioController extends Controller
                 $docente = $carga?->docente;
                 $persona = $docente?->persona;
                 $materia = $carga?->areaFormacion;
-                $seccion = $carga?->seccion;
-                $grado = $seccion?->grado;
+                $seccion = $carga?->gradoSeccion?->seccion;
+                $grado = $carga?->gradoSeccion?->grado ?? $seccion?->grado;
 
                 $diaVal = (int) $asignacion->dia;
                 $bloqueVal = (int) $asignacion->bloque;
@@ -252,7 +251,7 @@ class GeneradorHorarioController extends Controller
             if ($resultado['nivel'] == 1) {
                 // Nivel 1: Mover la asignación
                 $asignacion = HorarioAsignacion::where('anio_escolar_id', $validado['anio_escolar_id'])
-                    ->whereHas('cargaAcademica', fn($q) => $q->where('docente_id', $validado['docente_id'])->where('seccion_id', $validado['seccion_id']))
+                    ->whereHas('cargaAcademica', fn($q) => $q->where('docente_id', $validado['docente_id'])->whereHas('gradoSeccion', fn($gs) => $gs->where('seccion_id', $validado['seccion_id'])))
                     ->where('dia', $validado['dia_actual'])
                     ->where('bloque', $validado['bloque_actual'])
                     ->first();
@@ -273,7 +272,7 @@ class GeneradorHorarioController extends Controller
 
                 // Actualizar clase original
                 $asignacionOriginal = HorarioAsignacion::where('anio_escolar_id', $validado['anio_escolar_id'])
-                    ->whereHas('cargaAcademica', fn($q) => $q->where('docente_id', $claseOriginal['docente_id'])->where('seccion_id', $claseOriginal['seccion_id']))
+                    ->whereHas('cargaAcademica', fn($q) => $q->where('docente_id', $claseOriginal['docente_id'])->whereHas('gradoSeccion', fn($gs) => $gs->where('seccion_id', $claseOriginal['seccion_id'])))
                     ->where('dia', $claseOriginal['dia_origen'])
                     ->where('bloque', $claseOriginal['bloque_origen'])
                     ->first();
@@ -290,7 +289,7 @@ class GeneradorHorarioController extends Controller
 
                 // Actualizar clase intercambio
                 $asignacionIntercambio = HorarioAsignacion::where('anio_escolar_id', $validado['anio_escolar_id'])
-                    ->whereHas('cargaAcademica', fn($q) => $q->where('docente_id', $claseIntercambio['docente_id'])->where('seccion_id', $claseIntercambio['seccion_id']))
+                    ->whereHas('cargaAcademica', fn($q) => $q->where('docente_id', $claseIntercambio['docente_id'])->whereHas('gradoSeccion', fn($gs) => $gs->where('seccion_id', $claseIntercambio['seccion_id'])))
                     ->where('dia', $claseIntercambio['dia_origen'])
                     ->where('bloque', $claseIntercambio['bloque_origen'])
                     ->first();
@@ -322,7 +321,7 @@ class GeneradorHorarioController extends Controller
         }
 
         $aula_id = $validado['aula_id'];
-        $seccionId = $asignacion->cargaAcademica?->seccion_id ?? $asignacion->seccion_id;
+        $seccionId = $asignacion->cargaAcademica?->gradoSeccion?->seccion_id ?? $asignacion->seccion_id;
 
         // Validar capacidad del aula
         if ($seccionId && !$this->generador->validarCapacidadAula($aula_id, $seccionId)) {
@@ -364,7 +363,7 @@ class GeneradorHorarioController extends Controller
             return response()->json(['error' => 'Día y bloque son requeridos y deben ser válidos'], 422);
         }
 
-        $asignacion = HorarioAsignacion::with(['cargaAcademica.docente.persona', 'cargaAcademica.areaFormacion', 'cargaAcademica.seccion.grado', 'aula'])->find($id);
+        $asignacion = HorarioAsignacion::with(['cargaAcademica.docente.persona', 'cargaAcademica.areaFormacion', 'cargaAcademica.gradoSeccion.seccion', 'cargaAcademica.gradoSeccion.grado', 'aula'])->find($id);
         if (!$asignacion) {
             return response()->json(['error' => 'Asignación no encontrada'], 404);
         }
@@ -430,13 +429,13 @@ class GeneradorHorarioController extends Controller
         }
 
         // 6. Validar conflicto de sección
-        $seccionId = $asignacion->cargaAcademica?->seccion_id;
+        $seccionId = $asignacion->cargaAcademica?->gradoSeccion?->seccion_id;
         if ($seccionId) {
             $conflictoSeccion = HorarioAsignacion::where('anio_escolar_id', $asignacion->anio_escolar_id)
                 ->where('id', '!=', $id)
                 ->where('dia', $dia)
                 ->where('bloque', $bloque)
-                ->whereHas('cargaAcademica', fn($q) => $q->where('seccion_id', $seccionId))
+                ->whereHas('cargaAcademica.gradoSeccion', fn($q) => $q->where('seccion_id', $seccionId))
                 ->exists();
 
             if ($conflictoSeccion) {
@@ -471,14 +470,14 @@ class GeneradorHorarioController extends Controller
         }
 
         // Recargar con relaciones para devolver datos completos
-        $asignacion->load(['cargaAcademica.docente.persona', 'cargaAcademica.areaFormacion', 'cargaAcademica.seccion.grado', 'aula']);
+        $asignacion->load(['cargaAcademica.docente.persona', 'cargaAcademica.areaFormacion', 'cargaAcademica.gradoSeccion.seccion', 'cargaAcademica.gradoSeccion.grado', 'aula']);
 
         return response()->json(['success' => true, 'asignacion' => $asignacion]);
     }
 
     public function toggleFijar(Request $request, int $id)
     {
-        $asignacion = HorarioAsignacion::with(['cargaAcademica.docente.persona', 'cargaAcademica.areaFormacion', 'cargaAcademica.seccion.grado', 'aula'])->find($id);
+        $asignacion = HorarioAsignacion::with(['cargaAcademica.docente.persona', 'cargaAcademica.areaFormacion', 'cargaAcademica.gradoSeccion.seccion', 'cargaAcademica.gradoSeccion.grado', 'aula'])->find($id);
         if (!$asignacion) {
             return response()->json(['error' => 'Asignación no encontrada'], 404);
         }
@@ -506,9 +505,9 @@ class GeneradorHorarioController extends Controller
         ]);
 
         // Cargar ambos registros con relaciones
-        $asignacion1 = HorarioAsignacion::with(['cargaAcademica.docente.persona', 'cargaAcademica.areaFormacion', 'cargaAcademica.seccion.grado', 'aula'])
+        $asignacion1 = HorarioAsignacion::with(['cargaAcademica.docente.persona', 'cargaAcademica.areaFormacion', 'cargaAcademica.gradoSeccion.seccion', 'cargaAcademica.gradoSeccion.grado', 'aula'])
             ->find($validado['horario_id_1']);
-        $asignacion2 = HorarioAsignacion::with(['cargaAcademica.docente.persona', 'cargaAcademica.areaFormacion', 'cargaAcademica.seccion.grado', 'aula'])
+        $asignacion2 = HorarioAsignacion::with(['cargaAcademica.docente.persona', 'cargaAcademica.areaFormacion', 'cargaAcademica.gradoSeccion.seccion', 'cargaAcademica.gradoSeccion.grado', 'aula'])
             ->find($validado['horario_id_2']);
 
         if (!$asignacion1 || !$asignacion2) {
@@ -593,14 +592,14 @@ class GeneradorHorarioController extends Controller
         }
 
         // 5. Validar conflicto de secciones en destino
-        $sec1 = $asignacion1->cargaAcademica?->seccion_id;
+        $sec1 = $asignacion1->cargaAcademica?->gradoSeccion?->seccion_id;
         if ($sec1) {
             $conflictoSeccion1 = HorarioAsignacion::where('anio_escolar_id', $asignacion1->anio_escolar_id)
                 ->where('id', '!=', $asignacion1->id)
                 ->where('id', '!=', $asignacion2->id)
                 ->where('dia', $dia2)
                 ->where('bloque', $bloque2)
-                ->whereHas('cargaAcademica', fn($q) => $q->where('seccion_id', $sec1))
+                ->whereHas('cargaAcademica.gradoSeccion', fn($q) => $q->where('seccion_id', $sec1))
                 ->exists();
 
             if ($conflictoSeccion1) {
@@ -608,14 +607,14 @@ class GeneradorHorarioController extends Controller
             }
         }
 
-        $sec2 = $asignacion2->cargaAcademica?->seccion_id;
+        $sec2 = $asignacion2->cargaAcademica?->gradoSeccion?->seccion_id;
         if ($sec2) {
             $conflictoSeccion2 = HorarioAsignacion::where('anio_escolar_id', $asignacion2->anio_escolar_id)
                 ->where('id', '!=', $asignacion1->id)
                 ->where('id', '!=', $asignacion2->id)
                 ->where('dia', $dia1)
                 ->where('bloque', $bloque1)
-                ->whereHas('cargaAcademica', fn($q) => $q->where('seccion_id', $sec2))
+                ->whereHas('cargaAcademica.gradoSeccion', fn($q) => $q->where('seccion_id', $sec2))
                 ->exists();
 
             if ($conflictoSeccion2) {
@@ -702,8 +701,8 @@ class GeneradorHorarioController extends Controller
         }
 
         // Recargar relaciones para devolver datos completos
-        $asignacion1->load(['cargaAcademica.docente.persona', 'cargaAcademica.areaFormacion', 'cargaAcademica.seccion.grado', 'aula']);
-        $asignacion2->load(['cargaAcademica.docente.persona', 'cargaAcademica.areaFormacion', 'cargaAcademica.seccion.grado', 'aula']);
+        $asignacion1->load(['cargaAcademica.docente.persona', 'cargaAcademica.areaFormacion', 'cargaAcademica.gradoSeccion.seccion', 'cargaAcademica.gradoSeccion.grado', 'aula']);
+        $asignacion2->load(['cargaAcademica.docente.persona', 'cargaAcademica.areaFormacion', 'cargaAcademica.gradoSeccion.seccion', 'cargaAcademica.gradoSeccion.grado', 'aula']);
 
         return response()->json([
             'success' => true,
@@ -741,38 +740,75 @@ class GeneradorHorarioController extends Controller
             'anio_escolar_id' => 'nullable|integer',
         ]);
 
-        // Si no se proporciona anio_escolar_id, usar el activo
-        $anioEscolarId = $validado['anio_escolar_id'] ?? $this->getAnioEscolarActivo()?->id;
+        // Si no se proporciona anio_escolar_id, usar el seleccionado o el activo
+        $anioEscolarId = !empty($validado['anio_escolar_id'])
+            ? (int) $validado['anio_escolar_id']
+            : (AnioEscolarSeleccionado::id() ?: \App\Models\AnioEscolar::where('status', 'Activo')->value('id'));
 
         if (!$anioEscolarId) {
-            return response()->json(['error' => 'No hay año escolar activo'], 400);
+            return response()->json(['error' => 'No hay año escolar seleccionado ni activo en el sistema.'], 422);
         }
 
         return \DB::transaction(function() use ($validado, $anioEscolarId) {
-            // Limpiar asignaciones anteriores del mismo año escolar
-            HorarioAsignacion::where('anio_escolar_id', $anioEscolarId)->delete();
+            $asignacionesEntrantes = collect($validado['asignaciones']);
+            $seccionIds = $asignacionesEntrantes->pluck('seccion_id')->filter()->unique();
+            $materiaIds = $asignacionesEntrantes->pluck('materia_id')->filter()->unique();
+
+            // Limpiar únicamente las asignaciones anteriores del ámbito que se está guardando
+            $queryBorrar = HorarioAsignacion::where('anio_escolar_id', $anioEscolarId)
+                ->where('fijada', false);
+
+            if ($seccionIds->isNotEmpty()) {
+                $queryBorrar->whereHas('cargaAcademica', function ($q) use ($seccionIds, $materiaIds) {
+                    $q->whereHas('gradoSeccion', fn($gs) => $gs->whereIn('seccion_id', $seccionIds));
+                    if ($materiaIds->isNotEmpty()) {
+                        $q->whereIn('area_formacion_id', $materiaIds);
+                    }
+                });
+                $queryBorrar->delete();
+            } else {
+                $queryBorrar->delete();
+            }
 
             $asignacionesGuardadas = 0;
             $errores = [];
 
-            // Precarga aulas y secciones en 2 consultas (antes eran 2 consultas por asignación)
+            // Precarga aulas, secciones y cargas académicas
             $coleccion = collect($validado['asignaciones']);
             $aulasPorId = \App\Models\Aula::whereIn('id_aula', $coleccion->pluck('aula_id')->filter()->unique())
                 ->get()->keyBy('id_aula');
             $seccionesPorId = \App\Models\Seccion::whereIn('id', $coleccion->pluck('seccion_id')->filter()->unique())
                 ->get()->keyBy('id');
+            $cargasPorId = CargaAcademica::with('gradoSeccion')
+                ->whereIn('id', $coleccion->pluck('carga_academica_id')->filter()->unique())
+                ->get()->keyBy('id');
+
+            // Seguimiento en memoria de ocupación dentro del lote que se guarda
+            $cargasOcupadasBatch = [];
+            $aulasOcupadasBatch = [];
+            $docentesOcupadosBatch = [];
+            $seccionesOcupadasBatch = [];
 
             foreach ($validado['asignaciones'] as $asignacion) {
                 try {
                     // Validar que aula_id no sea 0
-                    $aulaId = isset($asignacion['aula_id']) && $asignacion['aula_id'] > 0 ? $asignacion['aula_id'] : null;
+                    $aulaId = isset($asignacion['aula_id']) && $asignacion['aula_id'] > 0 ? (int) $asignacion['aula_id'] : null;
 
                     $cargaAcademicaId = $asignacion['carga_academica_id'] ?? null;
-                    $docenteId = $asignacion['docente_id'] ?? null;
-                    $materiaId = $asignacion['materia_id'] ?? null;
-                    $seccionId = $asignacion['seccion_id'] ?? null;
+                    $docenteId = isset($asignacion['docente_id']) ? (int) $asignacion['docente_id'] : null;
+                    $materiaId = isset($asignacion['materia_id']) ? (int) $asignacion['materia_id'] : null;
+                    $seccionId = isset($asignacion['seccion_id']) ? (int) $asignacion['seccion_id'] : null;
                     $diaVal = (int) ($asignacion['dia'] ?? 0);
                     $bloqueVal = (int) ($asignacion['bloque'] ?? 0);
+
+                    if ($cargaAcademicaId && (!$docenteId || !$seccionId || !$materiaId)) {
+                        $cargaExistente = $cargasPorId->get($cargaAcademicaId);
+                        if ($cargaExistente) {
+                            $docenteId = $docenteId ?: $cargaExistente->docente_id;
+                            $seccionId = $seccionId ?: $cargaExistente->gradoSeccion?->seccion_id;
+                            $materiaId = $materiaId ?: $cargaExistente->area_formacion_id;
+                        }
+                    }
 
                     if (!$cargaAcademicaId && (!$docenteId || !$materiaId || !$seccionId)) {
                         $errores[] = [
@@ -791,16 +827,49 @@ class GeneradorHorarioController extends Controller
                     }
 
                     if (!$cargaAcademicaId) {
-                        $carga = CargaAcademica::firstOrCreate([
-                            'anio_escolar_id' => $anioEscolarId,
-                            'docente_id' => $docenteId,
-                            'area_formacion_id' => $materiaId,
+                        $cal = \App\Models\CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anioEscolarId]);
+                        $seccionModel = $seccionesPorId->get($seccionId);
+                        $gradoSeccion = \App\Models\GradoSeccion::firstOrCreate([
+                            'grado_id' => $seccionModel?->grado_id,
                             'seccion_id' => $seccionId,
+                        ]);
+                        $carga = CargaAcademica::firstOrCreate([
+                            'calendario_academico_id' => $cal->id,
+                            'docente_id' => $docenteId,
+                            'tipo' => \App\Enums\TipoAsignacionNota::Area,
+                            'area_formacion_id' => $materiaId,
+                            'grado_seccion_id' => $gradoSeccion->id,
                         ]);
                         $cargaAcademicaId = $carga->id;
                     }
 
-                    // Validar capacidad del aula si se asigna
+                    // 0. Validar unicidad de la misma carga académica en el mismo día y bloque
+                    if ($cargaAcademicaId) {
+                        $slotCarga = "{$diaVal}-{$bloqueVal}-{$cargaAcademicaId}";
+                        if (isset($cargasOcupadasBatch[$slotCarga])) {
+                            $errores[] = [
+                                'asignacion' => $asignacion,
+                                'error' => 'La clase ya está asignada en ese día y bloque'
+                            ];
+                            continue;
+                        }
+
+                        $cargaOcupadaBD = HorarioAsignacion::where('anio_escolar_id', $anioEscolarId)
+                            ->where('dia', $diaVal)
+                            ->where('bloque', $bloqueVal)
+                            ->where('carga_academica_id', $cargaAcademicaId)
+                            ->exists();
+
+                        if ($cargaOcupadaBD) {
+                            $errores[] = [
+                                'asignacion' => $asignacion,
+                                'error' => 'La clase ya está asignada en ese día y bloque'
+                            ];
+                            continue;
+                        }
+                    }
+
+                    // 1. Validar capacidad del aula si se asigna
                     if ($aulaId && $seccionId) {
                         $aula = $aulasPorId->get($aulaId);
                         $seccion = $seccionesPorId->get($seccionId);
@@ -816,6 +885,87 @@ class GeneradorHorarioController extends Controller
                         }
                     }
 
+                    // 2. Validar concurrencia del aula (no 2 clases en la misma aula, día y bloque)
+                    if ($aulaId) {
+                        $slotAula = "{$diaVal}-{$bloqueVal}-{$aulaId}";
+                        $aula = $aulasPorId->get($aulaId);
+                        $aulaNombre = $aula?->nombre_aula ?? "Aula #{$aulaId}";
+
+                        if (isset($aulasOcupadasBatch[$slotAula])) {
+                            $errores[] = [
+                                'asignacion' => $asignacion,
+                                'error' => "El aula {$aulaNombre} ya está ocupada por otra clase en el Día {$diaVal}, Bloque {$bloqueVal}"
+                            ];
+                            continue;
+                        }
+
+                        $aulaOcupadaBD = HorarioAsignacion::where('anio_escolar_id', $anioEscolarId)
+                            ->where('dia', $diaVal)
+                            ->where('bloque', $bloqueVal)
+                            ->where('aula_id', $aulaId)
+                            ->exists();
+
+                        if ($aulaOcupadaBD) {
+                            $errores[] = [
+                                'asignacion' => $asignacion,
+                                'error' => "El aula {$aulaNombre} ya está ocupada en el Día {$diaVal}, Bloque {$bloqueVal}"
+                            ];
+                            continue;
+                        }
+                    }
+
+                    // 3. Validar concurrencia del docente (no 2 clases para el mismo docente en el mismo día y bloque)
+                    if ($docenteId) {
+                        $slotDocente = "{$diaVal}-{$bloqueVal}-{$docenteId}";
+                        if (isset($docentesOcupadosBatch[$slotDocente])) {
+                            $errores[] = [
+                                'asignacion' => $asignacion,
+                                'error' => "El docente ya tiene una clase asignada en el Día {$diaVal}, Bloque {$bloqueVal}"
+                            ];
+                            continue;
+                        }
+
+                        $docenteOcupadoBD = HorarioAsignacion::where('anio_escolar_id', $anioEscolarId)
+                            ->where('dia', $diaVal)
+                            ->where('bloque', $bloqueVal)
+                            ->whereHas('cargaAcademica', fn($q) => $q->where('docente_id', $docenteId))
+                            ->exists();
+
+                        if ($docenteOcupadoBD) {
+                            $errores[] = [
+                                'asignacion' => $asignacion,
+                                'error' => "El docente ya tiene una clase asignada en el Día {$diaVal}, Bloque {$bloqueVal}"
+                            ];
+                            continue;
+                        }
+                    }
+
+                    // 4. Validar concurrencia de la sección (no 2 clases para la misma sección en el mismo día y bloque)
+                    if ($seccionId) {
+                        $slotSeccion = "{$diaVal}-{$bloqueVal}-{$seccionId}";
+                        if (isset($seccionesOcupadasBatch[$slotSeccion])) {
+                            $errores[] = [
+                                'asignacion' => $asignacion,
+                                'error' => "La sección ya tiene una clase asignada en el Día {$diaVal}, Bloque {$bloqueVal}"
+                            ];
+                            continue;
+                        }
+
+                        $seccionOcupadaBD = HorarioAsignacion::where('anio_escolar_id', $anioEscolarId)
+                            ->where('dia', $diaVal)
+                            ->where('bloque', $bloqueVal)
+                            ->whereHas('cargaAcademica', fn($q) => $q->whereHas('gradoSeccion', fn($gs) => $gs->where('seccion_id', $seccionId)))
+                            ->exists();
+
+                        if ($seccionOcupadaBD) {
+                            $errores[] = [
+                                'asignacion' => $asignacion,
+                                'error' => "La sección ya tiene una clase asignada en el Día {$diaVal}, Bloque {$bloqueVal}"
+                            ];
+                            continue;
+                        }
+                    }
+
                     HorarioAsignacion::create([
                         'anio_escolar_id' => $anioEscolarId,
                         'carga_academica_id' => $cargaAcademicaId,
@@ -825,6 +975,22 @@ class GeneradorHorarioController extends Controller
                         'fijada' => !empty($asignacion['fijada']),
                         'conflicto_manual' => false,
                     ]);
+
+                    if ($cargaAcademicaId) {
+                        $cargasOcupadasBatch[$slotCarga] = true;
+                    }
+
+                    if ($aulaId) {
+                        $aulasOcupadasBatch[$slotAula] = true;
+                    }
+                    if ($docenteId) {
+                        $docentesOcupadosBatch[$slotDocente] = true;
+                    }
+                    if ($seccionId) {
+                        $seccionesOcupadasBatch[$slotSeccion] = true;
+                    }
+
+                    $asignacionesGuardadas++;
                 } catch (\Illuminate\Database\QueryException $e) {
                     $msg = ($e->getCode() == 23000 || str_contains($e->getMessage(), 'unique_carga_bloque') || str_contains($e->getMessage(), 'UNIQUE constraint failed'))
                         ? 'La clase ya está asignada en ese día y bloque'
@@ -846,7 +1012,8 @@ class GeneradorHorarioController extends Controller
                     'success' => false,
                     'guardadas' => $asignacionesGuardadas,
                     'errores' => $errores,
-                    'mensaje' => "Se guardaron {$asignacionesGuardadas} asignaciones con " . count($errores) . " errores"
+                    'error' => $errores[0]['error'] ?? 'Se detectaron conflictos al guardar asignaciones',
+                    'mensaje' => "Se guardaron {$asignacionesGuardadas} asignaciones con " . count($errores) . " errores: " . ($errores[0]['error'] ?? '')
                 ], 207); // 207 Multi-Status
             }
 

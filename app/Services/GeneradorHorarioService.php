@@ -34,16 +34,19 @@ Class GeneradorHorarioService
         $query = CargaAcademica::with([
             'docente.persona',
             'areaFormacion.aula',
-            'seccion.grado',
-        ]);
+            'gradoSeccion.seccion',
+            'gradoSeccion.grado',
+        ])
+        ->whereNotNull('area_formacion_id')
+        ->whereNotNull('grado_seccion_id');
 
         if ($anioEscolarId !== null) {
-            $query->where('anio_escolar_id', $anioEscolarId);
+            $query->whereHas('calendarioAcademico', fn($q) => $q->where('anio_escolar_id', $anioEscolarId));
         }
 
         //filtro grado y seccion
         if ($gradoId !== null) {
-            $query->whereHas('seccion', function ($q) use ($gradoId) {
+            $query->whereHas('gradoSeccion', function ($q) use ($gradoId) {
                 $q->where('grado_id', $gradoId);
             });
         }
@@ -58,8 +61,8 @@ Class GeneradorHorarioService
         return $asignaciones->map(function ($fila) {
             $docente = $fila->docente;
             $area = $fila->areaFormacion;
-            $seccion = $fila->seccion;
-            $grado = $seccion?->grado;
+            $seccion = $fila->gradoSeccion?->seccion;
+            $grado = $fila->gradoSeccion?->grado ?? $seccion?->grado;
 
             return [
                 'carga_academica_id' => $fila->id,
@@ -69,6 +72,7 @@ Class GeneradorHorarioService
                 'area_id' => $area?->id,
                 'area_nombre' => $area?->nombre_area_formacion,
                 'area_bloque' => $area?->bloques_semanales,
+                'area_bloques_originales' => $area?->bloques_semanales,
                 'area_aula' => $area?->aula,
                 'grado_id' => $grado?->id,
                 'grado_nombre' => $grado?->numero_grado,
@@ -85,9 +89,11 @@ Class GeneradorHorarioService
         $docenteOcupado = [];
         $seccionOcupado = [];
         $aulaEspecialOcupada = [];
+        $aulaRegularOcupada = [];
         $bloquesPorDocente = [];
         $reservado = [];
         $materiaDia = [];
+        $materiaDiaBloques = [];
         $docenteDia = [];
         $docenteNoPreferente = [];
 
@@ -134,9 +140,11 @@ Class GeneradorHorarioService
             'docenteOcupado' => $docenteOcupado,
             'seccionOcupado' => $seccionOcupado,
             'aulaEspecialOcupada' => $aulaEspecialOcupada,
+            'aulaRegularOcupada' => $aulaRegularOcupada,
             'bloquesPorDocente' => $bloquesPorDocente,
             'reservado' => $reservado,
             'materiaDia' => $materiaDia,
+            'materiaDiaBloques' => $materiaDiaBloques,
             'docenteDia' => $docenteDia,
             'docenteNoPreferente' => $docenteNoPreferente,
             'posicionesMateria' => $posicionesMateria,
@@ -150,8 +158,19 @@ Class GeneradorHorarioService
     }
 
     
-    public function calcularMaxBloques(int $horasAcademicasSemanales, int $minutosPorHoraAcademica = 45, int $minutosPorBloque = 80): int
+    public function calcularMaxBloques(int $horasAcademicasSemanales, int $minutosPorHoraAcademica = 45, ?int $minutosPorBloque = null): int
     {
+        if ($minutosPorBloque === null) {
+            try {
+                $config = app(\App\Services\ConfiguracionHorarioService::class)->actual();
+                $minutosPorBloque = ($config && !empty($config->duracion_bloque_min)) ? (int) $config->duracion_bloque_min : 80;
+            } catch (\Throwable $e) {
+                $minutosPorBloque = 80;
+            }
+        }
+        if ($minutosPorBloque <= 50) {
+            return min($horasAcademicasSemanales, 26);
+        }
         return min(intdiv($horasAcademicasSemanales, 2), 18);
     }
 
@@ -234,7 +253,18 @@ Class GeneradorHorarioService
         return !isset($aulaEspecialOcupada[$clave]);
     }
 
-    public function buscarAulaEspecialLibre(string $tipoAula, int $diaId, int $bloqueId, array $aulaEspecialOcupada, int $seccionId): ?int
+    public function estaAulaDisponible(int $aulaId, int $dia, int $bloque, array $matrices): bool
+    {
+        if (isset($matrices['aulaRegularOcupada'][$dia][$bloque][$aulaId])) {
+            return false;
+        }
+        if (isset($matrices['aulaEspecialOcupada'][$aulaId . '_' . $dia . '_' . $bloque])) {
+            return false;
+        }
+        return true;
+    }
+
+    public function buscarAulaEspecialLibre(string $tipoAula, int $diaId, int $bloqueId, array $aulaEspecialOcupada, int $seccionId, array $aulaRegularOcupada = []): ?int
     {
         if (!isset($this->cacheAulasEspeciales[$tipoAula])) {
             $this->cacheAulasEspeciales[$tipoAula] = Aula::where('tipo_aula', $tipoAula)
@@ -246,7 +276,31 @@ Class GeneradorHorarioService
 
         foreach ($aulas as $aula) {
             $clave = $aula->id_aula . '_' . $diaId . '_' . $bloqueId;
-            if (!isset($aulaEspecialOcupada[$clave])) {
+            if (!isset($aulaEspecialOcupada[$clave]) && !isset($aulaRegularOcupada[$diaId][$bloqueId][$aula->id_aula])) {
+                if ($this->validarCapacidadAula($aula->id_aula, $seccionId)) {
+                    return $aula->id_aula;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    public function buscarAulaEspecialLibreDoble(string $tipoAula, int $diaId, int $b1, int $b2, array $aulaEspecialOcupada, int $seccionId, array $aulaRegularOcupada = []): ?int
+    {
+        if (!isset($this->cacheAulasEspeciales[$tipoAula])) {
+            $this->cacheAulasEspeciales[$tipoAula] = Aula::where('tipo_aula', $tipoAula)
+                ->where('status', true)
+                ->get();
+        }
+
+        $aulas = $this->cacheAulasEspeciales[$tipoAula];
+
+        foreach ($aulas as $aula) {
+            $c1 = $aula->id_aula . '_' . $diaId . '_' . $b1;
+            $c2 = $aula->id_aula . '_' . $diaId . '_' . $b2;
+            if (!isset($aulaEspecialOcupada[$c1]) && !isset($aulaRegularOcupada[$diaId][$b1][$aula->id_aula]) &&
+                !isset($aulaEspecialOcupada[$c2]) && !isset($aulaRegularOcupada[$diaId][$b2][$aula->id_aula])) {
                 if ($this->validarCapacidadAula($aula->id_aula, $seccionId)) {
                     return $aula->id_aula;
                 }
@@ -342,13 +396,47 @@ Class GeneradorHorarioService
 
         //recorre todas las celdas válidas (dia, bloque) y calcula el costo para cada una
         for ($dia = 1; $dia <= $totalDias; $dia++) {
-            // Regla: si ya existe una asignación de esa misma materia en esa sección en ese día, saltar al siguiente día
+            // Regla: materias de 3 o más bloques semanales pueden tener hasta 2 bloques al día (bloque doble).
+            // Materias de menor carga (1 o 2 bloques) se distribuyen en días distintos (1 por día).
             $claveMateriaDia = $clase['area_id'] . '_' . $clase['seccion_id'] . '_' . $dia;
-            if (isset($matrices['materiaDia'][$claveMateriaDia])) {
+            $bloquesAsignadosMateriaHoy = $matrices['materiaDia'][$claveMateriaDia] ?? 0;
+            $bloquesSemanalesMateria = (int) ($clase['area_bloques_originales'] ?? $clase['area_bloque'] ?? 0);
+            $maxBloquesMateriaDia = ($bloquesSemanalesMateria >= 3) ? 2 : 1;
+
+            if ($bloquesAsignadosMateriaHoy >= $maxBloquesMateriaDia) {
                 continue;
             }
 
             for ($bloque = 1; $bloque <= $totalBloques; $bloque++) {
+                // Si la materia ya tiene 1 bloque asignado hoy, el segundo bloque DEBE completar el módulo natural de 90 min (1-2, 3-4, 5-6)
+                $costoContinuidadMateria = 0;
+                if ($bloquesAsignadosMateriaHoy === 1) {
+                    $bloquesExistentes = $matrices['materiaDiaBloques'][$claveMateriaDia] ?? [];
+                    $bExistente = $bloquesExistentes[0] ?? null;
+                    // El compañero natural dentro del módulo de 90 min (1 con 2, 3 con 4, 5 con 6)
+                    $parEsperado = ($bExistente !== null) ? (($bExistente % 2 === 1) ? $bExistente + 1 : $bExistente - 1) : null;
+
+                    if ($bloque !== $parEsperado) {
+                        // Impedir que un bloque doble cruce el receso o se separe en módulos distintos
+                        continue;
+                    }
+                    // Incentivo fuerte para consolidar el bloque doble (90 minutos)
+                    $costoContinuidadMateria = -25;
+                }
+
+                // Incentivo para ubicar el primer bloque de materias de 3+ horas en módulos naturales limpios
+                $costoModuloLimpio = 0;
+                if ($bloquesAsignadosMateriaHoy === 0 && $bloquesSemanalesMateria >= 3) {
+                    $companeroNatural = ($bloque % 2 === 1) ? $bloque + 1 : $bloque - 1;
+                    $companeroLibre = ($companeroNatural >= 1 && $companeroNatural <= $totalBloques)
+                        && !isset($matrices['seccionOcupado'][$clase['seccion_id'] . '_' . $dia . '_' . $companeroNatural])
+                        && !isset($matrices['reservado'][$dia . '_' . $companeroNatural]);
+                    if ($companeroLibre) {
+                        // Preferir comenzar en el bloque impar (1, 3, 5) que abre el módulo de 90 min
+                        $costoModuloLimpio = ($bloque % 2 === 1) ? -10 : -5;
+                    }
+                }
+
                 // Salta la celda inmediatamente si el bloque está reservado (ej. grupos estables)
                 if (isset($matrices['reservado'][$dia . '_' . $bloque])) {
                     continue;
@@ -381,7 +469,7 @@ Class GeneradorHorarioService
                 //busca el aula correspondiente al area
                 if ($esEspecializada) {
                     $aulaLibre = $this->buscarAulaEspecialLibre(
-                        $aulaFijaMateria->tipo_aula, $dia, $bloque, $matrices['aulaEspecialOcupada'], $clase['seccion_id']
+                        $aulaFijaMateria->tipo_aula, $dia, $bloque, $matrices['aulaEspecialOcupada'], $clase['seccion_id'], $matrices['aulaRegularOcupada'] ?? []
                     );
                     if ($aulaLibre === null) {
                         $matrices['rechazos']['aula'][$docenteId] = ($matrices['rechazos']['aula'][$docenteId] ?? 0) + 1;
@@ -389,6 +477,10 @@ Class GeneradorHorarioService
                     }
                     $aulaAsignada = $aulaLibre;
                 } else {
+                    if (!$this->estaAulaDisponible($aulaNormalSeccion, $dia, $bloque, $matrices)) {
+                        $matrices['rechazos']['aula'][$docenteId] = ($matrices['rechazos']['aula'][$docenteId] ?? 0) + 1;
+                        continue;
+                    }
                     $aulaAsignada = $aulaNormalSeccion;
                 }
 
@@ -412,8 +504,7 @@ Class GeneradorHorarioService
                     $costoPosicion += 1;
                 }
 
-                // 2. costoHueco: 2 si colocar la clase deja un hueco en la sección ese día.
-                // Un hueco es un bloque libre no reservado entre dos bloques ocupados.
+                // 2. costoHueco: penalizar fuertemente huecos en la sección ese día
                 $bloquesOcupados = [$bloque];
                 for ($b = 1; $b <= $totalBloques; $b++) {
                     if ($b === $bloque) continue;
@@ -426,15 +517,18 @@ Class GeneradorHorarioService
                 if (count($bloquesOcupados) > 1) {
                     $min = min($bloquesOcupados);
                     $max = max($bloquesOcupados);
-                    if (($max - $min + 1) - count($bloquesOcupados) > 0) {
-                        $costoHueco = 2;
+                    $huecosGenerados = ($max - $min + 1) - count($bloquesOcupados);
+                    if ($huecosGenerados > 0) {
+                        $costoHueco = $huecosGenerados * 50; // Fuerte castigo proporcional al número de bloques vacíos
+                    } else {
+                        $costoHueco = -10; // Bono por expandir el horario de forma contigua sin huecos
                     }
                 }
 
                 // 3. cargaDelDocenteEseDia: cantidad de bloques ya asignados a ese docente en ese día (para balancear)
                 $cargaDelDocenteEseDia = $matrices['docenteDia'][$docenteId . '_' . $dia] ?? 0;
 
-                $costoTotal = $costoPosicion + $costoHueco + $cargaDelDocenteEseDia;
+                $costoTotal = $costoPosicion + $costoHueco + ($costoModuloLimpio ?? 0) + $costoContinuidadMateria + $cargaDelDocenteEseDia;
 
                 // Elige la celda con el menor costo total.
                 // En caso de empate, la condición estricta (<) preserva la primera celda evaluada (orden ascendente de día y bloque).
@@ -476,13 +570,197 @@ Class GeneradorHorarioService
         $matrices['seccionOcupado'][$claveSeccion] = true;
         $matrices['bloquesPorDocente'][$docenteId]++;
         $matrices['docenteDia'][$docenteId . '_' . $dia] = ($matrices['docenteDia'][$docenteId . '_' . $dia] ?? 0) + 1;
-        $matrices['materiaDia'][$claveMateriaDia] = true;
+        $matrices['materiaDia'][$claveMateriaDia] = ($matrices['materiaDia'][$claveMateriaDia] ?? 0) + 1;
+        $matrices['materiaDiaBloques'][$claveMateriaDia][] = $bloque;
 
         if ($esEspecializada) {
             $matrices['aulaEspecialOcupada'][$aulaAsignada . '_' . $dia . '_' . $bloque] = true;
         }
+        if ($aulaAsignada) {
+            $matrices['aulaRegularOcupada'][$dia][$bloque][$aulaAsignada] = true;
+        }
 
         return $asignacion;
+    }
+
+    public function asignarBloqueDoble(array &$clase, array &$matrices, int $totalDias, int $totalBloques, int $maxBloquesDocente, array &$bloquesPorDiaGlobal = []): ?array
+    {
+        $docenteId = $clase['docente_id'];
+
+        if (!isset($matrices['rechazos'])) {
+            $matrices['rechazos'] = [
+                'docente' => [],
+                'seccion' => [],
+                'aula' => [],
+                'evaluaciones' => 0,
+            ];
+        }
+
+        if (!isset($matrices['bloquesPorDocente'][$docenteId])) {
+            $matrices['bloquesPorDocente'][$docenteId] = 0;
+        }
+
+        if ($matrices['bloquesPorDocente'][$docenteId] + 2 > $maxBloquesDocente) {
+            return null;
+        }
+
+        $aulaFijaMateria = $clase['area_aula'] ?? null;
+        $esEspecializada = $aulaFijaMateria && !Aula::esTipoRegular($aulaFijaMateria->tipo_aula);
+
+        $aulaNormalSeccion = null;
+        if (!$esEspecializada) {
+            $aulaNormalSeccion = $this->obtenerAulaNormal($clase['seccion_id']);
+            if ($aulaNormalSeccion === null) {
+                return null;
+            }
+        }
+
+        $mejorOpcion = null;
+        $menorCosto = PHP_INT_MAX;
+
+        for ($dia = 1; $dia <= $totalDias; $dia++) {
+            $claveMateriaDia = $clase['area_id'] . '_' . $clase['seccion_id'] . '_' . $dia;
+            $bloquesAsignadosMateriaHoy = $matrices['materiaDia'][$claveMateriaDia] ?? 0;
+
+            if ($bloquesAsignadosMateriaHoy > 0) {
+                continue;
+            }
+
+            for ($b1 = 1; $b1 <= $totalBloques - 1; $b1 += 2) {
+                $b2 = $b1 + 1;
+
+                if (isset($matrices['reservado'][$dia . '_' . $b1]) || isset($matrices['reservado'][$dia . '_' . $b2])) {
+                    continue;
+                }
+
+                $claveDocente1 = $docenteId . '_' . $dia . '_' . $b1;
+                $claveDocente2 = $docenteId . '_' . $dia . '_' . $b2;
+                if (isset($matrices['docenteOcupado'][$claveDocente1]) || isset($matrices['docenteOcupado'][$claveDocente2])) {
+                    continue;
+                }
+
+                $claveSeccion1 = $clase['seccion_id'] . '_' . $dia . '_' . $b1;
+                $claveSeccion2 = $clase['seccion_id'] . '_' . $dia . '_' . $b2;
+                if (isset($matrices['seccionOcupado'][$claveSeccion1]) || isset($matrices['seccionOcupado'][$claveSeccion2])) {
+                    continue;
+                }
+
+                $aulaAsignada = null;
+                if ($esEspecializada) {
+                    $aulaLibre = $this->buscarAulaEspecialLibreDoble(
+                        $aulaFijaMateria->tipo_aula, $dia, $b1, $b2, $matrices['aulaEspecialOcupada'], $clase['seccion_id'], $matrices['aulaRegularOcupada'] ?? []
+                    );
+                    if ($aulaLibre === null) {
+                        continue;
+                    }
+                    $aulaAsignada = $aulaLibre;
+                } else {
+                    if (!$this->estaAulaDisponible($aulaNormalSeccion, $dia, $b1, $matrices) ||
+                        !$this->estaAulaDisponible($aulaNormalSeccion, $dia, $b2, $matrices)) {
+                        continue;
+                    }
+                    $aulaAsignada = $aulaNormalSeccion;
+                }
+
+                $costoPos1 = $this->costoPosicion((int) $clase['area_id'], isset($clase['grado_id']) ? (int) $clase['grado_id'] : null, $dia, $b1, $matrices['posicionesMateria'] ?? []);
+                $costoPos2 = $this->costoPosicion((int) $clase['area_id'], isset($clase['grado_id']) ? (int) $clase['grado_id'] : null, $dia, $b2, $matrices['posicionesMateria'] ?? []);
+
+                if ($costoPos1 === null || $costoPos2 === null) {
+                    continue;
+                }
+
+                $costoPosTotal = $costoPos1 + $costoPos2;
+                if (isset($matrices['docenteNoPreferente'][$claveDocente1])) {
+                    $costoPosTotal += 1;
+                }
+                if (isset($matrices['docenteNoPreferente'][$claveDocente2])) {
+                    $costoPosTotal += 1;
+                }
+
+                // Cálculo de compacidad / huecos en la sección
+                $bloquesOcupados = [$b1, $b2];
+                for ($b = 1; $b <= $totalBloques; $b++) {
+                    if ($b === $b1 || $b === $b2) continue;
+                    if (isset($matrices['seccionOcupado'][$clase['seccion_id'] . '_' . $dia . '_' . $b]) ||
+                        isset($matrices['reservado'][$dia . '_' . $b])) {
+                        $bloquesOcupados[] = $b;
+                    }
+                }
+
+                $costoHueco = 0;
+                if (count($bloquesOcupados) > 2) {
+                    $min = min($bloquesOcupados);
+                    $max = max($bloquesOcupados);
+                    $huecosGenerados = ($max - $min + 1) - count($bloquesOcupados);
+                    if ($huecosGenerados > 0) {
+                        $costoHueco = $huecosGenerados * 50;
+                    } else {
+                        $costoHueco = -15; // Bono por continuidad
+                    }
+                } else {
+                    // Primer módulo del día: preferir Bloque 1 (inicio matutino)
+                    if ($b1 === 1) {
+                        $costoHueco = -10;
+                    }
+                }
+
+                $cargaDelDocenteEseDia = $matrices['docenteDia'][$docenteId . '_' . $dia] ?? 0;
+
+                $costoTotal = $costoPosTotal + $costoHueco + ($cargaDelDocenteEseDia * 2);
+
+                if ($costoTotal < $menorCosto) {
+                    $menorCosto = $costoTotal;
+                    $mejorOpcion = [
+                        'dia' => $dia,
+                        'b1' => $b1,
+                        'b2' => $b2,
+                        'aula_id' => $aulaAsignada,
+                    ];
+                }
+            }
+        }
+
+        if ($mejorOpcion === null) {
+            return null;
+        }
+
+        $dia = $mejorOpcion['dia'];
+        $b1 = $mejorOpcion['b1'];
+        $b2 = $mejorOpcion['b2'];
+        $aulaAsignada = $mejorOpcion['aula_id'];
+
+        $asignaciones = [];
+        foreach ([$b1, $b2] as $bloque) {
+            $claveDocente = $docenteId . '_' . $dia . '_' . $bloque;
+            $claveSeccion = $clase['seccion_id'] . '_' . $dia . '_' . $bloque;
+            $claveMateriaDia = $clase['area_id'] . '_' . $clase['seccion_id'] . '_' . $dia;
+
+            $asignaciones[] = [
+                'carga_academica_id' => $clase['carga_academica_id'] ?? null,
+                'docente_id' => $docenteId,
+                'materia_id' => $clase['area_id'],
+                'seccion_id' => $clase['seccion_id'],
+                'dia' => $dia,
+                'bloque' => $bloque,
+                'aula_id' => $aulaAsignada,
+            ];
+
+            $matrices['docenteOcupado'][$claveDocente] = true;
+            $matrices['seccionOcupado'][$claveSeccion] = true;
+            $matrices['bloquesPorDocente'][$docenteId]++;
+            $matrices['docenteDia'][$docenteId . '_' . $dia] = ($matrices['docenteDia'][$docenteId . '_' . $dia] ?? 0) + 1;
+            $matrices['materiaDia'][$claveMateriaDia] = ($matrices['materiaDia'][$claveMateriaDia] ?? 0) + 1;
+            $matrices['materiaDiaBloques'][$claveMateriaDia][] = $bloque;
+
+            if ($esEspecializada) {
+                $matrices['aulaEspecialOcupada'][$aulaAsignada . '_' . $dia . '_' . $bloque] = true;
+            }
+            if ($aulaAsignada) {
+                $matrices['aulaRegularOcupada'][$dia][$bloque][$aulaAsignada] = true;
+            }
+        }
+
+        return $asignaciones;
     }
 
     /**
@@ -866,14 +1144,14 @@ Class GeneradorHorarioService
 
         // Las asignaciones conservadas (fijadas o fuera del alcance) ocupan docente, sección y aula
         $conservadas = HorarioAsignacion::where('anio_escolar_id', $anio)
-            ->with('cargaAcademica.seccion')
+            ->with('cargaAcademica.gradoSeccion.seccion')
             ->get();
 
         $bloquesFijadosPorCarga = [];
 
         foreach ($conservadas as $c) {
             $estaEnAlcance = true;
-            if ($gradoId !== null && $c->cargaAcademica?->seccion?->grado_id != $gradoId) {
+            if ($gradoId !== null && $c->cargaAcademica?->gradoSeccion?->grado_id != $gradoId) {
                 $estaEnAlcance = false;
             }
             if ($areaId !== null && $c->cargaAcademica?->area_formacion_id != $areaId) {
@@ -885,7 +1163,7 @@ Class GeneradorHorarioService
                 $cDia = $c->dia instanceof Dia ? $c->dia->value : (int) $c->dia;
                 $cBloque = (int) $c->bloque;
                 $cDocenteId = $c->cargaAcademica?->docente_id;
-                $cSeccionId = $c->cargaAcademica?->seccion_id;
+                $cSeccionId = $c->cargaAcademica?->gradoSeccion?->seccion_id;
                 $cMateriaId = $c->cargaAcademica?->area_formacion_id;
 
                 if ($cDocenteId && $cDia && $cBloque) {
@@ -898,9 +1176,12 @@ Class GeneradorHorarioService
                 }
                 if ($c->aula_id && $cDia && $cBloque) {
                     $matrices['aulaEspecialOcupada'][$c->aula_id . '_' . $cDia . '_' . $cBloque] = true;
+                    $matrices['aulaRegularOcupada'][$cDia][$cBloque][$c->aula_id] = true;
                 }
                 if ($cMateriaId && $cSeccionId && $cDia) {
-                    $matrices['materiaDia'][$cMateriaId . '_' . $cSeccionId . '_' . $cDia] = true;
+                    $cClaveMat = $cMateriaId . '_' . $cSeccionId . '_' . $cDia;
+                    $matrices['materiaDia'][$cClaveMat] = ($matrices['materiaDia'][$cClaveMat] ?? 0) + 1;
+                    $matrices['materiaDiaBloques'][$cClaveMat][] = (int) $cBloque;
                 }
 
                 // Contar cuántos bloques fijados tiene cada carga académica
@@ -989,6 +1270,31 @@ Class GeneradorHorarioService
                 }
 
                 $maxBloques = $this->calcularMaxBloques($clase['docente_horas_academicas'] ?? 36);
+
+                // Si la clase tiene 2 o más bloques pendientes, asigna un bloque doble consecutivo (90 min) de una vez
+                if ($clase['bloques_restantes'] >= 2) {
+                    $asignacionDoble = $this->asignarBloqueDoble($clase, $matrices, $totalDias, $totalBloques, $maxBloques, $bloquesPorDiaGlobal);
+                    if ($asignacionDoble !== null) {
+                        foreach ($asignacionDoble as $asig) {
+                            $aulaId = $asig['aula_id'] > 0 ? $asig['aula_id'] : null;
+                            $todasLasAsignaciones[] = [
+                                'anio_escolar_id' => $anio,
+                                'carga_academica_id' => $clase['carga_academica_id'],
+                                'docente_id' => $clase['docente_id'],
+                                'seccion_id' => $clase['seccion_id'],
+                                'materia_id' => $clase['area_id'],
+                                'aula_id' => $aulaId,
+                                'dia' => $asig['dia'],
+                                'bloque' => $asig['bloque'],
+                                'fijada' => false,
+                                'conflicto_manual' => false,
+                            ];
+                        }
+                        $clase['bloques_restantes'] -= 2;
+                        $huboAvanceEnRonda = true;
+                        continue;
+                    }
+                }
 
                 $asignacion = $this->asignarUnBloque($clase, $matrices, $totalDias, $totalBloques, $maxBloques, $bloquesPorDiaGlobal);
 
@@ -1104,12 +1410,24 @@ Class GeneradorHorarioService
             $areaFormacionId = $totalBloques;
             $gradoId = $totalDias;
             $totalDias = 5;
-            $config = \App\Models\ConfiguracionHorario::where('anio_escolar_id', $anioEscolar)->first();
-            $totalBloques = $config ? (int)$config->numero_bloques : 8;
+            $config = app(\App\Services\ConfiguracionHorarioService::class)->actual();
+            $totalBloques = (int)$config->numero_bloques;
         }
 
         $totalDias = (int) ($totalDias ?? 5);
-        $totalBloques = (int) ($totalBloques ?? 8);
+
+        // Si totalBloques no se especificó o es el default de 8, consultar la configuración escolar activa
+        if ($totalBloques === 8 || $totalBloques === null) {
+            $configActual = app(\App\Services\ConfiguracionHorarioService::class)->actual();
+            if ($configActual && !empty($configActual->numero_bloques)) {
+                $totalBloques = (int) $configActual->numero_bloques;
+            } else {
+                $totalBloques = 6;
+            }
+        } else {
+            $totalBloques = (int) $totalBloques;
+        }
+
         $intentos = max(1, (int) ($intentos ?? 20));
 
         $mejorIntento = null;
@@ -1137,8 +1455,8 @@ Class GeneradorHorarioService
             $huecos = $this->contarHuecos($asignaciones, $matrices['reservado'] ?? [], $seccionIds);
             $desbalance = $this->calcularDesbalanceDocentes($asignaciones, $totalDias);
 
-            // Fórmula: (count($conflictos) * 1000) + ($this->contarHuecos(...) * 10) + $desbalanceCargaDocentes
-            $puntaje = (count($conflictos) * 1000) + ($huecos * 10) + $desbalance;
+            // Fórmula: (count($conflictos) * 1000) + ($this->contarHuecos(...) * 50) + $desbalanceCargaDocentes
+            $puntaje = (count($conflictos) * 1000) + ($huecos * 50) + $desbalance;
 
             if ($puntaje < $menorPuntaje || $mejorIntento === null) {
                 $menorPuntaje = $puntaje;
@@ -1185,7 +1503,7 @@ Class GeneradorHorarioService
                 ->where('fijada', false);
 
             if ($gradoId !== null) {
-                $aBorrar->whereHas('cargaAcademica.seccion', function ($q) use ($gradoId) {
+                $aBorrar->whereHas('cargaAcademica.gradoSeccion', function ($q) use ($gradoId) {
                     $q->where('grado_id', $gradoId);
                 });
             }
@@ -1232,6 +1550,11 @@ Class GeneradorHorarioService
             $mejorIntento['conflictos'] ?? []
         );
 
+        $conflictosAula = array_values(array_filter(
+            $mejorIntento['conflictos'] ?? [],
+            fn($c) => in_array($c['tipo_conflicto'] ?? '', ['aula_ocupada', 'aula_regular', 'sin_aula_fija', 'aula_especializada'])
+        ));
+
         return [
             'asignaciones' => $mejorIntento['asignaciones'],
             'conflictos' => $mejorIntento['conflictos'],
@@ -1241,6 +1564,8 @@ Class GeneradorHorarioService
             'huecos' => $mejorIntento['huecos'],
             'tiempo_ms' => $tiempoMs,
             'diagnostico' => $diagnostico,
+            'aulas_regulares_ocupadas' => $mejorIntento['matrices']['aulaRegularOcupada'] ?? [],
+            'conflictos_aula' => $conflictosAula,
         ];
     }
 
@@ -1387,9 +1712,11 @@ Class GeneradorHorarioService
             $bloqueadosPorReservadoEnCoincidentes = 0;
             $bloqueadosPorUnaPorDiaEnCoincidentes = 0;
 
+            $maxBloquesMateriaDia = (($clase['area_bloques_originales'] ?? $clase['area_bloque'] ?? 0) >= 3) ? 2 : 1;
+
             for ($dia = 1; $dia <= $totalDias; $dia++) {
                 $claveMateriaDia = $clase['area_id'] . '_' . $seccionId . '_' . $dia;
-                $diaTieneMateria = isset($matrices['materiaDia'][$claveMateriaDia]);
+                $diaTieneMateria = ($matrices['materiaDia'][$claveMateriaDia] ?? 0) >= $maxBloquesMateriaDia;
 
                 if (!$diaTieneMateria) {
                     $espaciosLibresUnaPorDia += $totalBloques;
@@ -1418,7 +1745,7 @@ Class GeneradorHorarioService
 
                     if ($esEspecializada) {
                         $aulaLibre = $this->buscarAulaEspecialLibre(
-                            $aulaFijaMateria->tipo_aula, $dia, $bloque, $matrices['aulaEspecialOcupada'], $seccionId
+                            $aulaFijaMateria->tipo_aula, $dia, $bloque, $matrices['aulaEspecialOcupada'], $seccionId, $matrices['aulaRegularOcupada'] ?? []
                         );
                         if ($aulaLibre !== null) {
                             $espaciosLibresAulaEspecial++;
@@ -1426,7 +1753,9 @@ Class GeneradorHorarioService
                     } else {
                         $aulaAsignada = $this->obtenerAulaNormal($seccionId);
                         if ($aulaAsignada !== null) {
-                            $espaciosLibresAulaRegular++;
+                            if ($this->estaAulaDisponible($aulaAsignada, $dia, $bloque, $matrices)) {
+                                $espaciosLibresAulaRegular++;
+                            }
                         }
                     }
 
@@ -1455,13 +1784,25 @@ Class GeneradorHorarioService
                 ];
             }
 
-            if (!$esEspecializada && $espaciosLibresAulaRegular === 0) {
+            $aulaNormalSeccion = $this->obtenerAulaNormal($seccionId);
+            if (!$esEspecializada && $aulaNormalSeccion === null) {
                 return [
-                    'tipo' => 'aula_regular',
+                    'tipo' => 'sin_aula_fija',
                     'motivo' => 'La sección no tiene aula regular asignada o no tiene capacidad suficiente',
                     'sugerencias' => [
-                        'Asignar un aula regular a la sección',
+                        'Asignar un aula regular a la sección en seccion_aula',
                         'Verificar la configuración de sección-aula y su capacidad',
+                    ],
+                ];
+            }
+
+            if (!$esEspecializada && $espaciosLibresAulaRegular === 0) {
+                return [
+                    'tipo' => 'aula_ocupada',
+                    'motivo' => 'El aula de la sección no tiene bloques libres disponibles (aula ocupada por otra sección)',
+                    'sugerencias' => [
+                        'Verificar concurrencia con secciones que comparten la misma aula',
+                        'Asignar un aula diferente a la sección para evitar solapamientos',
                     ],
                 ];
             }
@@ -1512,9 +1853,11 @@ Class GeneradorHorarioService
             }
 
             $coincidentesValidos = 0;
+            $maxBloquesMateriaDia = (($clase['area_bloques_originales'] ?? $clase['area_bloque'] ?? 0) >= 3) ? 2 : 1;
+
             for ($dia = 1; $dia <= $totalDias; $dia++) {
                 $claveMateriaDia = $clase['area_id'] . '_' . $seccionId . '_' . $dia;
-                if (isset($matrices['materiaDia'][$claveMateriaDia])) {
+                if (($matrices['materiaDia'][$claveMateriaDia] ?? 0) >= $maxBloquesMateriaDia) {
                     continue;
                 }
                 for ($bloque = 1; $bloque <= $totalBloques; $bloque++) {
@@ -1589,7 +1932,7 @@ Class GeneradorHorarioService
                         $razones[] = 'bloque reservado globalmente';
                     }
 
-                    if (isset($matrices['materiaDia'][$claveMateriaDia])) {
+                    if (!empty($matrices['materiaDia'][$claveMateriaDia])) {
                         $razones[] = 'materia ya asignada ese día';
                     }
 
@@ -1606,7 +1949,7 @@ Class GeneradorHorarioService
 
                     if ($esEspecializada) {
                         $aulaLibre = $this->buscarAulaEspecialLibre(
-                            $aulaFijaMateria->tipo_aula, $dia, $bloque, $matrices['aulaEspecialOcupada'], $seccionId
+                            $aulaFijaMateria->tipo_aula, $dia, $bloque, $matrices['aulaEspecialOcupada'], $seccionId, $matrices['aulaRegularOcupada'] ?? []
                         );
                         if ($aulaLibre === null) {
                             $razones[] = 'aula no disponible';
@@ -1614,7 +1957,9 @@ Class GeneradorHorarioService
                     } else {
                         $aulaAsignada = $this->obtenerAulaNormal($seccionId);
                         if ($aulaAsignada === null) {
-                            $razones[] = 'aula no disponible';
+                            $razones[] = 'sin aula fija';
+                        } elseif (!$this->estaAulaDisponible($aulaAsignada, $dia, $bloque, $matrices)) {
+                            $razones[] = 'aula ocupada';
                         }
                     }
 

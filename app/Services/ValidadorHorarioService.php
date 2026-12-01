@@ -31,8 +31,9 @@ class ValidadorHorarioService
         $info = [];
 
         // 1. Configuración de horario y bloques reservados
-        $config = ConfiguracionHorario::where('anio_escolar_id', $anio)->first();
-        $numeroBloques = $config ? (int) $config->numero_bloques : 8;
+        $config = app(\App\Services\ConfiguracionHorarioService::class)->actual();
+        $numeroBloques = (int) $config->numero_bloques;
+        $duracionBloqueMin = (int) ($config->duracion_bloque_min ?? 45);
         $totalDias = 5;
         $totalBloquesSemana = $totalDias * $numeroBloques;
 
@@ -64,13 +65,14 @@ class ValidadorHorarioService
         $secciones = $seccionesQuery->get();
 
         // 3. Cargar asignaciones de carga académica (CargaAcademica)
-        $cargasQuery = CargaAcademica::where('anio_escolar_id', $anio)->with([
+        $cargasQuery = CargaAcademica::whereHas('calendarioAcademico', fn($q) => $q->where('anio_escolar_id', $anio))->with([
             'docente.persona',
             'areaFormacion.aula',
-            'seccion.grado'
+            'gradoSeccion.seccion',
+            'gradoSeccion.grado',
         ]);
         if ($gradoId !== null) {
-            $cargasQuery->whereHas('seccion', fn($q) => $q->where('grado_id', $gradoId));
+            $cargasQuery->whereHas('gradoSeccion', fn($q) => $q->where('grado_id', $gradoId));
         }
         $cargasAcademicas = $cargasQuery->get();
 
@@ -183,7 +185,12 @@ class ValidadorHorarioService
         }
 
         // 5. SECCIONES: Validar aula regular, capacidad, exceso de bloques, huecos y áreas sin docente
-        $cargasPorSeccion = $cargasAcademicas->groupBy('seccion_id');
+        $pensumVigenteId = \App\Models\Pensum::whereNull('anio_fin')
+            ->where('status', true)
+            ->orderByDesc('anio_inicio')
+            ->value('id');
+
+        $cargasPorSeccion = $cargasAcademicas->groupBy(fn($c) => $c->gradoSeccion?->seccion_id);
 
         foreach ($secciones as $seccion) {
             $gradoNombre = $seccion->grado ? "{$seccion->grado->numero_grado}° año" : "Grado {$seccion->grado_id}";
@@ -196,12 +203,20 @@ class ValidadorHorarioService
             if (!$seccionAula || !$aulaRegular || !$aulaRegular->status) {
                 $errores[] = [
                     'codigo' => 'seccion_sin_aula_regular',
+                    'grupo' => "{$gradoNombre}, Sección {$seccion->nombre}",
+                    'seccion' => $seccion->nombre,
+                    'grado' => $gradoNombre,
+                    'materia' => null,
                     'mensaje' => "La sección {$seccion->nombre} ({$gradoNombre}) no tiene un aula regular asignada o activa.",
                     'detalle' => "Debe asignar un aula regular activa a la sección en la configuración de secciones y aulas.",
                 ];
             } elseif ($seccion->cantidad_actual > $aulaRegular->capacidad_maxima) {
                 $errores[] = [
                     'codigo' => 'seccion_supera_capacidad_aula',
+                    'grupo' => "{$gradoNombre}, Sección {$seccion->nombre}",
+                    'seccion' => $seccion->nombre,
+                    'grado' => $gradoNombre,
+                    'materia' => null,
                     'mensaje' => "La sección {$seccion->nombre} ({$gradoNombre}) tiene {$seccion->cantidad_actual} estudiantes, superando la capacidad máxima de {$aulaRegular->capacidad_maxima} del aula '{$aulaRegular->nombre_aula}'.",
                     'detalle' => "La matrícula actual excede la capacidad física del aula regular asignada.",
                 ];
@@ -209,7 +224,15 @@ class ValidadorHorarioService
 
             // B) Validación de áreas curriculares de la sección vs docente asignado
             $gradoDeSeccion = $grados->firstWhere('id', $seccion->grado_id);
-            $materiasRequeridas = $gradoDeSeccion?->gradoAreaFormacion ?? collect();
+            $todasMateriasGrado = $gradoDeSeccion?->gradoAreaFormacion ?? collect();
+            $pensumSeccionId = $seccion->pensum_id ?? $pensumVigenteId;
+            $materiasRequeridas = $pensumSeccionId
+                ? $todasMateriasGrado->where('pensum_id', $pensumSeccionId)
+                : $todasMateriasGrado;
+            if ($materiasRequeridas->isEmpty()) {
+                $materiasRequeridas = $todasMateriasGrado;
+            }
+            $areasPermitidasIds = $materiasRequeridas->pluck('area_formacion_id')->filter()->unique()->all();
 
             if ($materiasRequeridas->isNotEmpty()) {
                 foreach ($materiasRequeridas as $gaf) {
@@ -223,6 +246,10 @@ class ValidadorHorarioService
                     if (!$cargaMateria || !$docente || !$docente->status) {
                         $errores[] = [
                             'codigo' => 'area_sin_docente',
+                            'grupo' => "{$gradoNombre}, Sección {$seccion->nombre}",
+                            'seccion' => $seccion->nombre,
+                            'grado' => $gradoNombre,
+                            'materia' => $afCurricular->nombre_area_formacion,
                             'mensaje' => "El área '{$afCurricular->nombre_area_formacion}' en la sección {$seccion->nombre} ({$gradoNombre}) no tiene docente asignado.",
                             'detalle' => "Debe asignar un docente activo en Carga Académica para esta sección y área de formación.",
                         ];
@@ -236,6 +263,10 @@ class ValidadorHorarioService
                     if (!$docente || !$docente->status) {
                         $errores[] = [
                             'codigo' => 'area_sin_docente',
+                            'grupo' => "{$gradoNombre}, Sección {$seccion->nombre}",
+                            'seccion' => $seccion->nombre,
+                            'grado' => $gradoNombre,
+                            'materia' => $nombreMateria,
                             'mensaje' => "El área '{$nombreMateria}' en la sección {$seccion->nombre} ({$gradoNombre}) no tiene docente asignado.",
                             'detalle' => "Debe asignar un docente activo en Carga Académica para esta sección y área de formación.",
                         ];
@@ -247,7 +278,7 @@ class ValidadorHorarioService
             $areasSeccionUnicas = [];
             foreach ($cargasSeccion as $carga) {
                 $af = $carga->areaFormacion;
-                if ($af && $af->status) {
+                if ($af && $af->status && (empty($areasPermitidasIds) || in_array($af->id, $areasPermitidasIds, true))) {
                     $areasSeccionUnicas[$af->id] = (int) ($af->bloques_semanales ?? 0);
                 }
             }
@@ -256,6 +287,10 @@ class ValidadorHorarioService
             if ($sumaBloquesSeccion > $bloquesDisponibles) {
                 $errores[] = [
                     'codigo' => 'seccion_exceso_bloques',
+                    'grupo' => "{$gradoNombre}, Sección {$seccion->nombre}",
+                    'seccion' => $seccion->nombre,
+                    'grado' => $gradoNombre,
+                    'materia' => null,
                     'mensaje' => "La sección {$seccion->nombre} ({$gradoNombre}) requiere {$sumaBloquesSeccion} bloques semanales, superando los {$bloquesDisponibles} disponibles.",
                     'detalle' => "Capacidad semanal: {$totalBloquesSemana} bloques menos {$bloquesReservados} bloques reservados institucionalmente.",
                 ];
@@ -310,12 +345,16 @@ class ValidadorHorarioService
             $bloquesReq = $dData['bloques_requeridos'];
             $nombreDoc = $dData['nombre'];
 
-            // A) Más de 18 bloques requeridos (Tope legal/institucional)
-            if ($bloquesReq > 18) {
+            // A) Tope legal / institucional de bloques
+            $topeLegalDocente = ($duracionBloqueMin <= 50)
+                ? min((int) ($dData['horas_academicas'] ?? 36), $totalBloquesSemana)
+                : 18;
+
+            if ($bloquesReq > $topeLegalDocente) {
                 $errores[] = [
                     'codigo' => 'docente_excede_maximo_bloques',
-                    'mensaje' => "El docente {$nombreDoc} tiene asignados {$bloquesReq} bloques semanales, superando el límite institucional de 18 bloques (36 horas académicas).",
-                    'detalle' => "El máximo legal permitido por docente es de 18 bloques por semana.",
+                    'mensaje' => "El docente {$nombreDoc} tiene asignados {$bloquesReq} bloques semanales, superando el límite institucional de {$topeLegalDocente} bloques.",
+                    'detalle' => "El máximo legal permitido por docente es de {$topeLegalDocente} bloques por semana según su contratación ({$dData['horas_academicas']} horas académicas).",
                 ];
             }
 
@@ -340,7 +379,9 @@ class ValidadorHorarioService
             }
 
             // C) Aviso: Docente con menos del 10% de margen de carga (casi saturado)
-            $maxBloquesHoras = min(intdiv($dData['horas_academicas'], 2), 18);
+            $maxBloquesHoras = ($duracionBloqueMin <= 50)
+                ? min((int) ($dData['horas_academicas'] ?? 36), $totalBloquesSemana)
+                : min(intdiv($dData['horas_academicas'], 2), 18);
             $topeEfectivo = min($maxBloquesHoras, $espaciosLibres);
 
             if ($bloquesReq > 0 && $bloquesReq <= $topeEfectivo && $topeEfectivo > 0) {

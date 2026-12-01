@@ -2,55 +2,102 @@
 
 @section('title', 'Seleccionar Año Escolar')
 
-@section('classes_body', 'sidebar-collapse')
+@section('classes_body', 'sidebar-collapse layout-auth-fullscreen')
 
 @section('css')
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
     <link rel="stylesheet" href="{{ asset('css/modal-styles.css') }}">
     <style>
-        /* Ocultar barra lateral y resetear márgenes */
-        .main-sidebar, 
-        .sidebar, 
-        [class*="sidebar-dark-"] {
+        /* ==========================================================================
+           RESET & ESTILOS DE PANTALLA COMPLETA (LAYOUT AUTH FULLSCREEN)
+           ========================================================================== */
+        /* Body sin scroll SOLO en esta vista */
+        body.layout-auth-fullscreen {
+            overflow: hidden !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        /* Ocultar navbar, sidebar y footer SOLO en esta vista */
+        body.layout-auth-fullscreen .main-header,
+        body.layout-auth-fullscreen .navbar,
+        body.layout-auth-fullscreen .main-sidebar, 
+        body.layout-auth-fullscreen .sidebar, 
+        body.layout-auth-fullscreen [class*="sidebar-dark-"],
+        body.layout-auth-fullscreen .main-footer {
             display: none !important;
         }
 
-        .content-wrapper, 
-        body:not(.sidebar-mini-md):not(.sidebar-mini-xs):not(.layout-top-nav) .content-wrapper,
-        .main-header,
-        .main-footer {
-            margin-left: 0 !important;
+        /* Ajustar el contenedor principal para que ocupe toda la pantalla sin márgenes */
+        body.layout-auth-fullscreen .content-wrapper, 
+        body.layout-auth-fullscreen:not(.sidebar-mini-md):not(.sidebar-mini-xs):not(.layout-top-nav) .content-wrapper {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: transparent !important;
         }
 
         /* Ocultar el botón hamburguesa en el navbar */
-        .nav-item [data-widget="pushmenu"] {
+        body.layout-auth-fullscreen .nav-item [data-widget="pushmenu"] {
             display: none !important;
         }
 
-        /* Contenedor centrado */
-        .select-year-container {
-            min-height: calc(85vh - 70px);
+        /* ==========================================================================
+           CONTENEDOR PRINCIPAL CON IMAGEN DEL LICEO DE BORDE A BORDE
+           ========================================================================== */
+        body.layout-auth-fullscreen .bg-auth-image {
+            position: fixed !important; /* Lo fija a la ventana completa */
+            top: 0 !important;
+            left: 0 !important;
+            width: 100vw !important; /* 100% del ancho de la ventana */
+            height: 100vh !important; /* 100% del alto de la ventana */
+            margin: 0 !important;
+            padding: 1.5rem 1rem !important;
+            background-image: url('{{ asset("HomePage/comunidad/login.jpeg") }}');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 2rem 1rem;
+            z-index: 1000; /* Asegura que esté por encima de otros elementos */
+            overflow-y: auto;
         }
 
-        .select-year-card {
+        /* Capa oscura sobre la imagen (Slate-900 con 70% de opacidad) */
+        body.layout-auth-fullscreen .bg-auth-image::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(15, 23, 42, 0.7);
+            z-index: 1;
+        }
+
+        /* Asegura que la tarjeta quede por encima de la capa oscura */
+        body.layout-auth-fullscreen .bg-auth-image > .card-container {
+            position: relative;
+            z-index: 1001; /* Por encima de la capa de 1000 */
             width: 100%;
-            max-width: 520px;
-            background: #ffffff;
+            max-width: 500px; /* Tamaño solicitado */
+            margin: auto;
+        }
+
+        /* Tarjeta central minimalista (Card Moderna) */
+        .select-year-card {
+            background: #FFFFFF;
             border-radius: 16px;
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
-            border: 1px solid #e5e7eb;
-            overflow: hidden;
+            box-shadow: 0 20px 30px -5px rgba(0, 0, 0, 0.3), 0 10px 15px -5px rgba(0, 0, 0, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 2.5rem;
             animation: fadeInCard 0.35s ease-out;
         }
 
         @keyframes fadeInCard {
             from {
                 opacity: 0;
-                transform: translateY(-12px);
+                transform: translateY(-10px);
             }
             to {
                 opacity: 1;
@@ -58,208 +105,323 @@
             }
         }
 
-        .select-year-header {
-            background: linear-gradient(135deg, #4f46e5, #4338ca);
-            color: #ffffff;
-            padding: 2.25rem 2rem 1.75rem;
+        /* Encabezado */
+        .card-header-minimal {
             text-align: center;
+            margin-bottom: 1.75rem;
         }
 
-        .select-year-header .icon-circle {
-            width: 68px;
-            height: 68px;
-            background: rgba(255, 255, 255, 0.18);
-            border-radius: 50%;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.85rem;
-            margin-bottom: 1rem;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+        .liceo-logo-img {
+            max-height: 78px;
+            width: auto;
+            object-fit: contain;
+            margin-bottom: 1.25rem;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.04));
         }
 
-        .select-year-body {
-            padding: 2rem;
+        .card-custom-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: #1E293B;
+            line-height: 1.25;
+            margin-bottom: 0.35rem;
         }
 
-        .form-select-styled {
-            height: 52px;
-            border: 2px solid #e5e7eb;
-            border-radius: 10px;
-            padding: 0.6rem 1rem;
-            font-size: 1.05rem;
-            font-weight: 500;
-            color: #1f2937;
-            background-color: #f9fafb;
-            transition: all 0.2s ease;
+        .card-custom-subtitle {
+            font-size: 14px;
+            color: #64748B;
+            line-height: 1.5;
+            margin-bottom: 0;
         }
 
-        .form-select-styled:focus {
-            border-color: #4f46e5;
-            background-color: #ffffff;
-            box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.15);
-            outline: none;
-        }
-
-        .btn-ingresar {
-            width: 100%;
-            height: 50px;
-            background: linear-gradient(135deg, #4f46e5, #4338ca);
-            color: #ffffff;
-            border: none;
-            border-radius: 10px;
-            font-size: 1.05rem;
+        /* Formulario y Selector */
+        .form-label-modern {
+            font-size: 13px;
             font-weight: 600;
+            color: #334155;
+            margin-bottom: 6px;
+            display: block;
+        }
+
+        .modern-select {
+            width: 100%;
+            height: 48px;
+            background-color: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 8px;
+            padding: 0 40px 0 16px;
+            font-size: 14px;
+            font-weight: 500;
+            color: #1E293B;
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%2364748B' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 14px center;
+            background-size: 14px 14px;
+            transition: all 0.2s ease-in-out;
+            outline: none;
+            cursor: pointer;
+        }
+
+        .modern-select:focus {
+            background-color: #FFFFFF;
+            border-color: #4A6FC1;
+            box-shadow: 0 0 0 3px rgba(74, 111, 193, 0.15);
+        }
+
+        /* Alerta sutil de "Sin Año Activo" (Paso de Configuración Inicial) */
+        .alert-no-activo {
+            background-color: #F8FAFC;
+            border: 1px solid #E2E8F0;
+            border-left: 4px solid #F59E0B;
+            border-radius: 8px;
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .alert-no-activo-icon {
+            color: #F59E0B;
+            font-size: 20px;
+            flex-shrink: 0;
+        }
+
+        .alert-no-activo-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #1E293B;
+            line-height: 1.3;
+        }
+
+        .alert-no-activo-subtitle {
+            font-size: 13px;
+            color: #64748B;
+            line-height: 1.4;
+            margin-top: 1px;
+        }
+
+        /* Alertas informativas dinámicas */
+        .alert-info-pastel {
+            background-color: #EFF6FF;
+            border: 1px solid #BFDBFE;
+            color: #1E40AF;
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-size: 13px;
+            line-height: 1.45;
+            display: flex;
+            align-items: center;
+        }
+
+        .alert-warning-pastel {
+            background-color: #FFFBEB;
+            border: 1px solid #FDE68A;
+            color: #92400E;
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-size: 13px;
+            line-height: 1.45;
+            display: flex;
+            align-items: center;
+        }
+
+        /* Botón Primario Moderno Azul Institucional */
+        .btn-primary-modern,
+        .btn-submit-modern {
+            width: 100%;
+            height: 48px;
+            background-color: #4A6FC1;
+            color: #FFFFFF !important;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 0.5rem;
-            transition: all 0.25s ease;
-            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
-            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 10px rgba(74, 111, 193, 0.22);
+            text-decoration: none !important;
         }
 
-        .btn-ingresar:hover {
-            background: linear-gradient(135deg, #4338ca, #3730a3);
-            color: #ffffff;
+        .btn-primary-modern:hover,
+        .btn-submit-modern:hover {
+            background-color: #3B5998;
+            box-shadow: 0 6px 14px rgba(74, 111, 193, 0.32);
             transform: translateY(-1px);
-            box-shadow: 0 6px 16px rgba(79, 70, 229, 0.4);
+            color: #FFFFFF !important;
+            text-decoration: none !important;
         }
 
-        .btn-ingresar:active {
+        .btn-primary-modern:active,
+        .btn-submit-modern:active {
             transform: translateY(0);
+        }
+
+        .btn-submit-modern {
+            margin-top: 1.25rem;
+        }
+
+        /* Footer sutil */
+        .card-custom-footer {
+            margin-top: 1.75rem;
+            padding-top: 1.25rem;
+            border-top: 1px solid #F1F5F9;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            color: #64748B;
+        }
+
+        .link-logout {
+            color: #64748B;
+            text-decoration: none;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: color 0.15s ease;
+        }
+
+        .link-logout:hover {
+            color: #EF4444;
+            text-decoration: none;
         }
     </style>
 @stop
 
 @section('content')
-    <div class="select-year-container">
-        <div class="select-year-card">
-            {{-- Encabezado estilizado con degradado índigo --}}
-            <div class="select-year-header">
-                <div class="icon-circle">
-                    <i class="fas fa-calendar-alt"></i>
+    <div class="bg-auth-image">
+        <div class="select-year-card card-container">
+            
+            {{-- Encabezado Minimalista con Logo del Liceo --}}
+            <div class="card-header-minimal">
+                <img src="{{ asset('HomePage/comunidad/liceoLogo.png') }}" 
+                     alt="Logo Liceo Gral Juan Guillermo Iribarren" 
+                     class="liceo-logo-img">
+                <h1 class="card-custom-title">Seleccionar Año Escolar</h1>
+                <p class="card-custom-subtitle">Elige el período académico con el que deseas trabajar</p>
+            </div>
+
+            {{-- Alertas de Sesión --}}
+            @if(session('error'))
+                <div class="alert alert-danger alert-dismissible fade show border-0 mb-3" style="border-radius: 8px; font-size: 13px;" role="alert">
+                    <i class="fas fa-exclamation-circle mr-2"></i>{{ session('error') }}
+                    <button type="button" class="close" data-dismiss="alert" aria-label="Cerrar">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
                 </div>
-                <h3 class="font-weight-bold mb-1" style="font-size: 1.5rem;">Año Escolar</h3>
-                <p class="mb-0 text-white-50" style="font-size: 0.95rem;">Seleccione el período académico de trabajo</p>
-            </div>
+            @endif
 
-            {{-- Formulario de selección --}}
-            <div class="select-year-body">
-                @if(session('error'))
-                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                        <i class="fas fa-exclamation-circle mr-2"></i>{{ session('error') }}
-                        <button type="button" class="close" data-dismiss="alert" aria-label="Cerrar">
-                            <span aria-hidden="true">&times;</span>
-                        </button>
+            @if(session('info'))
+                <div class="alert-info-pastel mb-3">
+                    <i class="fas fa-info-circle mr-2"></i>
+                    <span>{{ session('info') }}</span>
+                </div>
+            @endif
+
+            {{-- Aviso sutil y botón cuando no hay ningún año escolar activo --}}
+            @if(!$anioActivo)
+                <div class="alert-no-activo mb-3">
+                    <i class="fas fa-exclamation-triangle alert-no-activo-icon"></i>
+                    <div class="alert-no-activo-content">
+                        <div class="alert-no-activo-title">No hay ningún año escolar activo</div>
+                        <div class="alert-no-activo-subtitle">Crea y activa un nuevo período para operar.</div>
                     </div>
-                @endif
+                </div>
 
-                @if(session('info'))
-                    <div class="alert alert-info alert-dismissible fade show" role="alert">
-                        <i class="fas fa-info-circle mr-2"></i>{{ session('info') }}
-                        <button type="button" class="close" data-dismiss="alert" aria-label="Cerrar">
-                            <span aria-hidden="true">&times;</span>
-                        </button>
-                    </div>
-                @endif
-
-                {{-- Aviso y botón de creación cuando no hay ningún año escolar activo --}}
-                @if(!$anioActivo)
-                    <div class="alert alert-warning py-3 px-3 mb-3 border-0 shadow-sm" style="background-color: #fffbeb; color: #b45309; border-left: 4px solid #f59e0b !important; border-radius: 8px;">
-                        <div class="d-flex align-items-center mb-1">
-                            <i class="fas fa-exclamation-triangle mr-2 text-warning"></i>
-                            <span class="font-weight-bold">No hay ningún año escolar activo</span>
-                        </div>
-                        <p class="small mb-0">Actualmente no existe un período académico activo en el sistema. Puedes crear y activar un nuevo año escolar para comenzar a operar.</p>
-                    </div>
-
-                    @can('anio_escolar.gestionar')
-                        <button type="button" 
-                                class="btn btn-success btn-block mb-3 py-2 font-weight-bold d-flex align-items-center justify-content-center shadow-sm"
-                                style="font-size: 1rem; border-radius: 10px; gap: 0.5rem; background: linear-gradient(135deg, #10b981, #059669); border: none; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);"
-                                data-bs-toggle="modal" 
-                                data-bs-target="#modalCrearAnioEscolar"
-                                data-toggle="modal" 
-                                data-target="#modalCrearAnioEscolar">
-                            <i class="fas fa-plus-circle"></i>
+                @can('anio_escolar.gestionar')
+                    @if (auth()->user()->can('lapsos.gestionar') && auth()->user()->can('calendario_academico.gestionar') && Route::has('admin.asistente.anio'))
+                        <a href="{{ route('admin.asistente.anio') }}" class="btn-primary-modern mb-3">
+                            <i class="fas fa-plus mr-1"></i>
                             <span>Crear Nuevo Año Escolar</span>
-                        </button>
-                    @endcan
-                @endif
+                        </a>
+                    @elseif (Route::has('admin.anio-escolar.create'))
+                        <a href="{{ route('admin.anio-escolar.create') }}" class="btn-primary-modern mb-3">
+                            <i class="fas fa-plus mr-1"></i>
+                            <span>Crear Nuevo Año Escolar</span>
+                        </a>
+                    @endif
+                @endcan
+            @endif
 
-                @if($anios->isEmpty())
-                    <div class="text-center py-4 text-muted">
-                        <i class="fas fa-calendar-times fa-3x mb-3 text-secondary" style="opacity: 0.6;"></i>
-                        <h6 class="font-weight-bold mb-1">Sin años escolares disponibles</h6>
-                        <p class="small text-muted mb-0">Crea el primer año escolar usando el botón superior para ingresar al sistema.</p>
+            @if($anios->isEmpty())
+                <div class="text-center py-4 text-muted">
+                    <i class="fas fa-calendar-times fa-3x mb-3 text-secondary" style="opacity: 0.5;"></i>
+                    <h6 class="font-weight-bold mb-1" style="color: #334155;">Sin años escolares disponibles</h6>
+                    <p class="small text-muted mb-0">Crea el primer año escolar usando el botón superior para ingresar al sistema.</p>
+                </div>
+            @else
+                {{-- Formulario de selección --}}
+                <form action="{{ route('admin.anio-escolar.guardar') }}" method="POST" id="formSeleccionarAnio">
+                    @csrf
+                    
+                    <div class="form-group mb-3">
+                        <label for="anio_escolar_id" class="form-label-modern">
+                            Período Académico
+                        </label>
+                        <select name="anio_escolar_id" id="anio_escolar_id" class="modern-select" required>
+                            @foreach($anios as $anio)
+                                @php
+                                    $esActivo = in_array($anio->status, ['Activo', 'Extendido']);
+                                    $esSeleccionado = ($anio->id === $anioSeleccionadoId);
+                                    $inicioAnio = $anio->inicio_anio_escolar ? \Carbon\Carbon::parse($anio->inicio_anio_escolar)->format('Y') : '';
+                                    $cierreAnio = $anio->cierre_anio_escolar ? \Carbon\Carbon::parse($anio->cierre_anio_escolar)->format('Y') : '';
+                                    $etiqueta = $esActivo ? 'Activo' : 'Solo consulta';
+                                @endphp
+                                <option value="{{ $anio->id }}" 
+                                        data-activo="{{ $esActivo ? '1' : '0' }}"
+                                        {{ $esSeleccionado || ($loop->first && !$anioSeleccionadoId) ? 'selected' : '' }}>
+                                    Período {{ $inicioAnio }} - {{ $cierreAnio }} ({{ $etiqueta }})
+                                </option>
+                            @endforeach
+                        </select>
                     </div>
-                @else
-                    <form action="{{ route('admin.anio-escolar.guardar') }}" method="POST" id="formSeleccionarAnio">
-                        @csrf
-                        <div class="form-group mb-3">
-                            <label for="anio_escolar_id" class="font-weight-bold text-secondary mb-2" style="font-size: 0.9rem;">
-                                <i class="fas fa-layer-group text-primary mr-1"></i> Período Académico
-                            </label>
-                            <select name="anio_escolar_id" id="anio_escolar_id" class="form-control form-select-styled" required>
-                                @foreach($anios as $anio)
-                                    @php
-                                        $esActivo = in_array($anio->status, ['Activo', 'Extendido']);
-                                        $esSeleccionado = ($anio->id === $anioSeleccionadoId);
-                                        $inicioAnio = $anio->inicio_anio_escolar ? \Carbon\Carbon::parse($anio->inicio_anio_escolar)->format('Y') : '';
-                                        $cierreAnio = $anio->cierre_anio_escolar ? \Carbon\Carbon::parse($anio->cierre_anio_escolar)->format('Y') : '';
-                                        $etiqueta = $esActivo ? 'Activo' : 'Solo consulta';
-                                    @endphp
-                                    <option value="{{ $anio->id }}" 
-                                            data-activo="{{ $esActivo ? '1' : '0' }}"
-                                            {{ $esSeleccionado || ($loop->first && !$anioSeleccionadoId) ? 'selected' : '' }}>
-                                        Período {{ $inicioAnio }} - {{ $cierreAnio }} ({{ $etiqueta }})
-                                    </option>
-                                @endforeach
-                            </select>
+
+                    {{-- Banner dinámico informativo según el período elegido --}}
+                    <div id="banner-estado" class="mb-4">
+                        <div id="estado-consulta" class="alert-warning-pastel d-none">
+                            <i class="fas fa-lock mr-2 text-warning flex-shrink-0"></i>
+                            <span>Ha seleccionado un <strong>año anterior</strong>. El sistema operará en modo de <strong>solo consulta</strong>.</span>
                         </div>
-
-                        {{-- Banner dinámico según el período elegido --}}
-                        <div id="banner-estado" class="mb-4">
-                            <div id="estado-consulta" class="alert alert-warning py-2 px-3 small border-0 d-none" style="background-color: #fffbeb; color: #b45309; border-left: 4px solid #f59e0b !important; border-radius: 8px;">
-                                <i class="fas fa-lock mr-1.5"></i>
-                                <span>Ha seleccionado un <strong>año anterior</strong>. El sistema operará en modo de <strong>solo consulta</strong> (lectura).</span>
-                            </div>
-                            <div id="estado-activo" class="alert alert-success py-2 px-3 small border-0 d-none" style="background-color: #ecfdf5; color: #047857; border-left: 4px solid #10b981 !important; border-radius: 8px;">
-                                <i class="fas fa-check-circle mr-1.5"></i>
-                                <span>Ha seleccionado el <strong>año activo</strong>. Podrá realizar inscripciones y modificaciones normalmente.</span>
-                            </div>
+                        <div id="estado-activo" class="alert-info-pastel d-none">
+                            <i class="fas fa-info-circle mr-2 text-primary flex-shrink-0"></i>
+                            <span>Ha seleccionado el <strong>año activo</strong>. Podrá realizar inscripciones y modificaciones.</span>
                         </div>
+                    </div>
 
-                        <button type="submit" class="btn btn-ingresar">
-                            <i class="fas fa-sign-in-alt"></i>
-                            <span>Ingresar al sistema</span>
-                        </button>
-                    </form>
-                @endif
-            </div>
+                    {{-- Botón de Ingreso --}}
+                    <button type="submit" class="btn-submit-modern">
+                        <i class="fas fa-sign-in-alt mr-1"></i>
+                        <span>Ingresar al sistema</span>
+                    </button>
+                </form>
+            @endif
 
-            {{-- Pie de tarjeta con info de usuario y cierre de sesión --}}
-            <div class="px-4 py-3 bg-light text-center border-top small text-muted d-flex justify-content-between align-items-center">
-                <span>
-                    <i class="fas fa-user-circle mr-1 text-secondary"></i> {{ auth()->user()->name ?? 'Usuario' }}
+            {{-- Pie de tarjeta con info de usuario y cierre de sesión sutil --}}
+            <div class="card-custom-footer">
+                <span class="d-flex align-items-center">
+                    <i class="fas fa-user-circle mr-1.5 text-secondary" style="font-size: 15px;"></i>
+                    {{ auth()->user()->name ?? 'Administrador' }}
                 </span>
                 <a href="{{ route('logout') }}" 
                    onclick="event.preventDefault(); document.getElementById('logout-form').submit();" 
-                   class="text-danger font-weight-bold text-decoration-none">
-                    <i class="fas fa-power-off mr-1"></i> Salir
+                   class="link-logout">
+                    <i class="fas fa-sign-out-alt mr-1"></i> Cerrar sesión
                 </a>
                 <form id="logout-form" action="{{ route('logout') }}" method="POST" class="d-none">
                     @csrf
                 </form>
             </div>
+
         </div>
     </div>
-
-    {{-- Modal para crear nuevo año escolar --}}
-    @can('anio_escolar.gestionar')
-        @include('admin.maestros.stephania.anio_escolar.modales.createModal')
-    @endcan
 @stop
 
 @section('js')

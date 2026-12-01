@@ -7,6 +7,8 @@ use App\Models\AreaEstudioRealizado;
 use App\Models\AreaFormacion;
 use App\Models\Aula;
 use App\Models\CargaAcademica;
+use App\Models\CalendarioAcademico;
+use App\Models\GradoSeccion;
 use App\Models\ConfiguracionHorario;
 use App\Models\DetalleDocenteEstudio;
 use App\Models\Docente;
@@ -58,7 +60,15 @@ class HorarioCreateTest extends TestCase
             'status' => 'Activo',
         ]);
 
-        $response = $this->actingAs($admin)->get(route('admin.horario.create'));
+        $grado = Grado::create([
+            'numero_grado' => '1',
+            'capacidad_max' => 35,
+            'min_seccion' => 1,
+            'max_seccion' => 3,
+            'status' => 1,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.horario.create', ['nivel_id' => $grado->id]));
 
         $response->assertRedirect(route('admin.horario.configuracion'));
         $response->assertSessionHas('warning', 'Debes configurar el marco horario (bloques y recesos) antes de crear un horario.');
@@ -101,7 +111,7 @@ class HorarioCreateTest extends TestCase
             'status' => 1,
         ]);
 
-        $response = $this->actingAs($admin)->get(route('admin.horario.create'));
+        $response = $this->actingAs($admin)->get(route('admin.horario.create', ['nivel_id' => $grado->id]));
 
         $response->assertRedirect(route('admin.horario.index'));
         $response->assertSessionHas('warning', 'Hay errores en la carga académica que impiden generar el horario. Por favor, revisa el diagnóstico.');
@@ -233,19 +243,21 @@ class HorarioCreateTest extends TestCase
             'status' => 1,
         ]);
 
+        $cal = CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anio->id]);
+        $gs = GradoSeccion::firstOrCreate(['grado_id' => $seccion->grado_id, 'seccion_id' => $seccion->id]);
+
         CargaAcademica::create([
-            'anio_escolar_id' => $anio->id,
+            'calendario_academico_id' => $cal->id,
             'docente_id' => $docente->id,
+            'tipo' => 'area',
             'area_formacion_id' => $area->id,
-            'seccion_id' => $seccion->id,
+            'grado_seccion_id' => $gs->id,
         ]);
 
-        $response = $this->actingAs($admin)->get(route('admin.horario.create'));
+        $response = $this->actingAs($admin)->get(route('admin.horario.create', ['nivel_id' => $grado->id]));
 
         $response->assertOk();
         $response->assertSee('Crear Horario');
-        // Banner verde de validación
-        $response->assertSee('Configuración validada correctamente. Puedes proceder a generar el horario.');
         // Botón independiente de validar ya no debe existir
         $response->assertDontSee('id="btnValidarHorario"', false);
         // Checkbox de forzar generación ya no debe existir
@@ -293,14 +305,10 @@ class HorarioCreateTest extends TestCase
         $response->assertSee('Corrige los errores en el panel inferior para habilitar este botón.');
         // Panel de errores visible
         $response->assertSee('Creación de Horarios Bloqueada');
-        // Botón para ver detalles de los errores (Bootstrap collapse)
-        $response->assertSee('Ver detalles de los errores');
+        // Acordeón agrupado por sección
+        $response->assertSee('accordion-seccion-error', false);
         $response->assertSee('data-bs-toggle="collapse"', false);
-        $response->assertSee('data-bs-target="#collapseErrores"', false);
-        // Contenedor colapsable (oculto por defecto, sin la clase 'show')
-        $response->assertSee('class="collapse mt-3" id="collapseErrores"', false);
-        $response->assertDontSee('class="collapse mt-3 show" id="collapseErrores"', false);
-        $response->assertSee('Errores críticos que deben solucionarse para habilitar la creación:');
+        $response->assertSee('Ir a Carga Académica');
     }
 
     /**
@@ -353,6 +361,14 @@ class HorarioCreateTest extends TestCase
             'minutos_entre_bloques' => 0,
         ]);
 
+        $grado = Grado::create([
+            'numero_grado' => '1',
+            'capacidad_max' => 35,
+            'min_seccion' => 1,
+            'max_seccion' => 3,
+            'status' => 1,
+        ]);
+
         \App\Models\BloqueReservado::create([
             'anio_escolar_id' => $anio->id,
             'dia' => \App\Enums\Dia::Lunes,
@@ -360,7 +376,7 @@ class HorarioCreateTest extends TestCase
             'motivo' => 'Acto Cívico',
         ]);
 
-        $response = $this->actingAs($admin)->get(route('admin.horario.create'));
+        $response = $this->actingAs($admin)->get(route('admin.horario.create', ['nivel_id' => $grado->id]));
 
         $response->assertOk();
         $response->assertSee('Crear Horario');
@@ -433,11 +449,15 @@ class HorarioCreateTest extends TestCase
             'status' => true,
         ]);
 
+        $cal = CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anio->id]);
+        $gs = GradoSeccion::firstOrCreate(['grado_id' => $seccion->grado_id, 'seccion_id' => $seccion->id]);
+
         CargaAcademica::create([
-            'anio_escolar_id' => $anio->id,
+            'calendario_academico_id' => $cal->id,
             'docente_id' => $docente->id,
+            'tipo' => 'area',
             'area_formacion_id' => $area->id,
-            'seccion_id' => $seccion->id,
+            'grado_seccion_id' => $gs->id,
         ]);
 
         $response = $this->actingAs($admin)
@@ -526,11 +546,15 @@ class HorarioCreateTest extends TestCase
             'status' => true,
         ]);
 
+        $cal = CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anio->id]);
+        $gs = GradoSeccion::firstOrCreate(['grado_id' => $seccion->grado_id, 'seccion_id' => $seccion->id]);
+
         $carga = CargaAcademica::create([
-            'anio_escolar_id' => $anio->id,
+            'calendario_academico_id' => $cal->id,
             'docente_id' => $docente->id,
+            'tipo' => 'area',
             'area_formacion_id' => $area->id,
-            'seccion_id' => $seccion->id,
+            'grado_seccion_id' => $gs->id,
         ]);
 
         \DB::table('dias_semana')->insert(['id' => 1, 'nombre_dia' => 'Lunes', 'status' => 1]);
@@ -600,7 +624,16 @@ class HorarioCreateTest extends TestCase
         $grado = Grado::create(['numero_grado' => '1', 'capacidad_max' => 35, 'min_seccion' => 1, 'max_seccion' => 3, 'status' => true]);
         $seccion = Seccion::create(['nombre' => 'A', 'grado_id' => $grado->id, 'cantidad_actual' => 20, 'status' => true]);
         $area = AreaFormacion::create(['nombre_area_formacion' => 'Castellano', 'codigo_area' => 'CAS-1', 'siglas' => 'CAS', 'bloques_semanales' => 2, 'status' => true]);
-        $carga = CargaAcademica::create(['anio_escolar_id' => $anio->id, 'docente_id' => $docente->id, 'area_formacion_id' => $area->id, 'seccion_id' => $seccion->id]);
+        $cal = CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anio->id]);
+        $gs = GradoSeccion::firstOrCreate(['grado_id' => $seccion->grado_id, 'seccion_id' => $seccion->id]);
+
+        $carga = CargaAcademica::create([
+            'calendario_academico_id' => $cal->id,
+            'docente_id' => $docente->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $area->id,
+            'grado_seccion_id' => $gs->id,
+        ]);
 
         \DB::table('dias_semana')->insert(['id' => 1, 'nombre_dia' => 'Lunes', 'status' => 1]);
         \DB::table('bloque_horarios')->insert(['id' => 1, 'hora_inicio' => '07:00:00', 'hora_fin' => '07:45:00', 'status' => 1]);
@@ -646,7 +679,16 @@ class HorarioCreateTest extends TestCase
         $grado = Grado::create(['numero_grado' => '1', 'capacidad_max' => 35, 'min_seccion' => 1, 'max_seccion' => 3, 'status' => true]);
         $seccion = Seccion::create(['nombre' => 'A', 'grado_id' => $grado->id, 'cantidad_actual' => 20, 'status' => true]);
         $area = AreaFormacion::create(['nombre_area_formacion' => 'Inglés', 'codigo_area' => 'ING-1', 'siglas' => 'ING', 'bloques_semanales' => 2, 'status' => true]);
-        $carga = CargaAcademica::create(['anio_escolar_id' => $anio->id, 'docente_id' => $docente->id, 'area_formacion_id' => $area->id, 'seccion_id' => $seccion->id]);
+        $cal = CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anio->id]);
+        $gs = GradoSeccion::firstOrCreate(['grado_id' => $seccion->grado_id, 'seccion_id' => $seccion->id]);
+
+        $carga = CargaAcademica::create([
+            'calendario_academico_id' => $cal->id,
+            'docente_id' => $docente->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $area->id,
+            'grado_seccion_id' => $gs->id,
+        ]);
 
         \DB::table('dias_semana')->insert(['id' => 1, 'nombre_dia' => 'Lunes', 'status' => 1]);
         \DB::table('dias_semana')->insert(['id' => 2, 'nombre_dia' => 'Martes', 'status' => 1]);
@@ -693,8 +735,24 @@ class HorarioCreateTest extends TestCase
 
         $area = AreaFormacion::create(['nombre_area_formacion' => 'Matemática', 'codigo_area' => 'MAT-1', 'siglas' => 'MAT', 'bloques_semanales' => 4, 'status' => true]);
 
-        $cargaA = CargaAcademica::create(['anio_escolar_id' => $anio->id, 'docente_id' => $docente->id, 'area_formacion_id' => $area->id, 'seccion_id' => $seccionA->id]);
-        $cargaB = CargaAcademica::create(['anio_escolar_id' => $anio->id, 'docente_id' => $docente->id, 'area_formacion_id' => $area->id, 'seccion_id' => $seccionB->id]);
+        $cal = CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anio->id]);
+        $gsA = GradoSeccion::firstOrCreate(['grado_id' => $seccionA->grado_id, 'seccion_id' => $seccionA->id]);
+        $gsB = GradoSeccion::firstOrCreate(['grado_id' => $seccionB->grado_id, 'seccion_id' => $seccionB->id]);
+
+        $cargaA = CargaAcademica::create([
+            'calendario_academico_id' => $cal->id,
+            'docente_id' => $docente->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $area->id,
+            'grado_seccion_id' => $gsA->id,
+        ]);
+        $cargaB = CargaAcademica::create([
+            'calendario_academico_id' => $cal->id,
+            'docente_id' => $docente->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $area->id,
+            'grado_seccion_id' => $gsB->id,
+        ]);
 
         \DB::table('dias_semana')->insert(['id' => 1, 'nombre_dia' => 'Lunes', 'status' => 1]);
         \DB::table('bloque_horarios')->insert(['id' => 1, 'hora_inicio' => '07:00:00', 'hora_fin' => '07:45:00', 'status' => 1]);
@@ -756,8 +814,23 @@ class HorarioCreateTest extends TestCase
         $area1 = AreaFormacion::create(['nombre_area_formacion' => 'Historia', 'codigo_area' => 'HIS-1', 'siglas' => 'HIS', 'bloques_semanales' => 2, 'status' => true]);
         $area2 = AreaFormacion::create(['nombre_area_formacion' => 'Geografía', 'codigo_area' => 'GEO-1', 'siglas' => 'GEO', 'bloques_semanales' => 2, 'status' => true]);
 
-        $carga1 = CargaAcademica::create(['anio_escolar_id' => $anio->id, 'docente_id' => $doc1->id, 'area_formacion_id' => $area1->id, 'seccion_id' => $seccion->id]);
-        $carga2 = CargaAcademica::create(['anio_escolar_id' => $anio->id, 'docente_id' => $doc2->id, 'area_formacion_id' => $area2->id, 'seccion_id' => $seccion->id]);
+        $cal = CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anio->id]);
+        $gs = GradoSeccion::firstOrCreate(['grado_id' => $seccion->grado_id, 'seccion_id' => $seccion->id]);
+
+        $carga1 = CargaAcademica::create([
+            'calendario_academico_id' => $cal->id,
+            'docente_id' => $doc1->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $area1->id,
+            'grado_seccion_id' => $gs->id,
+        ]);
+        $carga2 = CargaAcademica::create([
+            'calendario_academico_id' => $cal->id,
+            'docente_id' => $doc2->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $area2->id,
+            'grado_seccion_id' => $gs->id,
+        ]);
 
         \DB::table('dias_semana')->insert(['id' => 1, 'nombre_dia' => 'Lunes', 'status' => 1]);
         \DB::table('bloque_horarios')->insert(['id' => 1, 'hora_inicio' => '07:00:00', 'hora_fin' => '07:45:00', 'status' => 1]);
@@ -811,7 +884,16 @@ class HorarioCreateTest extends TestCase
         $grado = Grado::create(['numero_grado' => '1', 'capacidad_max' => 35, 'min_seccion' => 1, 'max_seccion' => 3, 'status' => true]);
         $seccion = Seccion::create(['nombre' => 'A', 'grado_id' => $grado->id, 'cantidad_actual' => 20, 'status' => true]);
         $area = AreaFormacion::create(['nombre_area_formacion' => 'Física', 'codigo_area' => 'FIS-1', 'siglas' => 'FIS', 'bloques_semanales' => 2, 'status' => true]);
-        $carga = CargaAcademica::create(['anio_escolar_id' => $anio->id, 'docente_id' => $docente->id, 'area_formacion_id' => $area->id, 'seccion_id' => $seccion->id]);
+        $cal = CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anio->id]);
+        $gs = GradoSeccion::firstOrCreate(['grado_id' => $seccion->grado_id, 'seccion_id' => $seccion->id]);
+
+        $carga = CargaAcademica::create([
+            'calendario_academico_id' => $cal->id,
+            'docente_id' => $docente->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $area->id,
+            'grado_seccion_id' => $gs->id,
+        ]);
 
         \DB::table('dias_semana')->insert([
             ['id' => 1, 'nombre_dia' => 'Lunes', 'status' => 1],
@@ -896,8 +978,24 @@ class HorarioCreateTest extends TestCase
         $area1 = AreaFormacion::create(['nombre_area_formacion' => 'Historia', 'codigo_area' => 'HIS-1', 'siglas' => 'HIS', 'bloques_semanales' => 2, 'status' => true]);
         $area2 = AreaFormacion::create(['nombre_area_formacion' => 'Geografía', 'codigo_area' => 'GEO-1', 'siglas' => 'GEO', 'bloques_semanales' => 2, 'status' => true]);
 
-        $cargaA = CargaAcademica::create(['anio_escolar_id' => $anio->id, 'docente_id' => $doc1->id, 'area_formacion_id' => $area1->id, 'seccion_id' => $seccionA->id]);
-        $cargaB = CargaAcademica::create(['anio_escolar_id' => $anio->id, 'docente_id' => $doc2->id, 'area_formacion_id' => $area2->id, 'seccion_id' => $seccionB->id]);
+        $cal = CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anio->id]);
+        $gsA = GradoSeccion::firstOrCreate(['grado_id' => $seccionA->grado_id, 'seccion_id' => $seccionA->id]);
+        $gsB = GradoSeccion::firstOrCreate(['grado_id' => $seccionB->grado_id, 'seccion_id' => $seccionB->id]);
+
+        $cargaA = CargaAcademica::create([
+            'calendario_academico_id' => $cal->id,
+            'docente_id' => $doc1->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $area1->id,
+            'grado_seccion_id' => $gsA->id,
+        ]);
+        $cargaB = CargaAcademica::create([
+            'calendario_academico_id' => $cal->id,
+            'docente_id' => $doc2->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $area2->id,
+            'grado_seccion_id' => $gsB->id,
+        ]);
 
         \DB::table('dias_semana')->insert(['id' => 1, 'nombre_dia' => 'Lunes', 'status' => 1]);
         \DB::table('bloque_horarios')->insert(['id' => 1, 'hora_inicio' => '07:00:00', 'hora_fin' => '07:45:00', 'status' => 1]);
@@ -967,7 +1065,16 @@ class HorarioCreateTest extends TestCase
         $seccion = Seccion::create(['nombre' => 'C', 'grado_id' => $grado->id, 'cantidad_actual' => 25, 'status' => true]);
 
         $area = AreaFormacion::create(['nombre_area_formacion' => 'Castellano', 'codigo_area' => 'CAS-1', 'siglas' => 'CAS', 'bloques_semanales' => 2, 'status' => true]);
-        $carga = CargaAcademica::create(['anio_escolar_id' => $anio->id, 'docente_id' => $docente->id, 'area_formacion_id' => $area->id, 'seccion_id' => $seccion->id]);
+        $cal = CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anio->id]);
+        $gs = GradoSeccion::firstOrCreate(['grado_id' => $seccion->grado_id, 'seccion_id' => $seccion->id]);
+
+        $carga = CargaAcademica::create([
+            'calendario_academico_id' => $cal->id,
+            'docente_id' => $docente->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $area->id,
+            'grado_seccion_id' => $gs->id,
+        ]);
 
         HorarioAsignacion::create([
             'anio_escolar_id' => $anio->id,
@@ -1021,7 +1128,7 @@ class HorarioCreateTest extends TestCase
         $seccion1 = Seccion::create(['nombre' => 'A', 'grado_id' => $grado->id, 'cantidad_actual' => 20, 'status' => true]);
         $seccion2 = Seccion::create(['nombre' => 'B', 'grado_id' => $grado->id, 'cantidad_actual' => 20, 'status' => true]);
 
-        $response = $this->actingAs($admin)->get(route('admin.horario.create'));
+        $response = $this->actingAs($admin)->get(route('admin.horario.create', ['nivel_id' => $grado->id]));
         $response->assertOk();
         $response->assertViewHas('todasLasSecciones');
         $response->assertSee('seccionesGlobales');
@@ -1055,7 +1162,15 @@ class HorarioCreateTest extends TestCase
                 ->andReturn(['errores' => [], 'avisos' => [], 'info' => []]);
         });
 
-        $response = $this->actingAs($admin)->get(route('admin.horario.create'));
+        $grado = Grado::create([
+            'numero_grado' => '1',
+            'capacidad_max' => 35,
+            'min_seccion' => 1,
+            'max_seccion' => 3,
+            'status' => 1,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.horario.create', ['nivel_id' => $grado->id]));
         $response->assertOk();
 
         // Verificar el contenedor row y las columnas responsive
@@ -1069,5 +1184,210 @@ class HorarioCreateTest extends TestCase
         // Verificar el contenedor de toasts flotantes persistentes
         $response->assertSee('id="toast-container"', false);
         $response->assertSee('toast-container position-fixed top-0 end-0 p-3', false);
+    }
+
+    /**
+     * Verifica que actualizar el aula de una asignación funcione correctamente vía API.
+     */
+    public function test_actualizar_aula_exitoso(): void
+    {
+        $admin = $this->crearAdmin();
+
+        $anio = AnioEscolar::create([
+            'inicio_anio_escolar' => '2026-09-15',
+            'cierre_anio_escolar' => '2027-07-15',
+            'status' => 'Activo',
+        ]);
+
+        $tipoDocId = \DB::table('tipo_documentos')->insertGetId(['nombre' => 'CI', 'status' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $generoId = \DB::table('generos')->insertGetId(['genero' => 'M', 'status' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $persona = Persona::create(['primer_nombre' => 'Profesor', 'primer_apellido' => 'Aula', 'tipo_documento_id' => $tipoDocId, 'numero_documento' => 'V33111222', 'fecha_nacimiento' => '1985-01-01', 'genero_id' => $generoId, 'status' => true]);
+        $docente = Docente::create(['persona_id' => $persona->id, 'status' => true]);
+
+        $grado = Grado::create(['numero_grado' => '1', 'capacidad_max' => 30, 'min_seccion' => 1, 'max_seccion' => 2, 'status' => true]);
+        $seccion = Seccion::create(['nombre' => 'A', 'grado_id' => $grado->id, 'cantidad_actual' => 15, 'status' => true]);
+
+        $area = AreaFormacion::create(['nombre_area_formacion' => 'Matemática', 'codigo_area' => 'MAT-1', 'siglas' => 'MAT', 'bloques_semanales' => 2, 'status' => true]);
+        $cal = CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anio->id]);
+        $gs = GradoSeccion::firstOrCreate(['grado_id' => $seccion->grado_id, 'seccion_id' => $seccion->id]);
+
+        $carga = CargaAcademica::create([
+            'calendario_academico_id' => $cal->id,
+            'docente_id' => $docente->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $area->id,
+            'grado_seccion_id' => $gs->id,
+        ]);
+
+        $aula1 = Aula::create(['nombre_aula' => 'Aula 1', 'tipo_aula' => Aula::TIPO_REGULAR, 'capacidad_maxima' => 30]);
+        $aula2 = Aula::create(['nombre_aula' => 'Aula 2', 'tipo_aula' => Aula::TIPO_REGULAR, 'capacidad_maxima' => 30]);
+
+        $asignacion = HorarioAsignacion::create([
+            'anio_escolar_id' => $anio->id,
+            'carga_academica_id' => $carga->id,
+            'aula_id' => $aula1->id_aula,
+            'dia' => 1,
+            'bloque' => 1,
+        ]);
+
+        $response = $this->actingAs($admin)->putJson("/api/horario/{$asignacion->id}/aula", [
+            'aula_id' => $aula2->id_aula,
+        ]);
+
+        $response->assertOk();
+        $response->assertJson(['success' => true]);
+        $this->assertEquals($aula2->id_aula, $asignacion->fresh()->aula_id);
+    }
+
+    /**
+     * Verifica que guardar asignaciones persista los datos y retorne conteo correcto.
+     */
+    public function test_guardar_asignaciones_exitoso(): void
+    {
+        $admin = $this->crearAdmin();
+
+        $anio = AnioEscolar::create([
+            'inicio_anio_escolar' => '2026-09-15',
+            'cierre_anio_escolar' => '2027-07-15',
+            'status' => 'Activo',
+        ]);
+
+        $tipoDocId = \DB::table('tipo_documentos')->insertGetId(['nombre' => 'CI', 'status' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $generoId = \DB::table('generos')->insertGetId(['genero' => 'M', 'status' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $persona = Persona::create(['primer_nombre' => 'Profesor', 'primer_apellido' => 'Guardar', 'tipo_documento_id' => $tipoDocId, 'numero_documento' => 'V44222333', 'fecha_nacimiento' => '1985-01-01', 'genero_id' => $generoId, 'status' => true]);
+        $docente = Docente::create(['persona_id' => $persona->id, 'status' => true]);
+
+        $grado = Grado::create(['numero_grado' => '1', 'capacidad_max' => 30, 'min_seccion' => 1, 'max_seccion' => 2, 'status' => true]);
+        $seccion = Seccion::create(['nombre' => 'A', 'grado_id' => $grado->id, 'cantidad_actual' => 15, 'status' => true]);
+
+        $area = AreaFormacion::create(['nombre_area_formacion' => 'Física', 'codigo_area' => 'FIS-1', 'siglas' => 'FIS', 'bloques_semanales' => 2, 'status' => true]);
+        $cal = CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anio->id]);
+        $gs = GradoSeccion::firstOrCreate(['grado_id' => $seccion->grado_id, 'seccion_id' => $seccion->id]);
+
+        $carga = CargaAcademica::create([
+            'calendario_academico_id' => $cal->id,
+            'docente_id' => $docente->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $area->id,
+            'grado_seccion_id' => $gs->id,
+        ]);
+
+        $response = $this->actingAs($admin)->postJson('/api/horario/guardar-asignaciones', [
+            'anio_escolar_id' => $anio->id,
+            'asignaciones' => [
+                [
+                    'carga_academica_id' => $carga->id,
+                    'dia' => 2,
+                    'bloque' => 3,
+                    'fijada' => false,
+                ]
+            ],
+        ]);
+
+        $response->assertOk();
+        $response->assertJson([
+            'success' => true,
+            'guardadas' => 1,
+        ]);
+        $this->assertDatabaseHas('horario_asignaciones', [
+            'anio_escolar_id' => $anio->id,
+            'carga_academica_id' => $carga->id,
+            'dia' => 2,
+            'bloque' => 3,
+        ]);
+    }
+
+    /**
+     * Verifica que guardar asignaciones rechace dos clases distintas asignadas a la misma aula en el mismo bloque.
+     */
+    public function test_guardar_asignaciones_rechaza_colision_de_aula_en_mismo_bloque(): void
+    {
+        $admin = $this->crearAdmin();
+
+        $anio = AnioEscolar::create([
+            'inicio_anio_escolar' => '2026-09-15',
+            'cierre_anio_escolar' => '2027-07-15',
+            'status' => 'Activo',
+        ]);
+
+        $tipoDocId = \DB::table('tipo_documentos')->insertGetId(['nombre' => 'CI-Aula', 'status' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $generoId = \DB::table('generos')->insertGetId(['genero' => 'M', 'status' => 1, 'created_at' => now(), 'updated_at' => now()]);
+
+        $p1 = Persona::create(['primer_nombre' => 'Docente', 'primer_apellido' => 'Uno', 'tipo_documento_id' => $tipoDocId, 'numero_documento' => 'V55111222', 'fecha_nacimiento' => '1985-01-01', 'genero_id' => $generoId, 'status' => true]);
+        $docente1 = Docente::create(['persona_id' => $p1->id, 'status' => true]);
+
+        $p2 = Persona::create(['primer_nombre' => 'Docente', 'primer_apellido' => 'Dos', 'tipo_documento_id' => $tipoDocId, 'numero_documento' => 'V55111333', 'fecha_nacimiento' => '1987-01-01', 'genero_id' => $generoId, 'status' => true]);
+        $docente2 = Docente::create(['persona_id' => $p2->id, 'status' => true]);
+
+        $grado = Grado::create(['numero_grado' => '1', 'capacidad_max' => 35, 'min_seccion' => 1, 'max_seccion' => 3, 'status' => true]);
+        $seccionA = Seccion::create(['nombre' => 'A', 'grado_id' => $grado->id, 'cantidad_actual' => 20, 'status' => true]);
+        $seccionB = Seccion::create(['nombre' => 'B', 'grado_id' => $grado->id, 'cantidad_actual' => 20, 'status' => true]);
+
+        $aulaCompartida = Aula::create(['nombre_aula' => 'Laboratorio Test', 'tipo_aula' => 'Laboratorio', 'capacidad_maxima' => 40, 'status' => true]);
+
+        $area1 = AreaFormacion::create(['nombre_area_formacion' => 'Arte', 'codigo_area' => 'ART-1', 'siglas' => 'ART', 'bloques_semanales' => 2, 'aula_id' => $aulaCompartida->id_aula, 'status' => true]);
+        $area2 = AreaFormacion::create(['nombre_area_formacion' => 'Biología', 'codigo_area' => 'BIO-1', 'siglas' => 'BIO', 'bloques_semanales' => 2, 'aula_id' => $aulaCompartida->id_aula, 'status' => true]);
+
+        $cal = CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anio->id]);
+        $gsA = GradoSeccion::firstOrCreate(['grado_id' => $grado->id, 'seccion_id' => $seccionA->id]);
+        $gsB = GradoSeccion::firstOrCreate(['grado_id' => $grado->id, 'seccion_id' => $seccionB->id]);
+
+        $carga1 = CargaAcademica::create([
+            'calendario_academico_id' => $cal->id,
+            'docente_id' => $docente1->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $area1->id,
+            'grado_seccion_id' => $gsA->id,
+        ]);
+
+        $carga2 = CargaAcademica::create([
+            'calendario_academico_id' => $cal->id,
+            'docente_id' => $docente2->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $area2->id,
+            'grado_seccion_id' => $gsB->id,
+        ]);
+
+        \DB::table('dias_semana')->insert([
+            ['id' => 3, 'nombre_dia' => 'Miércoles', 'status' => 1]
+        ]);
+        \DB::table('bloque_horarios')->insert(['id' => 4, 'hora_inicio' => '09:30:00', 'hora_fin' => '10:15:00', 'status' => 1]);
+
+        // Intentar guardar ambas clases en la MISMA aula en Día 3, Bloque 4
+        $response = $this->actingAs($admin)->postJson('/api/horario/guardar-asignaciones', [
+            'anio_escolar_id' => $anio->id,
+            'asignaciones' => [
+                [
+                    'carga_academica_id' => $carga1->id,
+                    'aula_id' => $aulaCompartida->id_aula,
+                    'dia' => 3,
+                    'bloque' => 4,
+                    'fijada' => false,
+                ],
+                [
+                    'carga_academica_id' => $carga2->id,
+                    'aula_id' => $aulaCompartida->id_aula,
+                    'dia' => 3,
+                    'bloque' => 4,
+                    'fijada' => false,
+                ]
+            ],
+        ]);
+
+        $response->assertStatus(207);
+        $response->assertJson([
+            'success' => false,
+            'guardadas' => 1,
+        ]);
+        $this->assertStringContainsString('ya está ocupada', $response->json('errores.0.error'));
+
+        // Verificar que solo se guardó 1 asignación en esa aula para ese bloque, nunca 2
+        $asignacionesEnAula = HorarioAsignacion::where('anio_escolar_id', $anio->id)
+            ->where('dia', 3)
+            ->where('bloque', 4)
+            ->where('aula_id', $aulaCompartida->id_aula)
+            ->count();
+
+        $this->assertEquals(1, $asignacionesEnAula);
     }
 }

@@ -20,13 +20,9 @@ class HomeController extends Controller
     public function index()
     {
         if (!session()->has('anio_escolar_id')) {
-            if (auth()->check() && !auth()->user()->can('anio_escolar.cambiar')) {
-                $anioActivo = \App\Models\AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->first();
-                if ($anioActivo) {
-                    session(['anio_escolar_id' => $anioActivo->id]);
-                }
-            } else {
-                return redirect()->route('admin.anio-escolar.seleccionar');
+            $anioActivo = AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->first();
+            if ($anioActivo) {
+                session(['anio_escolar_id' => (int) $anioActivo->id]);
             }
         }
 
@@ -71,7 +67,10 @@ class HomeController extends Controller
     public function subdirectora()
     {
         if (!session()->has('anio_escolar_id')) {
-            return redirect()->route('admin.anio-escolar.seleccionar');
+            $anioActivo = AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->first();
+            if ($anioActivo) {
+                session(['anio_escolar_id' => (int) $anioActivo->id]);
+            }
         }
 
         $anioEscolar = AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->first();
