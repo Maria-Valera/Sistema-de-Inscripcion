@@ -54,7 +54,11 @@
 
                     <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2 border-bottom">
                         <span class="text-muted"><i class="fas fa-check-circle mr-2 me-2 text-primary"></i> Nota Aprobatoria:</span>
-                        <span class="font-weight-bold fw-bold text-success">{{ number_format($malla->nota_aprobatoria, 2) }} pts</span>
+                        @if($malla->escala === 'literal')
+                            <span class="font-weight-bold fw-bold text-success">C (Literal)</span>
+                        @else
+                            <span class="font-weight-bold fw-bold text-success">{{ number_format($malla->nota_aprobatoria, 2) }} pts</span>
+                        @endif
                     </div>
 
                     <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2 border-bottom">

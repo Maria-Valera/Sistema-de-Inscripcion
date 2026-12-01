@@ -29,16 +29,26 @@
                                 <span class="fw-bold font-weight-bold">Plan de Estudio (Pensum)</span>
                                 <span class="text-danger ml-1 ms-1">*</span>
                             </label>
-                            <select name="pensum_id" id="pensum_id_{{ $malla->id }}" class="form-select @error('pensum_id') is-invalid @enderror" required style="height: 46px; border-radius: 10px; color: #0f172a !important; background-color: #ffffff !important;">
-                                @foreach($pensums as $p)
-                                    <option value="{{ $p->id }}" {{ old('pensum_id', $malla->pensum_id) == $p->id ? 'selected' : '' }} style="color: #0f172a !important;">
-                                        {{ $p->codigo }} - {{ $p->nombre }}
-                                    </option>
-                                @endforeach
-                            </select>
-                            @error('pensum_id')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
-                            @enderror
+                            @if(isset($lockedPensum) && $lockedPensum)
+                                <input type="hidden" name="pensum_id" value="{{ $malla->pensum_id }}">
+                                <input type="hidden" name="_redirect_to" value="{{ route('admin.pensums.malla', $lockedPensum) }}">
+                                <div class="form-control" style="height: 46px; border-radius: 10px; background: #f1f5f9; display: flex; align-items: center; padding: 0 1rem; color: #64748b; cursor: not-allowed;">
+                                    <i class="fas fa-lock text-muted mr-2 me-2" style="font-size: 0.8rem;"></i>
+                                    {{ $malla->pensum->codigo ?? '' }} — {{ $malla->pensum->nombre ?? '' }}
+                                </div>
+                                <small class="text-muted">El plan de estudio está fijo en esta vista.</small>
+                            @else
+                                <select name="pensum_id" id="pensum_id_{{ $malla->id }}" class="form-select @error('pensum_id') is-invalid @enderror" required style="height: 46px; border-radius: 10px; color: #0f172a !important; background-color: #ffffff !important;">
+                                    @foreach($pensums as $p)
+                                        <option value="{{ $p->id }}" {{ old('pensum_id', $malla->pensum_id) == $p->id ? 'selected' : '' }} style="color: #0f172a !important;">
+                                            {{ $p->codigo }} - {{ $p->nombre }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('pensum_id')
+                                    <div class="text-danger small mt-1">{{ $message }}</div>
+                                @enderror
+                            @endif
                         </div>
 
                         {{-- Grado / Año Escolar --}}

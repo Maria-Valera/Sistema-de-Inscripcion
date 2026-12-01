@@ -244,7 +244,7 @@
                                         @endif
                                     </td>
                                     <td>
-                                        <a href="{{ route('admin.malla-curricular.index', ['pensum_id' => $pensum->id]) }}"
+                                        <a href="{{ route('admin.pensums.malla', $pensum) }}"
                                            class="badge-count text-decoration-none shadow-sm"
                                            title="Ver Malla Curricular del Plan {{ $pensum->codigo }}"
                                            style="color: #0f172a !important; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; transition: all 0.2s ease;">
@@ -281,7 +281,7 @@
                                                 <ul class="dropdown-menu dropdown-menu-end shadow-sm">
                                                     <li>
                                                         <a class="dropdown-item d-flex align-items-center text-primary"
-                                                           href="{{ route('admin.malla-curricular.index', ['pensum_id' => $pensum->id]) }}"
+                                                            href="{{ route('admin.pensums.malla', $pensum) }}"
                                                            title="Ver Malla Curricular">
                                                             <i class="fas fa-layer-group me-2 mr-2"></i>
                                                             Ver Malla Curricular

@@ -15,6 +15,11 @@ Breadcrumbs::for('admin.malla-curricular.index', function (Trail $trail) {
     $trail->push('Malla Curricular', route('admin.malla-curricular.index'));
 });
 
+Breadcrumbs::for('admin.pensums.malla', function (Trail $trail, $pensum) {
+    $trail->parent('admin.pensums.index');
+    $trail->push('Malla: ' . $pensum->codigo . ' — ' . $pensum->nombre, route('admin.pensums.malla', $pensum));
+});
+
 Breadcrumbs::for('admin.conversion-reglas.index', function (Trail $trail) {
     $trail->parent('home');
     $trail->push('Reglas de Conversión', route('admin.conversion-reglas.index'));
