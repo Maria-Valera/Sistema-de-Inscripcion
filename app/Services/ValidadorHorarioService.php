@@ -185,6 +185,11 @@ class ValidadorHorarioService
         }
 
         // 5. SECCIONES: Validar aula regular, capacidad, exceso de bloques, huecos y áreas sin docente
+        $pensumVigenteId = \App\Models\Pensum::whereNull('anio_fin')
+            ->where('status', true)
+            ->orderByDesc('anio_inicio')
+            ->value('id');
+
         $cargasPorSeccion = $cargasAcademicas->groupBy(fn($c) => $c->gradoSeccion?->seccion_id);
 
         foreach ($secciones as $seccion) {
@@ -219,7 +224,15 @@ class ValidadorHorarioService
 
             // B) Validación de áreas curriculares de la sección vs docente asignado
             $gradoDeSeccion = $grados->firstWhere('id', $seccion->grado_id);
-            $materiasRequeridas = $gradoDeSeccion?->gradoAreaFormacion ?? collect();
+            $todasMateriasGrado = $gradoDeSeccion?->gradoAreaFormacion ?? collect();
+            $pensumSeccionId = $seccion->pensum_id ?? $pensumVigenteId;
+            $materiasRequeridas = $pensumSeccionId
+                ? $todasMateriasGrado->where('pensum_id', $pensumSeccionId)
+                : $todasMateriasGrado;
+            if ($materiasRequeridas->isEmpty()) {
+                $materiasRequeridas = $todasMateriasGrado;
+            }
+            $areasPermitidasIds = $materiasRequeridas->pluck('area_formacion_id')->filter()->unique()->all();
 
             if ($materiasRequeridas->isNotEmpty()) {
                 foreach ($materiasRequeridas as $gaf) {
@@ -265,7 +278,7 @@ class ValidadorHorarioService
             $areasSeccionUnicas = [];
             foreach ($cargasSeccion as $carga) {
                 $af = $carga->areaFormacion;
-                if ($af && $af->status) {
+                if ($af && $af->status && (empty($areasPermitidasIds) || in_array($af->id, $areasPermitidasIds, true))) {
                     $areasSeccionUnicas[$af->id] = (int) ($af->bloques_semanales ?? 0);
                 }
             }
