@@ -67,11 +67,11 @@ class ConversionReglaRequest extends FormRequest
                 'array',
             ],
             'origenes.*.grado_origen_id' => [
-                'required_with:origenes',
+                'nullable',
                 'exists:grados,id',
             ],
             'origenes.*.area_origen_id' => [
-                'required_with:origenes',
+                'nullable',
                 'exists:area_formacions,id',
             ],
         ];
