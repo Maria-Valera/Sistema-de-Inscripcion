@@ -115,7 +115,14 @@
                                             {{ !empty($erroresAgrupados) ? 'Creación de Horarios Bloqueada' : 'Atención' }}
                                         </h5>
                                         <small style="color: #78350f;">
-                                            {{ session('warning') ?? 'Se detectaron ' . count($erroresMostrar) . ' materias sin docente asignado en ' . $totalGrupos . ' sección(es).' }}
+                                            @php
+                                                $soloMateriasSinDocente = collect($erroresMostrar)->every(fn($e) => ($e['codigo'] ?? '') === 'area_sin_docente');
+                                            @endphp
+                                            @if ($soloMateriasSinDocente)
+                                                {{ session('warning') ?? 'Se detectaron ' . count($erroresMostrar) . ' materias sin docente asignado en ' . $totalGrupos . ' sección(es).' }}
+                                            @else
+                                                {{ session('warning') ?? 'Se detectaron ' . count($erroresMostrar) . ' inconsistencia(s) en la configuración académica en ' . $totalGrupos . ' grupo(s).' }}
+                                            @endif
                                         </small>
                                     </div>
                                     <div>
@@ -149,8 +156,14 @@
                                                                     <i class="fas fa-layer-group text-warning"></i>
                                                                     <span class="text-dark">{{ $nombreGrupo }}</span>
                                                                 </div>
+                                                                @php
+                                                                    $todosSonSinDocente = collect($listaErrores)->every(fn($e) => ($e['codigo'] ?? '') === 'area_sin_docente');
+                                                                    $badgeTexto = $todosSonSinDocente
+                                                                        ? (count($listaErrores) === 1 ? 'materia pendiente' : 'materias pendientes')
+                                                                        : (count($listaErrores) === 1 ? 'observación' : 'observaciones');
+                                                                @endphp
                                                                 <span class="badge bg-danger rounded-pill px-2 py-1" style="font-size: 0.78rem;">
-                                                                    {{ count($listaErrores) }} {{ count($listaErrores) === 1 ? 'materia pendiente' : 'materias pendientes' }}
+                                                                    {{ count($listaErrores) }} {{ $badgeTexto }}
                                                                 </span>
                                                             </div>
                                                         </button>
@@ -578,7 +591,7 @@
                         const esReservado = reservados.some(r => Number(r.dia) === Number(numDia) && Number(r.bloque) === Number(numBloque));
 
                         if (esReservado) {
-                            celdasDias += `<td style="background-color: #f1f5f9; color: #64748b; font-size: 11px; text-align: center; vertical-align: middle; font-weight: 600;">RESERVADO</td>`;
+                            celdasDias += `<td style="background-color: #f8fafc; color: #475569; font-size: 11px; text-align: center; vertical-align: middle; font-weight: 600;">GRUPO DE RECREACIÓN</td>`;
                         } else {
                             const asig = asignaciones.find(a => Number(a.dia) === Number(numDia) && Number(a.bloque) === Number(numBloque));
                             if (asig) {

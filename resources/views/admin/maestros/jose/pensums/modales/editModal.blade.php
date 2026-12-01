@@ -1,150 +1,141 @@
-<div class="modal fade" id="modalEditarPensum{{ $pensum->id }}" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
-        <div class="modal-content modal-modern shadow-lg border-0" style="border-radius: 16px; overflow: hidden; max-height: 90vh;">
+<div class="modal fade" id="modalEditarPensum{{ $pensum->id }}" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1"
+    aria-labelledby="modalEditarPensumLabel{{ $pensum->id }}" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width: 680px;">
+        <div class="modal-content modal-modern shadow-lg"
+            style="border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; background: #FFFFFF;">
 
-            {{-- Cabecera con degradado índigo / púrpura --}}
-            <div class="modal-header-edit py-3 px-4 d-flex align-items-center" style="background: linear-gradient(135deg, #f59e0b, #d97706); border-bottom: none; flex-shrink: 0;">
-                <div class="modal-icon-edit" style="width: 40px; height: 40px; min-width: 40px; border-radius: 10px; background: rgba(255, 255, 255, 0.2); color: #ffffff; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; margin: 0;">
-                    <i class="fas fa-edit"></i>
+            <!-- Header Limpio (Fondo Blanco) -->
+            <div class="modal-header d-flex align-items-center justify-content-between px-4 py-3 bg-white border-bottom"
+                style="border-bottom-color: #F1F5F9 !important;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                        style="width: 42px; height: 42px; border-radius: 12px; background-color: #FEF3C7; color: #D97706;">
+                        <i class="fas fa-edit" style="font-size: 1.15rem;"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title m-0 fw-bold" id="modalEditarPensumLabel{{ $pensum->id }}"
+                            style="color: #1E293B; font-size: 1.1rem;">
+                            Editar Plan: {{ $pensum->codigo }}
+                        </h5>
+                        <p class="text-muted m-0" style="font-size: 0.82rem;">Modificar especificaciones del pensum</p>
+                    </div>
                 </div>
-                <div class="ml-3 me-auto">
-                    <h5 class="modal-title-edit mb-0" style="font-size: 1.15rem; font-weight: 700; color: #ffffff;">Editar Plan: {{ $pensum->codigo }}</h5>
-                    <small class="text-white-50" style="font-size: 0.8rem;">Modificar especificaciones del pensum</small>
-                </div>
-                <button type="button" class="btn-close-modal text-white ml-auto" data-bs-dismiss="modal" aria-label="Cerrar" style="background: transparent; border: none; font-size: 1.1rem; opacity: 0.8;">
-                    <i class="fas fa-times"></i>
-                </button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
 
-            <form action="{{ route('admin.pensums.update', $pensum) }}" method="POST" id="formEditarPensum{{ $pensum->id }}" style="display: flex; flex-direction: column; overflow: hidden;">
+            <form action="{{ route('admin.pensums.update', $pensum) }}" method="POST" id="formEditarPensum{{ $pensum->id }}" class="d-flex flex-column m-0">
                 @csrf
                 @method('PUT')
 
-                <div class="modal-body-edit p-4" style="max-height: calc(85vh - 140px); overflow-y: auto;">
-                    <div class="row g-3">
-                        {{-- Código del Plan (5 dígitos exactos) --}}
-                        <div class="col-md-4 form-group-modern mb-3">
-                            <label for="codigo_{{ $pensum->id }}" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-hashtag text-warning mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Código MPPE</span>
-                                <span class="text-danger ml-1 ms-1">*</span>
-                            </label>
+                <div class="modal-body p-4" style="background-color: #FFFFFF;">
+                    <!-- Fila 1: Código y Nombre -->
+                    <div class="mb-3" style="display: grid; grid-template-columns: 1fr 3fr; gap: 16px;">
+                        <div class="floating-group mb-0">
+                            <label for="codigo_{{ $pensum->id }}">Código MPPE *</label>
                             <input type="text"
-                                   class="form-control-modern text-center fw-bold font-weight-bold @error('codigo') is-invalid @enderror"
-                                   style="height: 46px; border-radius: 10px; font-size: 1.1rem; letter-spacing: 2px;"
-                                   id="codigo_{{ $pensum->id }}"
-                                   name="codigo"
-                                   maxlength="5"
-                                   pattern="[0-9]{5}"
-                                   value="{{ old('codigo', $pensum->codigo) }}"
-                                   required>
-                            <small class="form-text text-muted">5 dígitos oficiales.</small>
+                                class="form-control @error('codigo') is-invalid @enderror"
+                                id="codigo_{{ $pensum->id }}"
+                                name="codigo"
+                                maxlength="5"
+                                pattern="[0-9]{5}"
+                                value="{{ old('codigo', $pensum->codigo) }}"
+                                placeholder=" "
+                                required>
+                            <small class="text-muted" style="font-size: 11px;">5 dígitos oficiales.</small>
                             @error('codigo')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
+                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                             @enderror
                         </div>
-
-                        {{-- Nombre del Plan --}}
-                        <div class="col-md-8 form-group-modern mb-3">
-                            <label for="nombre_{{ $pensum->id }}" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-book text-warning mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Nombre del Plan</span>
-                                <span class="text-danger ml-1 ms-1">*</span>
-                            </label>
+                        <div class="floating-group mb-0">
+                            <label for="nombre_{{ $pensum->id }}">Nombre del Plan *</label>
                             <input type="text"
-                                   class="form-control-modern @error('nombre') is-invalid @enderror"
-                                   style="height: 46px; border-radius: 10px;"
-                                   id="nombre_{{ $pensum->id }}"
-                                   name="nombre"
-                                   value="{{ old('nombre', $pensum->nombre) }}"
-                                   required>
+                                class="form-control @error('nombre') is-invalid @enderror"
+                                id="nombre_{{ $pensum->id }}"
+                                name="nombre"
+                                value="{{ old('nombre', $pensum->nombre) }}"
+                                placeholder=" "
+                                required>
+                            <small class="text-muted" style="font-size: 11px;">&nbsp;</small>
                             @error('nombre')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
+                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                             @enderror
                         </div>
+                    </div>
 
-                        {{-- Año de Inicio --}}
-                        <div class="col-md-6 form-group-modern mb-3">
-                            <label for="anio_inicio_{{ $pensum->id }}" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-calendar-plus text-warning mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Año de Inicio</span>
-                                <span class="text-danger ml-1 ms-1">*</span>
-                            </label>
+                    <!-- Fila 2: Año Inicio y Fin -->
+                    <div class="mb-3" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                        <div class="floating-group mb-0">
+                            <label for="anio_inicio_{{ $pensum->id }}">Año de Inicio *</label>
                             <input type="number"
-                                   class="form-control-modern text-center @error('anio_inicio') is-invalid @enderror"
-                                   style="height: 46px; border-radius: 10px;"
-                                   id="anio_inicio_{{ $pensum->id }}"
-                                   name="anio_inicio"
-                                   min="1970"
-                                   max="2100"
-                                   value="{{ old('anio_inicio', $pensum->anio_inicio) }}"
-                                   required>
+                                class="form-control @error('anio_inicio') is-invalid @enderror"
+                                id="anio_inicio_{{ $pensum->id }}"
+                                name="anio_inicio"
+                                min="1970"
+                                max="2100"
+                                value="{{ old('anio_inicio', $pensum->anio_inicio) }}"
+                                placeholder=" "
+                                required>
+                            <small class="text-muted" style="font-size: 11px;">Año en que entró en vigencia.</small>
                             @error('anio_inicio')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
+                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                             @enderror
                         </div>
-
-                        {{-- Año de Fin (Vigencia) --}}
-                        <div class="col-md-6 form-group-modern mb-3">
-                            <label for="anio_fin_{{ $pensum->id }}" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-calendar-times text-secondary mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Año de Fin (Opcional)</span>
-                            </label>
+                        <div class="floating-group mb-0">
+                            <label for="anio_fin_{{ $pensum->id }}">Año de Fin (Opcional)</label>
                             <input type="number"
-                                   class="form-control-modern text-center @error('anio_fin') is-invalid @enderror"
-                                   style="height: 46px; border-radius: 10px;"
-                                   id="anio_fin_{{ $pensum->id }}"
-                                   name="anio_fin"
-                                   min="1970"
-                                   max="2100"
-                                   value="{{ old('anio_fin', $pensum->anio_fin) }}"
-                                   placeholder="Vacío = Vigente">
-                            <small class="form-text text-muted"><strong>Vacío = Vigente</strong></small>
+                                class="form-control @error('anio_fin') is-invalid @enderror"
+                                id="anio_fin_{{ $pensum->id }}"
+                                name="anio_fin"
+                                min="1970"
+                                max="2100"
+                                value="{{ old('anio_fin', $pensum->anio_fin) }}"
+                                placeholder=" ">
+                            <small class="text-muted" style="font-size: 11px;">Dejar vacío si está vigente.</small>
                             @error('anio_fin')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
+                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                             @enderror
                         </div>
+                    </div>
 
-                        {{-- Descripción / Referencia --}}
-                        <div class="col-12 form-group-modern mb-3">
-                            <label for="descripcion_{{ $pensum->id }}" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-info-circle text-warning mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Descripción o Referencia Legal</span>
+                    <!-- Fila 3: Descripción -->
+                    <div class="mb-3 floating-group">
+                        <label for="descripcion_{{ $pensum->id }}">Descripción o Referencia Legal</label>
+                        <textarea class="form-control @error('descripcion') is-invalid @enderror"
+                            id="descripcion_{{ $pensum->id }}"
+                            name="descripcion"
+                            rows="3"
+                            style="resize: vertical;"
+                            placeholder=" ">{{ old('descripcion', $pensum->descripcion) }}</textarea>
+                        @error('descripcion')
+                            <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    {{-- Estado Activo --}}
+                    <div class="pt-1">
+                        <div class="form-check form-switch d-flex align-items-center gap-2">
+                            <input class="form-check-input" type="checkbox" id="status_{{ $pensum->id }}" name="status" value="1"
+                                {{ old('status', $pensum->status) ? 'checked' : '' }} style="cursor: pointer; width: 2.2rem; height: 1.2rem;">
+                            <label class="form-check-label fw-bold text-dark mb-0" for="status_{{ $pensum->id }}" style="cursor: pointer; font-size: 0.88rem;">
+                                Habilitado en el sistema
                             </label>
-                            <textarea class="form-control-modern @error('descripcion') is-invalid @enderror"
-                                      style="border-radius: 10px; min-height: 80px;"
-                                      id="descripcion_{{ $pensum->id }}"
-                                      name="descripcion"
-                                      rows="3">{{ old('descripcion', $pensum->descripcion) }}</textarea>
-                            @error('descripcion')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        {{-- Estado Activo --}}
-                        <div class="col-12 mb-2">
-                            <div class="form-check form-switch d-flex align-items-center">
-                                <input class="form-check-input mr-2 me-2" type="checkbox" id="status_{{ $pensum->id }}" name="status" value="1" {{ old('status', $pensum->status) ? 'checked' : '' }} style="cursor: pointer;">
-                                <label class="form-check-label fw-bold font-weight-bold" for="status_{{ $pensum->id }}" style="cursor: pointer;">
-                                    Habilitado en el sistema
-                                </label>
-                            </div>
                         </div>
                     </div>
                 </div>
 
-                {{-- Footer con botones --}}
-                <div class="modal-footer-edit py-3 px-4 d-flex justify-content-end align-items-center border-top" style="background: #f8fafc; gap: 0.75rem; flex-shrink: 0; position: relative; z-index: 10;">
-                    <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal" style="border-radius: 8px; font-weight: 600;">
-                        Cancelar
+                <!-- Footer Alineado a la Derecha -->
+                <div class="modal-footer d-flex justify-content-end align-items-center gap-2 px-4 py-3 bg-white border-top"
+                    style="border-top-color: #F1F5F9 !important;">
+                    <button type="button" class="btn-secondary-modern" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i>
+                        <span>Cancelar</span>
                     </button>
-                    <button type="submit" class="btn btn-warning text-white px-4 shadow-sm" style="background: linear-gradient(135deg, #f59e0b, #d97706); border: none; border-radius: 8px; font-weight: 600;">
-                        <i class="fas fa-save mr-2 me-2"></i> Actualizar Plan
+                    <button type="submit" class="btn-primary-modern">
+                        <i class="fas fa-save me-1"></i>
+                        <span>Actualizar Plan</span>
                     </button>
                 </div>
             </form>
-
         </div>
     </div>
 </div>
-

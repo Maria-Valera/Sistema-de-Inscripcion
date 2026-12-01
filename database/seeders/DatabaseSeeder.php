@@ -67,6 +67,7 @@ class DatabaseSeeder extends Seeder
             BloqueHorarioSeeder::class,
             DocenteAreaGradoSeeder::class,
             SeccionAulaSeeder::class,
+            JoseMaestrosSeeder::class,
             CargaAcademicaSeeder::class,
             // ===== Maestros de notas y calendario (un seeder por persona) =====
             StephaniaMaestrosSeeder::class,

@@ -326,6 +326,10 @@ class CargaAcademicaSeeder extends Seeder
         }
 
         // 7. Poblar cargas académicas para CADA año escolar destino
+        $pensumVigenteId = \App\Models\Pensum::whereNull('anio_fin')
+            ->where('status', true)
+            ->orderByDesc('anio_inicio')
+            ->value('id');
         $grados = Grado::where('status', true)->with('gradoAreaFormacion.area_formacion')->get();
         $totalCargasCreadas = 0;
 
@@ -347,7 +351,14 @@ class CargaAcademicaSeeder extends Seeder
                     continue;
                 }
 
-                $materiasRequeridas = $grado->gradoAreaFormacion->pluck('area_formacion')->filter();
+                $pensumSeccionId = $seccion->pensum_id ?? $pensumVigenteId;
+                $gafsGrado = $pensumSeccionId
+                    ? $grado->gradoAreaFormacion->where('pensum_id', $pensumSeccionId)
+                    : $grado->gradoAreaFormacion;
+                if ($gafsGrado->isEmpty()) {
+                    $gafsGrado = $grado->gradoAreaFormacion;
+                }
+                $materiasRequeridas = $gafsGrado->pluck('area_formacion')->filter();
                 if ($materiasRequeridas->isEmpty()) {
                     $materiasRequeridas = AreaFormacion::where('status', true)->get();
                 }
@@ -358,6 +369,9 @@ class CargaAcademicaSeeder extends Seeder
                         $bloquesMateria = 2;
                     }
 
+                    if (!isset($docentesPorArea[$area->id])) {
+                        $docentesPorArea[$area->id] = [];
+                    }
                     $candidatos = &$docentesPorArea[$area->id];
                     $docenteAsignado = null;
                     $detalleEstudioAsignado = null;
@@ -392,6 +406,9 @@ class CargaAcademicaSeeder extends Seeder
                     // Fallback 2: Docente de cualquier otra área hasta 18 bloques
                     if (!$docenteAsignado) {
                         foreach ($docentesPorArea as &$grupo) {
+                            if (!is_array($grupo)) {
+                                continue;
+                            }
                             foreach ($grupo as &$cand) {
                                 if (($cand['bloques_actuales'] + $bloquesMateria) <= 18) {
                                     $docenteAsignado = $cand['docente'];

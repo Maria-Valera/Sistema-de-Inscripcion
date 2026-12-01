@@ -1,7 +1,7 @@
 <li>
 
     <div class="form-inline my-2">
-        <div class="input-group" data-widget="sidebar-search" data-arrow-sign="&raquo;">
+        <div class="input-group" data-widget="sidebar-search" data-arrow-sign="&raquo;" data-not-found-text="No se encontraron resultados" data-highlight-name="false" data-highlight-path="false" data-min-length="1">
 
             {{-- Search input --}}
             <input class="form-control form-control-sidebar" type="search"

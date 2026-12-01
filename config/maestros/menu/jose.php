@@ -13,12 +13,6 @@ return [
             'can'  => 'pensums.ver',
         ],
         [
-            'text' => 'Malla Curricular',
-            'url'  => 'admin/malla-curricular',
-            'icon' => 'fas fa-layer-group',
-            'can'  => 'malla_curricular.ver',
-        ],
-        [
             'text' => 'Reglas de Conversión',
             'url'  => 'admin/conversion-reglas',
             'icon' => 'fas fa-exchange-alt',

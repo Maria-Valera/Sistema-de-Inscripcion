@@ -58,10 +58,13 @@ class GeneradorHorarioController extends Controller
             return response()->json(['error' => 'No hay año escolar seleccionado'], 400);
         }
 
+        $configActual = app(\App\Services\ConfiguracionHorarioService::class)->actual();
+        $totalBloquesDefecto = ($configActual && !empty($configActual->numero_bloques)) ? (int) $configActual->numero_bloques : 6;
+
         $resultado = $this->generador->generar(
             $anioEscolarId,
             $validado['total_dias'] ?? 5,
-            $validado['total_bloques'] ?? 8,
+            $validado['total_bloques'] ?? $totalBloquesDefecto,
             $validado['grado_id'] ?? null,
             $validado['area_formacion_id'] ?? null
         );
@@ -770,24 +773,42 @@ class GeneradorHorarioController extends Controller
             $asignacionesGuardadas = 0;
             $errores = [];
 
-            // Precarga aulas y secciones en 2 consultas (antes eran 2 consultas por asignación)
+            // Precarga aulas, secciones y cargas académicas
             $coleccion = collect($validado['asignaciones']);
             $aulasPorId = \App\Models\Aula::whereIn('id_aula', $coleccion->pluck('aula_id')->filter()->unique())
                 ->get()->keyBy('id_aula');
             $seccionesPorId = \App\Models\Seccion::whereIn('id', $coleccion->pluck('seccion_id')->filter()->unique())
                 ->get()->keyBy('id');
+            $cargasPorId = CargaAcademica::with('gradoSeccion')
+                ->whereIn('id', $coleccion->pluck('carga_academica_id')->filter()->unique())
+                ->get()->keyBy('id');
+
+            // Seguimiento en memoria de ocupación dentro del lote que se guarda
+            $cargasOcupadasBatch = [];
+            $aulasOcupadasBatch = [];
+            $docentesOcupadosBatch = [];
+            $seccionesOcupadasBatch = [];
 
             foreach ($validado['asignaciones'] as $asignacion) {
                 try {
                     // Validar que aula_id no sea 0
-                    $aulaId = isset($asignacion['aula_id']) && $asignacion['aula_id'] > 0 ? $asignacion['aula_id'] : null;
+                    $aulaId = isset($asignacion['aula_id']) && $asignacion['aula_id'] > 0 ? (int) $asignacion['aula_id'] : null;
 
                     $cargaAcademicaId = $asignacion['carga_academica_id'] ?? null;
-                    $docenteId = $asignacion['docente_id'] ?? null;
-                    $materiaId = $asignacion['materia_id'] ?? null;
-                    $seccionId = $asignacion['seccion_id'] ?? null;
+                    $docenteId = isset($asignacion['docente_id']) ? (int) $asignacion['docente_id'] : null;
+                    $materiaId = isset($asignacion['materia_id']) ? (int) $asignacion['materia_id'] : null;
+                    $seccionId = isset($asignacion['seccion_id']) ? (int) $asignacion['seccion_id'] : null;
                     $diaVal = (int) ($asignacion['dia'] ?? 0);
                     $bloqueVal = (int) ($asignacion['bloque'] ?? 0);
+
+                    if ($cargaAcademicaId && (!$docenteId || !$seccionId || !$materiaId)) {
+                        $cargaExistente = $cargasPorId->get($cargaAcademicaId);
+                        if ($cargaExistente) {
+                            $docenteId = $docenteId ?: $cargaExistente->docente_id;
+                            $seccionId = $seccionId ?: $cargaExistente->gradoSeccion?->seccion_id;
+                            $materiaId = $materiaId ?: $cargaExistente->area_formacion_id;
+                        }
+                    }
 
                     if (!$cargaAcademicaId && (!$docenteId || !$materiaId || !$seccionId)) {
                         $errores[] = [
@@ -822,7 +843,33 @@ class GeneradorHorarioController extends Controller
                         $cargaAcademicaId = $carga->id;
                     }
 
-                    // Validar capacidad del aula si se asigna
+                    // 0. Validar unicidad de la misma carga académica en el mismo día y bloque
+                    if ($cargaAcademicaId) {
+                        $slotCarga = "{$diaVal}-{$bloqueVal}-{$cargaAcademicaId}";
+                        if (isset($cargasOcupadasBatch[$slotCarga])) {
+                            $errores[] = [
+                                'asignacion' => $asignacion,
+                                'error' => 'La clase ya está asignada en ese día y bloque'
+                            ];
+                            continue;
+                        }
+
+                        $cargaOcupadaBD = HorarioAsignacion::where('anio_escolar_id', $anioEscolarId)
+                            ->where('dia', $diaVal)
+                            ->where('bloque', $bloqueVal)
+                            ->where('carga_academica_id', $cargaAcademicaId)
+                            ->exists();
+
+                        if ($cargaOcupadaBD) {
+                            $errores[] = [
+                                'asignacion' => $asignacion,
+                                'error' => 'La clase ya está asignada en ese día y bloque'
+                            ];
+                            continue;
+                        }
+                    }
+
+                    // 1. Validar capacidad del aula si se asigna
                     if ($aulaId && $seccionId) {
                         $aula = $aulasPorId->get($aulaId);
                         $seccion = $seccionesPorId->get($seccionId);
@@ -838,6 +885,87 @@ class GeneradorHorarioController extends Controller
                         }
                     }
 
+                    // 2. Validar concurrencia del aula (no 2 clases en la misma aula, día y bloque)
+                    if ($aulaId) {
+                        $slotAula = "{$diaVal}-{$bloqueVal}-{$aulaId}";
+                        $aula = $aulasPorId->get($aulaId);
+                        $aulaNombre = $aula?->nombre_aula ?? "Aula #{$aulaId}";
+
+                        if (isset($aulasOcupadasBatch[$slotAula])) {
+                            $errores[] = [
+                                'asignacion' => $asignacion,
+                                'error' => "El aula {$aulaNombre} ya está ocupada por otra clase en el Día {$diaVal}, Bloque {$bloqueVal}"
+                            ];
+                            continue;
+                        }
+
+                        $aulaOcupadaBD = HorarioAsignacion::where('anio_escolar_id', $anioEscolarId)
+                            ->where('dia', $diaVal)
+                            ->where('bloque', $bloqueVal)
+                            ->where('aula_id', $aulaId)
+                            ->exists();
+
+                        if ($aulaOcupadaBD) {
+                            $errores[] = [
+                                'asignacion' => $asignacion,
+                                'error' => "El aula {$aulaNombre} ya está ocupada en el Día {$diaVal}, Bloque {$bloqueVal}"
+                            ];
+                            continue;
+                        }
+                    }
+
+                    // 3. Validar concurrencia del docente (no 2 clases para el mismo docente en el mismo día y bloque)
+                    if ($docenteId) {
+                        $slotDocente = "{$diaVal}-{$bloqueVal}-{$docenteId}";
+                        if (isset($docentesOcupadosBatch[$slotDocente])) {
+                            $errores[] = [
+                                'asignacion' => $asignacion,
+                                'error' => "El docente ya tiene una clase asignada en el Día {$diaVal}, Bloque {$bloqueVal}"
+                            ];
+                            continue;
+                        }
+
+                        $docenteOcupadoBD = HorarioAsignacion::where('anio_escolar_id', $anioEscolarId)
+                            ->where('dia', $diaVal)
+                            ->where('bloque', $bloqueVal)
+                            ->whereHas('cargaAcademica', fn($q) => $q->where('docente_id', $docenteId))
+                            ->exists();
+
+                        if ($docenteOcupadoBD) {
+                            $errores[] = [
+                                'asignacion' => $asignacion,
+                                'error' => "El docente ya tiene una clase asignada en el Día {$diaVal}, Bloque {$bloqueVal}"
+                            ];
+                            continue;
+                        }
+                    }
+
+                    // 4. Validar concurrencia de la sección (no 2 clases para la misma sección en el mismo día y bloque)
+                    if ($seccionId) {
+                        $slotSeccion = "{$diaVal}-{$bloqueVal}-{$seccionId}";
+                        if (isset($seccionesOcupadasBatch[$slotSeccion])) {
+                            $errores[] = [
+                                'asignacion' => $asignacion,
+                                'error' => "La sección ya tiene una clase asignada en el Día {$diaVal}, Bloque {$bloqueVal}"
+                            ];
+                            continue;
+                        }
+
+                        $seccionOcupadaBD = HorarioAsignacion::where('anio_escolar_id', $anioEscolarId)
+                            ->where('dia', $diaVal)
+                            ->where('bloque', $bloqueVal)
+                            ->whereHas('cargaAcademica', fn($q) => $q->whereHas('gradoSeccion', fn($gs) => $gs->where('seccion_id', $seccionId)))
+                            ->exists();
+
+                        if ($seccionOcupadaBD) {
+                            $errores[] = [
+                                'asignacion' => $asignacion,
+                                'error' => "La sección ya tiene una clase asignada en el Día {$diaVal}, Bloque {$bloqueVal}"
+                            ];
+                            continue;
+                        }
+                    }
+
                     HorarioAsignacion::create([
                         'anio_escolar_id' => $anioEscolarId,
                         'carga_academica_id' => $cargaAcademicaId,
@@ -847,6 +975,21 @@ class GeneradorHorarioController extends Controller
                         'fijada' => !empty($asignacion['fijada']),
                         'conflicto_manual' => false,
                     ]);
+
+                    if ($cargaAcademicaId) {
+                        $cargasOcupadasBatch[$slotCarga] = true;
+                    }
+
+                    if ($aulaId) {
+                        $aulasOcupadasBatch[$slotAula] = true;
+                    }
+                    if ($docenteId) {
+                        $docentesOcupadosBatch[$slotDocente] = true;
+                    }
+                    if ($seccionId) {
+                        $seccionesOcupadasBatch[$slotSeccion] = true;
+                    }
+
                     $asignacionesGuardadas++;
                 } catch (\Illuminate\Database\QueryException $e) {
                     $msg = ($e->getCode() == 23000 || str_contains($e->getMessage(), 'unique_carga_bloque') || str_contains($e->getMessage(), 'UNIQUE constraint failed'))
@@ -869,7 +1012,8 @@ class GeneradorHorarioController extends Controller
                     'success' => false,
                     'guardadas' => $asignacionesGuardadas,
                     'errores' => $errores,
-                    'mensaje' => "Se guardaron {$asignacionesGuardadas} asignaciones con " . count($errores) . " errores"
+                    'error' => $errores[0]['error'] ?? 'Se detectaron conflictos al guardar asignaciones',
+                    'mensaje' => "Se guardaron {$asignacionesGuardadas} asignaciones con " . count($errores) . " errores: " . ($errores[0]['error'] ?? '')
                 ], 207); // 207 Multi-Status
             }
 

@@ -1,208 +1,209 @@
-<div class="modal fade" id="modalCrearMalla" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
-        <div class="modal-content modal-modern shadow-lg border-0" style="border-radius: 16px; overflow: hidden; max-height: 90vh;">
+<div class="modal fade" id="modalCrearMalla" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1"
+    aria-labelledby="modalCrearMallaLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg" style="max-width: 840px;">
+        <div class="modal-content modal-modern shadow-lg"
+            style="border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; background: #FFFFFF;">
 
-            {{-- Cabecera con degradado índigo / púrpura --}}
-            <div class="modal-header-create py-3 px-4 d-flex align-items-center" style="background: linear-gradient(135deg, var(--purple, #5b6ee1), var(--purple-dark, #4a5ad4)); border-bottom: none; flex-shrink: 0;">
-                <div class="modal-icon-create" style="width: 40px; height: 40px; min-width: 40px; border-radius: 10px; background: rgba(255, 255, 255, 0.2); color: #ffffff; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; margin: 0;">
-                    <i class="fas fa-layer-group"></i>
+            <!-- Header Limpio (Fondo Blanco con Icono Azul Pastel) -->
+            <div class="modal-header d-flex align-items-center justify-content-between px-4 py-3 bg-white border-bottom"
+                style="border-bottom-color: #F1F5F9 !important;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                        style="width: 42px; height: 42px; border-radius: 12px; background-color: #EFF6FF; color: #4A6FC1;">
+                        <i class="fas fa-layer-group" style="font-size: 1.15rem;"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title m-0 fw-bold" id="modalCrearMallaLabel"
+                            style="color: #1E293B; font-size: 1.1rem;">
+                            Nueva Asignatura en Malla
+                        </h5>
+                        <p class="text-muted m-0" style="font-size: 0.82rem;">Asignar área de formación a un nivel académico y pensum oficial</p>
+                    </div>
                 </div>
-                <div class="ml-3 me-auto">
-                    <h5 class="modal-title-create mb-0" style="font-size: 1.15rem; font-weight: 700; color: #ffffff;">Nueva Asignatura en Malla</h5>
-                    <small class="text-white-50" style="font-size: 0.8rem;">Asignar área de formación a un grado y pensum oficial</small>
-                </div>
-                <button type="button" class="btn-close-modal text-white ml-auto" data-bs-dismiss="modal" aria-label="Cerrar" style="background: transparent; border: none; font-size: 1.1rem; opacity: 0.8;">
-                    <i class="fas fa-times"></i>
-                </button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
 
-            <form action="{{ route('admin.malla-curricular.store') }}" method="POST" id="formCrearMalla" style="display: flex; flex-direction: column; overflow: hidden;">
+            <form action="{{ route('admin.malla-curricular.store') }}" method="POST" id="formCrearMalla" class="d-flex flex-column m-0">
                 @csrf
-                <div class="modal-body-create p-4" style="max-height: calc(85vh - 140px); overflow-y: auto;">
-                    <div class="row g-3">
-                        {{-- Pensum / Plan de Estudio --}}
-                        <div class="col-md-6 form-group-modern mb-3">
-                            <label for="pensum_id" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-graduation-cap text-primary mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Plan de Estudio (Pensum)</span>
-                                <span class="text-danger ml-1 ms-1">*</span>
-                            </label>
-                            <select name="pensum_id" id="pensum_id" class="form-select @error('pensum_id') is-invalid @enderror" required style="height: 46px; border-radius: 10px; color: #0f172a !important; background-color: #ffffff !important;">
-                                <option value="" style="color: #64748b;">Seleccione el plan...</option>
-                                @foreach($pensums as $p)
-                                    <option value="{{ $p->id }}" {{ old('pensum_id', $pensumId) == $p->id ? 'selected' : '' }} style="color: #0f172a !important;">
-                                        {{ $p->codigo }} - {{ $p->nombre }} {{ $p->es_vigente ? '(Vigente)' : '' }}
-                                    </option>
-                                @endforeach
-                            </select>
-                            @error('pensum_id')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
-                            @enderror
+                <div class="modal-body p-4" style="background-color: #FFFFFF;">
+
+                    <!-- Fila 1: 3 columnas (Pensum, Nivel Académico, Área de Formación) -->
+                    <div class="mb-3" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;">
+                        <div class="floating-group mb-0">
+                            <label for="pensum_id">Plan de Estudio (Pensum) *</label>
+                            @if(isset($lockedPensum) && $lockedPensum)
+                                <input type="hidden" name="pensum_id" value="{{ $lockedPensum->id }}">
+                                <input type="hidden" name="_redirect_to" value="{{ route('admin.pensums.malla', $lockedPensum) }}">
+                                <input type="text" class="form-control" value="{{ $lockedPensum->codigo }} - {{ $lockedPensum->nombre }}" readonly style="background-color: #f1f5f9; cursor: not-allowed;">
+                                <small class="text-muted" style="font-size: 11px;">Plan curricular fijo en esta vista.</small>
+                            @else
+                                <select name="pensum_id" id="pensum_id" class="form-select @error('pensum_id') is-invalid @enderror" placeholder=" " required>
+                                    <option value="">Seleccione el plan...</option>
+                                    @foreach($pensums ?? [] as $p)
+                                        <option value="{{ $p->id }}" {{ old('pensum_id', $pensumId ?? null) == $p->id ? 'selected' : '' }}>
+                                            {{ $p->codigo }} - {{ $p->nombre }} {{ $p->es_vigente ? '(Vigente)' : '' }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                <small class="text-muted" style="font-size: 11px;">Plan curricular oficial.</small>
+                                @error('pensum_id')
+                                    <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
+                                @enderror
+                            @endif
                         </div>
 
-                        {{-- Grado / Año Escolar --}}
-                        <div class="col-md-6 form-group-modern mb-3">
-                            <label for="grado_id" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-user-graduate text-primary mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Grado / Año</span>
-                                <span class="text-danger ml-1 ms-1">*</span>
-                            </label>
-                            <select name="grado_id" id="grado_id" class="form-select @error('grado_id') is-invalid @enderror" required style="height: 46px; border-radius: 10px; color: #0f172a !important; background-color: #ffffff !important;">
-                                <option value="" style="color: #64748b;">Seleccione el grado...</option>
+                        <div class="floating-group mb-0">
+                            <label for="grado_id">Nivel Académico *</label>
+                            <select name="grado_id" id="grado_id" class="form-select @error('grado_id') is-invalid @enderror" placeholder=" " required>
+                                <option value="">Seleccione el nivel...</option>
                                 @foreach($grados as $g)
-                                    <option value="{{ $g->id }}" {{ old('grado_id', $gradoId) == $g->id ? 'selected' : '' }} style="color: #0f172a !important;">
-                                        {{ $g->nombre_grado ?? ($g->numero_grado ? $g->numero_grado . '° Año' : 'Grado ' . $g->id) }}
+                                    <option value="{{ $g->id }}" {{ old('grado_id', $gradoId) == $g->id ? 'selected' : '' }}>
+                                        {{ $g->nombre_grado ?? ($g->numero_grado ? $g->numero_grado . '° Año' : 'Nivel ' . $g->id) }}
                                     </option>
                                 @endforeach
                             </select>
+                            <small class="text-muted" style="font-size: 11px;">Año o grado correspondiente.</small>
                             @error('grado_id')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
+                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                             @enderror
                         </div>
 
-                        {{-- Área de Formación --}}
-                        <div class="col-md-12 form-group-modern mb-3">
-                            <label for="area_formacion_id" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-book text-primary mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Área de Formación (Asignatura)</span>
-                                <span class="text-danger ml-1 ms-1">*</span>
-                            </label>
-                            <select name="area_formacion_id" id="area_formacion_id" class="form-select @error('area_formacion_id') is-invalid @enderror" required style="height: 46px; border-radius: 10px; color: #0f172a !important; background-color: #ffffff !important;">
-                                <option value="" style="color: #64748b;">Seleccione el área de formación...</option>
+                        <div class="floating-group mb-0">
+                            <label for="area_formacion_id">Área de Formación *</label>
+                            <select name="area_formacion_id" id="area_formacion_id" class="form-select @error('area_formacion_id') is-invalid @enderror" placeholder=" " required>
+                                <option value="">Seleccione el área...</option>
                                 @foreach($areas as $a)
-                                    <option value="{{ $a->id }}" data-siglas="{{ $a->siglas }}" {{ old('area_formacion_id') == $a->id ? 'selected' : '' }} style="color: #0f172a !important;">
+                                    <option value="{{ $a->id }}" data-siglas="{{ $a->siglas }}" {{ old('area_formacion_id') == $a->id ? 'selected' : '' }}>
                                         [{{ $a->siglas }}] {{ $a->nombre_area_formacion }}
                                     </option>
                                 @endforeach
                             </select>
+                            <div class="d-flex justify-content-between align-items-center mt-1">
+                                <small class="text-muted" style="font-size: 11px;">Asignatura a impartir.</small>
+                                @if(isset($lockedPensum) && $lockedPensum)
+                                    <button type="button"
+                                            class="btn btn-outline-success btn-sm py-0 px-2"
+                                            onclick="bootstrap.Modal.getInstance(document.getElementById('modalCrearMalla')).hide(); setTimeout(function(){ new bootstrap.Modal(document.getElementById('modalCrearAreaFormacionDesdeMalla')).show(); }, 350);"
+                                            style="font-size: 11px; border-radius: 6px;">
+                                        <i class="fas fa-plus me-1"></i> Nueva Área
+                                    </button>
+                                @endif
+                            </div>
                             @error('area_formacion_id')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
+                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                             @enderror
                         </div>
+                    </div>
 
-                        {{-- Horas Semanales / Bloques --}}
-                        <div class="col-md-4 form-group-modern mb-3">
-                            <label for="horas" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-clock text-primary mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Horas / Bloques</span>
-                            </label>
+                    <!-- Fila 2: 4 columnas (Horas, Escala, Nota Aprobatoria, Orden) -->
+                    <div class="mb-3" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;">
+                        <div class="floating-group mb-0">
+                            <label for="horas">Horas / Bloques</label>
                             <input type="number"
-                                   class="form-control-modern text-center @error('horas') is-invalid @enderror"
-                                   style="height: 46px; border-radius: 10px;"
+                                   class="form-control text-center @error('horas') is-invalid @enderror"
                                    id="horas"
                                    name="horas"
                                    min="1"
                                    max="20"
                                    value="{{ old('horas', 4) }}"
-                                   placeholder="Ej: 4">
-                            <small class="text-muted">Carga horaria semanal.</small>
+                                   placeholder=" ">
+                            <small class="text-muted" style="font-size: 11px;">Horas/semana.</small>
                             @error('horas')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
+                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                             @enderror
                         </div>
 
-                        {{-- Escala de Calificación --}}
-                        <div class="col-md-4 form-group-modern mb-3">
-                            <label for="escala" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-sort-numeric-up text-primary mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Escala Evaluativa</span>
-                                <span class="text-danger ml-1 ms-1">*</span>
-                            </label>
-                            <select name="escala" id="escala" class="form-select @error('escala') is-invalid @enderror" required style="height: 46px; border-radius: 10px;">
-                                <option value="numerica" {{ old('escala', 'numerica') == 'numerica' ? 'selected' : '' }}>Numérica (1 a 20 pts)</option>
-                                <option value="literal" {{ old('escala') == 'literal' ? 'selected' : '' }}>Literal (A a E)</option>
+                        <div class="floating-group mb-0">
+                            <label for="escala">Escala Evaluativa *</label>
+                            <select name="escala" id="escala" class="form-select @error('escala') is-invalid @enderror" placeholder=" " required>
+                                <option value="numerica" {{ old('escala', 'numerica') == 'numerica' ? 'selected' : '' }}>Numérica (1-20)</option>
+                                <option value="literal" {{ old('escala') == 'literal' ? 'selected' : '' }}>Literal (A-E)</option>
                             </select>
-                            <small class="text-muted">Literal solo para OC, PGCRP y Orientación Vocacional.</small>
+                            <small class="text-muted" style="font-size: 11px;">Tipo nota.</small>
                             @error('escala')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
+                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                             @enderror
                         </div>
 
-                        {{-- Nota Aprobatoria --}}
-                        <div class="col-md-4 form-group-modern mb-3">
-                            <label for="nota_aprobatoria" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-check-circle text-primary mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Nota Aprobatoria</span>
-                                <span class="text-danger ml-1 ms-1">*</span>
-                            </label>
+                        <div class="floating-group mb-0">
+                            <label for="nota_aprobatoria">Nota Aprobatoria *</label>
                             <input type="number"
                                    step="0.01"
-                                   class="form-control-modern text-center @error('nota_aprobatoria') is-invalid @enderror"
-                                   style="height: 46px; border-radius: 10px;"
+                                   class="form-control text-center @error('nota_aprobatoria') is-invalid @enderror"
                                    id="nota_aprobatoria"
                                    name="nota_aprobatoria"
                                    min="1"
                                    max="20"
                                    value="{{ old('nota_aprobatoria', '10.00') }}"
+                                   placeholder=" "
                                    required>
+                            <small class="text-muted" style="font-size: 11px;">Puntaje mín.</small>
                             @error('nota_aprobatoria')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
+                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                             @enderror
                         </div>
 
-                        {{-- Componente Curricular --}}
-                        <div class="col-md-8 form-group-modern mb-3">
-                            <label for="componente" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-tag text-primary mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Componente Curricular</span>
-                            </label>
-                            <input type="text"
-                                   class="form-control-modern @error('componente') is-invalid @enderror"
-                                   style="height: 46px; border-radius: 10px;"
-                                   id="componente"
-                                   name="componente"
-                                   value="{{ old('componente', 'Formación General') }}"
-                                   placeholder="Ej: Formación General, Ciencia y Tecnología...">
-                            @error('componente')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
-                            @enderror
-                        </div>
-
-                        {{-- Orden en Boletín --}}
-                        <div class="col-md-4 form-group-modern mb-3">
-                            <label for="orden" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-sort-amount-down text-primary mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Orden en Boletín</span>
-                                <span class="text-danger ml-1 ms-1">*</span>
-                            </label>
+                        <div class="floating-group mb-0">
+                            <label for="orden">Orden en Boletín *</label>
                             <input type="number"
-                                   class="form-control-modern text-center @error('orden') is-invalid @enderror"
-                                   style="height: 46px; border-radius: 10px;"
+                                   class="form-control text-center @error('orden') is-invalid @enderror"
                                    id="orden"
                                    name="orden"
                                    min="1"
                                    max="99"
                                    value="{{ old('orden', 1) }}"
+                                   placeholder=" "
                                    required>
+                            <small class="text-muted" style="font-size: 11px;">Posición lista.</small>
                             @error('orden')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
+                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                             @enderror
                         </div>
+                    </div>
 
-                        {{-- Estado Activo --}}
-                        <div class="col-12 mb-2">
-                            <div class="form-check form-switch d-flex align-items-center">
-                                <input class="form-check-input mr-2 me-2" type="checkbox" id="status" name="status" value="1" {{ old('status', '1') == '1' ? 'checked' : '' }} style="cursor: pointer;">
-                                <label class="form-check-label fw-bold font-weight-bold" for="status" style="cursor: pointer;">
-                                    Asignatura activa en la malla
-                                </label>
-                            </div>
+                    <!-- Fila 3: 1 columna (Componente Curricular a ancho completo) -->
+                    <div class="mb-3" style="display: grid; grid-template-columns: 1fr; gap: 16px;">
+                        <div class="floating-group mb-0">
+                            <label for="componente">Componente Curricular</label>
+                            <input type="text"
+                                   class="form-control @error('componente') is-invalid @enderror"
+                                   id="componente"
+                                   name="componente"
+                                   value="{{ old('componente', 'Formación General') }}"
+                                   placeholder=" ">
+                            <small class="text-muted" style="font-size: 11px;">Clasificación pedagógica (ej. Formación General, Ciencia y Tecnología).</small>
+                            @error('componente')
+                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
+                            @enderror
                         </div>
                     </div>
+
+                    <!-- Checkbox de "Asignatura activa" en una sola línea -->
+                    <div class="pt-2">
+                        <div class="form-check form-switch d-inline-flex align-items-center gap-2 m-0">
+                            <input class="form-check-input" type="checkbox" id="status" name="status" value="1"
+                                {{ old('status', '1') == '1' ? 'checked' : '' }} style="cursor: pointer; width: 2.2rem; height: 1.2rem;">
+                            <label class="form-check-label fw-bold text-dark mb-0" for="status" style="cursor: pointer; font-size: 0.88rem;">
+                                Asignatura activa en la malla
+                            </label>
+                        </div>
+                    </div>
+
                 </div>
 
-                {{-- Footer con botones --}}
-                <div class="modal-footer-create py-3 px-4 d-flex justify-content-end align-items-center border-top" style="background: #f8fafc; gap: 0.75rem; flex-shrink: 0; position: relative; z-index: 10;">
-                    <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal" style="border-radius: 8px; font-weight: 600;">
-                        Cancelar
+                <!-- Footer Alineado a la Derecha con Estilo Moderno -->
+                <div class="modal-footer d-flex justify-content-end align-items-center gap-2 px-4 py-3 bg-white border-top"
+                    style="border-top-color: #F1F5F9 !important;">
+                    <button type="button" class="btn-secondary-modern" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i>
+                        <span>Cancelar</span>
                     </button>
-                    <button type="submit" class="btn btn-primary px-4 shadow-sm" style="background: linear-gradient(135deg, var(--purple, #5b6ee1), var(--purple-dark, #4a5ad4)); border: none; border-radius: 8px; font-weight: 600;">
-                        <i class="fas fa-save mr-2 me-2"></i> Asignar a Malla
+                    <button type="submit" class="btn-primary-modern">
+                        <i class="fas fa-save me-1"></i>
+                        <span>Asignar a Malla</span>
                     </button>
                 </div>
             </form>
-
         </div>
     </div>
 </div>
-

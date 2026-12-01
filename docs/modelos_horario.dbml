@@ -139,6 +139,9 @@ Table horario_asignaciones [headercolor: #2E6DA4] {
   Los unique sobre slot_seccion y slot_docente impiden solapamientos normales en la base de datos;
   las filas forzadas (conflicto_manual = 1) quedan exentas porque su slot es NULL.
   Aun asi, la validacion principal vive en un servicio unico que usan todos los caminos de escritura.
+  El generador mantiene en memoria una matriz aulaRegularOcupada[dia][bloque][aula_id]
+  para validar concurrencia de aulas regulares compartidas (seccion_aula). NO es una
+  columna de BD, es lógica del servicio.
   '''
 }
 

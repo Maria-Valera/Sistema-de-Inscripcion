@@ -1,147 +1,159 @@
-<div class="modal fade" id="modalEditarRegla{{ $regla->id }}" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
-        <div class="modal-content modal-modern shadow-lg border-0" style="border-radius: 16px; overflow: hidden; max-height: 90vh; display: flex; flex-direction: column;">
+<div class="modal fade" id="modalEditarRegla{{ $regla->id }}" data-bs-backdrop="static" data-bs-keyboard="false" tabindex="-1"
+    aria-labelledby="modalEditarReglaLabel{{ $regla->id }}" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg" style="max-width: 860px;">
+        <div class="modal-content modal-modern shadow-lg"
+            style="border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; background: #FFFFFF;">
 
-            {{-- Cabecera con degradado naranja / ámbar --}}
-            <div class="modal-header-edit py-3 px-4 d-flex align-items-center" style="background: linear-gradient(135deg, #f59e0b, #d97706); border-bottom: none; flex-shrink: 0;">
-                <div class="modal-icon-edit" style="width: 40px; height: 40px; min-width: 40px; border-radius: 10px; background: rgba(255, 255, 255, 0.2); color: #ffffff; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; margin: 0;">
-                    <i class="fas fa-edit"></i>
+            <!-- Header Limpio (Fondo Blanco con Icono Ámbar Pastel) -->
+            <div class="modal-header d-flex align-items-center justify-content-between px-4 py-3 bg-white border-bottom"
+                style="border-bottom-color: #F1F5F9 !important;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                        style="width: 42px; height: 42px; border-radius: 12px; background-color: #FFFBEB; color: #D97706;">
+                        <i class="fas fa-edit" style="font-size: 1.15rem;"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title m-0 fw-bold" id="modalEditarReglaLabel{{ $regla->id }}"
+                            style="color: #1E293B; font-size: 1.1rem;">
+                            Editar Regla de Conversión
+                        </h5>
+                        <p class="text-muted m-0" style="font-size: 0.82rem;">
+                            Destino: {{ $regla->areaDestino->nombre_area_formacion ?? 'Sin área destino' }} ({{ $regla->gradoDestino ? ($regla->gradoDestino->nombre_grado ?? ($regla->gradoDestino->numero_grado . '° Año')) : '' }})
+                        </p>
+                    </div>
                 </div>
-                <div class="ml-3 me-auto">
-                    <h5 class="modal-title-edit mb-0" style="font-size: 1.15rem; font-weight: 700; color: #ffffff;">Editar Regla de Conversión</h5>
-                    <small class="text-white-50" style="font-size: 0.8rem;">Destino: {{ $regla->areaDestino->nombre_area_formacion ?? '' }} ({{ $regla->gradoDestino ? ($regla->gradoDestino->nombre_grado ?? ($regla->gradoDestino->numero_grado . '° Año')) : '' }})</small>
-                </div>
-                <button type="button" class="btn-close-modal text-white ml-auto" data-bs-dismiss="modal" aria-label="Cerrar" style="background: transparent; border: none; font-size: 1.1rem; opacity: 0.8;">
-                    <i class="fas fa-times"></i>
-                </button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
 
-            <form action="{{ route('admin.conversion-reglas.update', $regla) }}" method="POST" id="formEditarRegla{{ $regla->id }}" style="display: flex; flex-direction: column; overflow: hidden; margin: 0; max-height: 90vh;">
+            <form action="{{ route('admin.conversion-reglas.update', $regla) }}" method="POST" id="formEditarRegla{{ $regla->id }}" class="d-flex flex-column m-0">
                 @csrf
                 @method('PUT')
                 {{-- Permite que el servidor sepa qué modal reabrir si hay errores de validación --}}
                 <input type="hidden" name="_modal" value="modalEditarRegla{{ $regla->id }}">
 
-                <div class="modal-body-edit p-4" style="max-height: calc(85vh - 140px); overflow-y: auto; flex: 1 1 auto;">
-                    <div class="row g-3">
+                <div class="modal-body p-4" style="background-color: #FFFFFF;">
 
-                        {{-- Plan Origen y Plan Destino --}}
-                        <div class="col-md-6 form-group-modern mb-3">
-                            <label for="pensum_origen_id_{{ $regla->id }}" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-sign-out-alt text-warning mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Plan Origen</span>
-                                <span class="text-danger ml-1 ms-1">*</span>
-                            </label>
-                            <select name="pensum_origen_id" id="pensum_origen_id_{{ $regla->id }}" class="form-select @error('pensum_origen_id') is-invalid @enderror" required style="height: 46px; border-radius: 10px; color: #0f172a !important; background-color: #ffffff !important;">
+                    <!-- Fila 1: 3 columnas (Plan Origen, Plan Destino, Grado Destino) -->
+                    <div class="mb-3" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;">
+                        <div class="floating-group mb-0">
+                            <label for="pensum_origen_id_{{ $regla->id }}">Plan Origen *</label>
+                            <select name="pensum_origen_id" id="pensum_origen_id_{{ $regla->id }}" class="form-select @error('pensum_origen_id') is-invalid @enderror" placeholder=" " required style="background-color: #FFFFFF !important; border: 1px solid #E2E8F0 !important;">
+                                <option value="">Seleccione plan origen...</option>
                                 @foreach($pensums as $p)
-                                    <option value="{{ $p->id }}" {{ old('pensum_origen_id', $regla->pensum_origen_id) == $p->id ? 'selected' : '' }} style="color: #0f172a !important;">
+                                    <option value="{{ $p->id }}" {{ old('pensum_origen_id', $regla->pensum_origen_id) == $p->id ? 'selected' : '' }}>
                                         {{ $p->codigo }} - {{ $p->nombre }}
                                     </option>
                                 @endforeach
                             </select>
+                            <small class="text-muted" style="font-size: 11px;">Plan desde donde provienen las notas.</small>
                             @error('pensum_origen_id')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
+                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                             @enderror
                         </div>
 
-                        <div class="col-md-6 form-group-modern mb-3">
-                            <label for="pensum_destino_id_{{ $regla->id }}" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-sign-in-alt text-warning mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Plan Destino</span>
-                                <span class="text-danger ml-1 ms-1">*</span>
-                            </label>
-                            <select name="pensum_destino_id" id="pensum_destino_id_{{ $regla->id }}" class="form-select @error('pensum_destino_id') is-invalid @enderror" required style="height: 46px; border-radius: 10px; color: #0f172a !important; background-color: #ffffff !important;">
+                        <div class="floating-group mb-0">
+                            <label for="pensum_destino_id_{{ $regla->id }}">Plan Destino *</label>
+                            <select name="pensum_destino_id" id="pensum_destino_id_{{ $regla->id }}" class="form-select @error('pensum_destino_id') is-invalid @enderror" placeholder=" " required style="background-color: #FFFFFF !important; border: 1px solid #E2E8F0 !important;">
+                                <option value="">Seleccione plan destino...</option>
                                 @foreach($pensums as $p)
-                                    <option value="{{ $p->id }}" {{ old('pensum_destino_id', $regla->pensum_destino_id) == $p->id ? 'selected' : '' }} style="color: #0f172a !important;">
+                                    <option value="{{ $p->id }}" {{ old('pensum_destino_id', $regla->pensum_destino_id) == $p->id ? 'selected' : '' }}>
                                         {{ $p->codigo }} - {{ $p->nombre }}
                                     </option>
                                 @endforeach
                             </select>
+                            <small class="text-muted" style="font-size: 11px;">Plan oficial al que se transfiere.</small>
                             @error('pensum_destino_id')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
+                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                             @enderror
                         </div>
 
-                        {{-- Grado y Asignatura Destino --}}
-                        <div class="col-md-4 form-group-modern mb-3">
-                            <label for="grado_destino_id_{{ $regla->id }}" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-user-graduate text-warning mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Grado Destino</span>
-                                <span class="text-danger ml-1 ms-1">*</span>
-                            </label>
-                            <select name="grado_destino_id" id="grado_destino_id_{{ $regla->id }}" class="form-select @error('grado_destino_id') is-invalid @enderror" required style="height: 46px; border-radius: 10px; color: #0f172a !important; background-color: #ffffff !important;">
+                        <div class="floating-group mb-0">
+                            <label for="grado_destino_id_{{ $regla->id }}">Grado Destino *</label>
+                            <select name="grado_destino_id" id="grado_destino_id_{{ $regla->id }}" class="form-select @error('grado_destino_id') is-invalid @enderror" placeholder=" " required style="background-color: #FFFFFF !important; border: 1px solid #E2E8F0 !important;">
+                                <option value="">Seleccione grado...</option>
                                 @foreach($grados as $g)
-                                    <option value="{{ $g->id }}" {{ old('grado_destino_id', $regla->grado_destino_id) == $g->id ? 'selected' : '' }} style="color: #0f172a !important;">
+                                    <option value="{{ $g->id }}" {{ old('grado_destino_id', $regla->grado_destino_id) == $g->id ? 'selected' : '' }}>
                                         {{ $g->nombre_grado ?? ($g->numero_grado ? $g->numero_grado . '° Año' : 'Grado ' . $g->id) }}
                                     </option>
                                 @endforeach
                             </select>
+                            <small class="text-muted" style="font-size: 11px;">Año correspondiente en destino.</small>
                             @error('grado_destino_id')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
+                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                             @enderror
                         </div>
+                    </div>
 
-                        <div class="col-md-8 form-group-modern mb-3">
-                            <label for="area_destino_id_{{ $regla->id }}" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-book text-warning mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Asignatura Resultante (Destino)</span>
-                                <span class="text-danger ml-1 ms-1">*</span>
-                            </label>
-                            <select name="area_destino_id" id="area_destino_id_{{ $regla->id }}" class="form-select @error('area_destino_id') is-invalid @enderror" style="height: 46px; border-radius: 10px; color: #0f172a !important; background-color: #ffffff !important;">
-                                <option value="" style="color: #64748b;">(Sin asignatura destino - No se toma en cuenta)</option>
+                    <!-- Fila 2: 2 columnas (Asignatura Resultante, Tipo de Regla) -->
+                    <div class="mb-3" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+                        <div class="floating-group mb-0">
+                            <label for="area_destino_id_{{ $regla->id }}">Asignatura Resultante (Destino) *</label>
+                            <select name="area_destino_id" id="area_destino_id_{{ $regla->id }}" class="form-select @error('area_destino_id') is-invalid @enderror" placeholder=" " style="background-color: #FFFFFF !important; border: 1px solid #E2E8F0 !important;">
+                                <option value="">(Sin asignatura destino - No cuenta)</option>
                                 @foreach($areas as $a)
-                                    <option value="{{ $a->id }}" {{ old('area_destino_id', $regla->area_destino_id) == $a->id ? 'selected' : '' }} style="color: #0f172a !important;">
+                                    <option value="{{ $a->id }}" {{ old('area_destino_id', $regla->area_destino_id) == $a->id ? 'selected' : '' }}>
                                         [{{ $a->siglas }}] {{ $a->nombre_area_formacion }}
                                     </option>
                                 @endforeach
                             </select>
+                            <small class="text-muted" style="font-size: 11px;">Materia que se aprobará u homologará.</small>
                             @error('area_destino_id')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
+                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                             @enderror
                         </div>
 
-                        {{-- Tipo de Regla --}}
-                        <div class="col-md-12 form-group-modern mb-3">
-                            <label for="tipo_regla_{{ $regla->id }}" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-cogs text-warning mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Tipo de Regla</span>
-                                <span class="text-danger ml-1 ms-1">*</span>
-                            </label>
-                            <select name="tipo_regla" id="tipo_regla_{{ $regla->id }}" class="form-select @error('tipo_regla') is-invalid @enderror" required style="height: 46px; border-radius: 10px;">
+                        <div class="floating-group mb-0">
+                            <label for="tipo_regla_{{ $regla->id }}">Tipo de Regla (Circular 01 MPPE) *</label>
+                            <select name="tipo_regla" id="tipo_regla_{{ $regla->id }}" class="form-select @error('tipo_regla') is-invalid @enderror" placeholder=" " required onchange="ajustarCamposOrigenesEditar(this.value, '{{ $regla->id }}')" style="background-color: #FFFFFF !important; border: 1px solid #E2E8F0 !important;">
                                 <option value="directa" {{ old('tipo_regla', $regla->tipo_regla) == 'directa' ? 'selected' : '' }}>
-                                    Homologación Directa (1 materia de origen)
+                                    Homologación Directa (Pasa nota idéntica de 1 materia)
                                 </option>
                                 <option value="promedio" {{ old('tipo_regla', $regla->tipo_regla) == 'promedio' ? 'selected' : '' }}>
-                                    Promedio (2 o más materias de origen)
+                                    Promedio (Promedia notas de 2 o más materias)
                                 </option>
                                 <option value="exonerada" {{ old('tipo_regla', $regla->tipo_regla) == 'exonerada' ? 'selected' : '' }}>
-                                    Exonerada (Se imprime «EX» y «EXONERADA», 0 orígenes)
+                                    Exonerada (Se imprime «EX», no lleva materias de origen)
                                 </option>
                                 <option value="no_cuenta" {{ old('tipo_regla', $regla->tipo_regla) == 'no_cuenta' ? 'selected' : '' }}>
-                                    No se toma en cuenta (0 orígenes)
+                                    No se toma en cuenta (PGCRP u otras sin equivalencia)
                                 </option>
                             </select>
+                            <small class="text-muted" style="font-size: 11px;">• Directa: 1 origen | • Promedio: 2 o más | • Exonerada: 0</small>
                             @error('tipo_regla')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
+                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                             @enderror
                         </div>
+                    </div>
 
-                        {{-- Asignaturas de Origen Actuales --}}
-                        @php
-                            $orig1 = $regla->origenes->first();
-                            $orig2 = $regla->origenes->skip(1)->first();
-                        @endphp
-                        <div class="col-12" id="bloqueOrigenes{{ $regla->id }}">
-                            <div class="p-3 bg-light rounded-3 border">
-                                <h6 class="fw-bold font-weight-bold text-dark mb-2">
-                                    <i class="fas fa-link text-warning mr-2 me-2"></i> Asignaturas de Origen
-                                </h6>
+                    <!-- Fila 3: Bloque de Asignaturas de Origen (Sin línea morada, fondo blanco limpio) -->
+                    @php
+                        $orig1 = $regla->origenes->first();
+                        $orig2 = $regla->origenes->skip(1)->first();
+                    @endphp
+                    <div class="mb-3" id="bloqueOrigenesEditar{{ $regla->id }}" style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px;">
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <div class="d-inline-flex align-items-center justify-content-center" style="width: 26px; height: 26px; border-radius: 6px; background-color: #EFF6FF; color: #4A6FC1;">
+                                <i class="fas fa-link" style="font-size: 0.8rem;"></i>
+                            </div>
+                            <h6 class="fw-bold m-0" style="color: #1E293B; font-size: 0.88rem;">
+                                Asignaturas del Plan de Origen que aportan
+                            </h6>
+                        </div>
+                        <p class="text-muted mb-3" id="ayudaOrigenesEditar{{ $regla->id }}" style="font-size: 11px;">
+                            Seleccione la materia de origen que se homologará a la materia destino.
+                        </p>
 
-                                {{-- Origen 1 --}}
-                                <div class="row g-2 mb-2 align-items-center">
-                                    <div class="col-md-1 text-center font-weight-bold text-muted small">#1</div>
-                                    <div class="col-md-4">
-                                        <select name="origenes[0][grado_origen_id]" class="form-select form-select-sm" style="border-radius: 8px;">
+                        {{-- Contenedor vertical d-flex flex-column gap-2 --}}
+                        <div class="d-flex flex-column gap-2">
+                            {{-- Origen 1 --}}
+                            <div class="row g-2 align-items-center fila-origen m-0" id="filaOrigen1Editar{{ $regla->id }}">
+                                <div class="col-auto ps-0">
+                                    <span class="badge" style="background-color: #F1F5F9; color: #1E293B; border: 1px solid #E2E8F0; font-size: 11px; padding: 2px 8px; border-radius: 50px; font-weight: 700;">#1</span>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="floating-group mb-0">
+                                        <label for="origen_0_grado_{{ $regla->id }}">Grado Origen</label>
+                                        <select name="origenes[0][grado_origen_id]" id="origen_0_grado_{{ $regla->id }}" class="form-select form-select-sm" placeholder=" " style="background-color: #FFFFFF !important; border: 1px solid #E2E8F0 !important;">
                                             <option value="">Grado origen...</option>
                                             @foreach($grados as $g)
                                                 <option value="{{ $g->id }}" {{ old('origenes.0.grado_origen_id', $orig1?->grado_origen_id) == $g->id ? 'selected' : '' }}>
@@ -150,9 +162,12 @@
                                             @endforeach
                                         </select>
                                     </div>
-                                    <div class="col-md-7">
-                                        <select name="origenes[0][area_origen_id]" class="form-select form-select-sm" style="border-radius: 8px;">
-                                            <option value="">Materia origen...</option>
+                                </div>
+                                <div class="col pe-0">
+                                    <div class="floating-group mb-0">
+                                        <label for="origen_0_area_{{ $regla->id }}">Materia de Origen</label>
+                                        <select name="origenes[0][area_origen_id]" id="origen_0_area_{{ $regla->id }}" class="form-select form-select-sm" placeholder=" " style="background-color: #FFFFFF !important; border: 1px solid #E2E8F0 !important;">
+                                            <option value="">Seleccione materia origen...</option>
                                             @foreach($areas as $a)
                                                 <option value="{{ $a->id }}" {{ old('origenes.0.area_origen_id', $orig1?->area_origen_id) == $a->id ? 'selected' : '' }}>
                                                     [{{ $a->siglas }}] {{ $a->nombre_area_formacion }}
@@ -161,12 +176,17 @@
                                         </select>
                                     </div>
                                 </div>
+                            </div>
 
-                                {{-- Origen 2 --}}
-                                <div class="row g-2 mb-2 align-items-center">
-                                    <div class="col-md-1 text-center font-weight-bold text-muted small">#2</div>
-                                    <div class="col-md-4">
-                                        <select name="origenes[1][grado_origen_id]" class="form-select form-select-sm" style="border-radius: 8px;">
+                            {{-- Origen 2 (Para regla Promedio) --}}
+                            <div class="row g-2 align-items-center fila-origen m-0" id="filaOrigen2Editar{{ $regla->id }}" style="{{ old('tipo_regla', $regla->tipo_regla) === 'promedio' ? '' : 'display: none;' }}">
+                                <div class="col-auto ps-0">
+                                    <span class="badge" style="background-color: #F1F5F9; color: #1E293B; border: 1px solid #E2E8F0; font-size: 11px; padding: 2px 8px; border-radius: 50px; font-weight: 700;">#2</span>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="floating-group mb-0">
+                                        <label for="origen_1_grado_{{ $regla->id }}">Grado Origen</label>
+                                        <select name="origenes[1][grado_origen_id]" id="origen_1_grado_{{ $regla->id }}" class="form-select form-select-sm" placeholder=" " style="background-color: #FFFFFF !important; border: 1px solid #E2E8F0 !important;">
                                             <option value="">Grado origen (si aplica)...</option>
                                             @foreach($grados as $g)
                                                 <option value="{{ $g->id }}" {{ old('origenes.1.grado_origen_id', $orig2?->grado_origen_id) == $g->id ? 'selected' : '' }}>
@@ -175,9 +195,12 @@
                                             @endforeach
                                         </select>
                                     </div>
-                                    <div class="col-md-7">
-                                        <select name="origenes[1][area_origen_id]" class="form-select form-select-sm" style="border-radius: 8px;">
-                                            <option value="">Segunda materia para promedio (opcional)...</option>
+                                </div>
+                                <div class="col pe-0">
+                                    <div class="floating-group mb-0">
+                                        <label for="origen_1_area_{{ $regla->id }}">Segunda Materia (Promedio)</label>
+                                        <select name="origenes[1][area_origen_id]" id="origen_1_area_{{ $regla->id }}" class="form-select form-select-sm" placeholder=" " style="background-color: #FFFFFF !important; border: 1px solid #E2E8F0 !important;">
+                                            <option value="">Segunda materia para promediar...</option>
                                             @foreach($areas as $a)
                                                 <option value="{{ $a->id }}" {{ old('origenes.1.area_origen_id', $orig2?->area_origen_id) == $a->id ? 'selected' : '' }}>
                                                     [{{ $a->siglas }}] {{ $a->nombre_area_formacion }}
@@ -189,43 +212,48 @@
                             </div>
                         </div>
 
-                        {{-- Observación / Cita Circular --}}
-                        <div class="col-12 form-group-modern mb-2">
-                            <label for="observacion_{{ $regla->id }}" class="form-label-modern d-flex align-items-center mb-1">
-                                <i class="fas fa-file-contract text-warning mr-2 me-2"></i>
-                                <span class="fw-bold font-weight-bold">Base Legal / Observación</span>
-                            </label>
-                            <input type="text"
-                                   class="form-control-modern @error('observacion') is-invalid @enderror"
-                                   style="height: 46px; border-radius: 10px;"
-                                   id="observacion_{{ $regla->id }}"
-                                   name="observacion"
-                                   value="{{ old('observacion', $regla->observacion) }}">
+                        @error('origenes')
+                            <div class="text-danger small mt-2" style="font-size: 11px;">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    <!-- Fila 4: Base Legal (Textarea Floating Label) -->
+                    <div class="mb-3">
+                        <div class="floating-group mb-0">
+                            <label for="observacion_{{ $regla->id }}">Base Legal / Observación en Certificación</label>
+                            <textarea class="form-control @error('observacion') is-invalid @enderror"
+                                      id="observacion_{{ $regla->id }}"
+                                      name="observacion"
+                                      rows="2"
+                                      placeholder=" "
+                                      style="min-height: 80px; background-color: #FFFFFF !important; border: 1px solid #E2E8F0 !important;">{{ old('observacion', $regla->observacion) }}</textarea>
+                            <small class="text-muted" style="font-size: 11px;">Si hubo conversión, las notas oficiales deben citar esta circular.</small>
                             @error('observacion')
-                                <div class="text-danger small mt-1">{{ $message }}</div>
+                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                             @enderror
                         </div>
-
-                        {{-- Estado Activo --}}
-                        <div class="col-12 mb-2">
-                            <div class="form-check form-switch d-flex align-items-center">
-                                <input class="form-check-input mr-2 me-2" type="checkbox" id="status_{{ $regla->id }}" name="status" value="1" {{ old('status', $regla->status) ? 'checked' : '' }} style="cursor: pointer;">
-                                <label class="form-check-label fw-bold font-weight-bold" for="status_{{ $regla->id }}" style="cursor: pointer;">
-                                    Regla activa para conversiones
-                                </label>
-                            </div>
-                        </div>
-
                     </div>
+
+                    <!-- Checkbox Regla Activa -->
+                    <div class="form-check form-switch d-flex align-items-center mt-2 mb-0">
+                        <input class="form-check-input me-2" type="checkbox" id="status_{{ $regla->id }}" name="status" value="1" {{ old('status', $regla->status) ? 'checked' : '' }} style="cursor: pointer;">
+                        <label class="form-check-label fw-bold text-dark" for="status_{{ $regla->id }}" style="cursor: pointer; font-size: 0.88rem;">
+                            Regla activa para conversiones
+                        </label>
+                    </div>
+
                 </div>
 
-                {{-- Footer con botones --}}
-                <div class="modal-footer-edit py-3 px-4 d-flex justify-content-end align-items-center border-top" style="background: #f8fafc; gap: 0.75rem; flex-shrink: 0; position: relative; z-index: 10;">
-                    <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal" style="border-radius: 8px; font-weight: 600;">
-                        Cancelar
+                <!-- Footer con botones -->
+                <div class="modal-footer d-flex justify-content-end align-items-center gap-2 px-4 py-3 bg-white border-top"
+                    style="border-top-color: #F1F5F9 !important;">
+                    <button type="button" class="btn-secondary-modern" data-bs-dismiss="modal">
+                        <i class="fas fa-times me-1"></i>
+                        <span>Cancelar</span>
                     </button>
-                    <button type="submit" class="btn btn-warning text-white px-4 shadow-sm" style="background: linear-gradient(135deg, #f59e0b, #d97706); border: none; border-radius: 8px; font-weight: 600;">
-                        <i class="fas fa-save mr-2 me-2"></i> Actualizar Regla
+                    <button type="submit" class="btn-primary-modern">
+                        <i class="fas fa-save me-1"></i>
+                        <span>Actualizar Regla</span>
                     </button>
                 </div>
             </form>
@@ -234,3 +262,31 @@
     </div>
 </div>
 
+<script>
+    function ajustarCamposOrigenesEditar(tipo, id) {
+        const bloque = document.getElementById('bloqueOrigenesEditar' + id);
+        const fila2 = document.getElementById('filaOrigen2Editar' + id);
+        const ayuda = document.getElementById('ayudaOrigenesEditar' + id);
+
+        if (!bloque) return;
+
+        if (tipo === 'exonerada' || tipo === 'no_cuenta') {
+            bloque.style.display = 'none';
+        } else if (tipo === 'directa') {
+            bloque.style.display = 'block';
+            if (fila2) fila2.style.display = 'none';
+            if (ayuda) ayuda.innerText = 'Seleccione la única materia de origen para homologación directa 1 a 1.';
+        } else if (tipo === 'promedio') {
+            bloque.style.display = 'block';
+            if (fila2) fila2.style.display = 'flex';
+            if (ayuda) ayuda.innerText = 'Seleccione las dos o más materias de origen que se promediarán para calcular la nota final.';
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        const selectTipo = document.getElementById('tipo_regla_{{ $regla->id }}');
+        if (selectTipo) {
+            ajustarCamposOrigenesEditar(selectTipo.value, '{{ $regla->id }}');
+        }
+    });
+</script>

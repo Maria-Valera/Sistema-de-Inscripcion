@@ -33,6 +33,7 @@ class ValidadorHorarioService
         // 1. Configuración de horario y bloques reservados
         $config = app(\App\Services\ConfiguracionHorarioService::class)->actual();
         $numeroBloques = (int) $config->numero_bloques;
+        $duracionBloqueMin = (int) ($config->duracion_bloque_min ?? 45);
         $totalDias = 5;
         $totalBloquesSemana = $totalDias * $numeroBloques;
 
@@ -184,6 +185,11 @@ class ValidadorHorarioService
         }
 
         // 5. SECCIONES: Validar aula regular, capacidad, exceso de bloques, huecos y áreas sin docente
+        $pensumVigenteId = \App\Models\Pensum::whereNull('anio_fin')
+            ->where('status', true)
+            ->orderByDesc('anio_inicio')
+            ->value('id');
+
         $cargasPorSeccion = $cargasAcademicas->groupBy(fn($c) => $c->gradoSeccion?->seccion_id);
 
         foreach ($secciones as $seccion) {
@@ -218,7 +224,15 @@ class ValidadorHorarioService
 
             // B) Validación de áreas curriculares de la sección vs docente asignado
             $gradoDeSeccion = $grados->firstWhere('id', $seccion->grado_id);
-            $materiasRequeridas = $gradoDeSeccion?->gradoAreaFormacion ?? collect();
+            $todasMateriasGrado = $gradoDeSeccion?->gradoAreaFormacion ?? collect();
+            $pensumSeccionId = $seccion->pensum_id ?? $pensumVigenteId;
+            $materiasRequeridas = $pensumSeccionId
+                ? $todasMateriasGrado->where('pensum_id', $pensumSeccionId)
+                : $todasMateriasGrado;
+            if ($materiasRequeridas->isEmpty()) {
+                $materiasRequeridas = $todasMateriasGrado;
+            }
+            $areasPermitidasIds = $materiasRequeridas->pluck('area_formacion_id')->filter()->unique()->all();
 
             if ($materiasRequeridas->isNotEmpty()) {
                 foreach ($materiasRequeridas as $gaf) {
@@ -264,7 +278,7 @@ class ValidadorHorarioService
             $areasSeccionUnicas = [];
             foreach ($cargasSeccion as $carga) {
                 $af = $carga->areaFormacion;
-                if ($af && $af->status) {
+                if ($af && $af->status && (empty($areasPermitidasIds) || in_array($af->id, $areasPermitidasIds, true))) {
                     $areasSeccionUnicas[$af->id] = (int) ($af->bloques_semanales ?? 0);
                 }
             }
@@ -331,12 +345,16 @@ class ValidadorHorarioService
             $bloquesReq = $dData['bloques_requeridos'];
             $nombreDoc = $dData['nombre'];
 
-            // A) Más de 18 bloques requeridos (Tope legal/institucional)
-            if ($bloquesReq > 18) {
+            // A) Tope legal / institucional de bloques
+            $topeLegalDocente = ($duracionBloqueMin <= 50)
+                ? min((int) ($dData['horas_academicas'] ?? 36), $totalBloquesSemana)
+                : 18;
+
+            if ($bloquesReq > $topeLegalDocente) {
                 $errores[] = [
                     'codigo' => 'docente_excede_maximo_bloques',
-                    'mensaje' => "El docente {$nombreDoc} tiene asignados {$bloquesReq} bloques semanales, superando el límite institucional de 18 bloques (36 horas académicas).",
-                    'detalle' => "El máximo legal permitido por docente es de 18 bloques por semana.",
+                    'mensaje' => "El docente {$nombreDoc} tiene asignados {$bloquesReq} bloques semanales, superando el límite institucional de {$topeLegalDocente} bloques.",
+                    'detalle' => "El máximo legal permitido por docente es de {$topeLegalDocente} bloques por semana según su contratación ({$dData['horas_academicas']} horas académicas).",
                 ];
             }
 
@@ -361,7 +379,9 @@ class ValidadorHorarioService
             }
 
             // C) Aviso: Docente con menos del 10% de margen de carga (casi saturado)
-            $maxBloquesHoras = min(intdiv($dData['horas_academicas'], 2), 18);
+            $maxBloquesHoras = ($duracionBloqueMin <= 50)
+                ? min((int) ($dData['horas_academicas'] ?? 36), $totalBloquesSemana)
+                : min(intdiv($dData['horas_academicas'], 2), 18);
             $topeEfectivo = min($maxBloquesHoras, $espaciosLibres);
 
             if ($bloquesReq > 0 && $bloquesReq <= $topeEfectivo && $topeEfectivo > 0) {

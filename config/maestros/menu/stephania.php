@@ -6,12 +6,13 @@
 return [
     'calendario'  => [],
     'notas'       => [
-        [
-            'text' => 'Cargas Académicas',
-            'url'  => 'admin/cargas-academicas',
-            'icon' => 'fas fa-chalkboard-teacher',
-            'can'  => 'carga_academica.ver',
-        ],
+        // Ocultado temporalmente del menú a solicitud
+        // [
+        //     'text' => 'Cargas Académicas',
+        //     'url'  => 'admin/cargas-academicas',
+        //     'icon' => 'fas fa-chalkboard-teacher',
+        //     'can'  => 'carga_academica.ver',
+        // ],
         [
             'text' => 'Escala Literal',
             'url'  => 'admin/escala-literal',
