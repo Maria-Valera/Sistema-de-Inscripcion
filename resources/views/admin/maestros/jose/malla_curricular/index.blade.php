@@ -360,12 +360,12 @@
                             @forelse ($mallas as $malla)
                                 @if (empty($gradoId) && $currentGradoId !== $malla->grado_id)
                                     @php $currentGradoId = $malla->grado_id; @endphp
-                                    <tr style="background-color: #F8FAFC; border-top: 1px solid #E2E8F0; border-bottom: 1px solid #E2E8F0;">
-                                        <td colspan="10" class="text-start py-2 px-3 fw-bold" style="color: #1E293B !important; background-color: #F8FAFC !important; font-size: 0.9rem;">
-                                            <i class="fas fa-graduation-cap text-primary me-2"></i>
+                                    <tr style="background-color: #f1f5f9; border-top: 2px solid #cbd5e1; border-bottom: 2px solid #cbd5e1;">
+                                        <td colspan="10" class="text-start text-left py-2 px-3 font-weight-bold" style="color: #0f172a !important; background-color: #f1f5f9 !important; font-size: 0.95rem;">
+                                            <i class="fas fa-graduation-cap text-primary mr-2 me-2"></i>
                                             <strong>{{ $malla->grado ? ($malla->grado->nombre_grado ?? ($malla->grado->numero_grado . '° Año de Educación Media General')) : 'Año ' . $malla->grado_id }}</strong>
-                                            <span class="badge" style="background-color: #EFF6FF; color: #1E3A8A; border: 1px solid #DBEAFE; font-size: 0.75rem; margin-left: 8px;">
-                                                Nivel Académico
+                                            <span class="badge badge-light border ml-2 ms-2 font-weight-normal text-muted" style="font-size: 0.8rem;">
+                                                Año Escolar
                                             </span>
                                         </td>
                                     </tr>
@@ -405,23 +405,10 @@
                                         @endif
                                     </td>
                                     <td>
-                                        <span class="fw-bold text-success">{{ number_format($malla->nota_aprobatoria, 0) }} pts</span>
+                                        <span class="font-weight-bold text-success">{{ number_format($malla->nota_aprobatoria, 0) }} pts</span>
                                     </td>
                                     <td class="d-none d-lg-table-cell">
                                         <small class="text-muted">{{ $malla->componente ?: 'Formación General' }}</small>
-                                    </td>
-                                    <td>
-                                        @if($malla->status)
-                                            <span class="status-badge status-active">
-                                                <span class="status-dot"></span>
-                                                Activa
-                                            </span>
-                                        @else
-                                            <span class="status-badge status-inactive">
-                                                <span class="status-dot"></span>
-                                                Inactiva
-                                            </span>
-                                        @endif
                                     </td>
                                     <td>
                                         <div class="action-buttons justify-content-center">
@@ -516,15 +503,8 @@
                             @empty
                                 <tr>
                                     <td colspan="10" class="text-center py-5 text-muted">
-                                        <div class="py-4">
-                                            <i class="fas fa-layer-group fa-3x mb-3 text-secondary" style="opacity: 0.35; color: #94A3B8;"></i>
-                                            <p class="mb-0 fw-semibold" style="color: #64748B; font-size: 0.95rem;">
-                                                No hay asignaturas configuradas para el pensum y filtros seleccionados.
-                                            </p>
-                                            <small class="text-muted d-block mt-1" style="font-size: 0.82rem;">
-                                                Prueba cambiando el plan de estudio o restableciendo los filtros en el panel lateral.
-                                            </small>
-                                        </div>
+                                        <i class="fas fa-layer-group fa-3x mb-3 text-secondary" style="opacity: 0.3;"></i>
+                                        <p class="mb-0">No hay asignaturas configuradas para el pensum y filtros seleccionados.</p>
                                     </td>
                                 </tr>
                             @endforelse

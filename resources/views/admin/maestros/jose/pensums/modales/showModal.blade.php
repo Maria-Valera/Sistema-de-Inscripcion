@@ -81,28 +81,14 @@
                         </div>
                     </div>
 
-                    <!-- Fila 3: Malla y Secciones -->
-                    <div class="col-md-6">
-                        <label class="text-muted fw-bold" style="font-size: 12px; letter-spacing: 0.4px;">ASIGNATURAS EN MALLA</label>
-                        <div class="d-block mt-1">
-                            <a href="{{ route('admin.malla-curricular.index', ['pensum_id' => $pensum->id]) }}"
-                               class="btn btn-sm btn-outline-primary d-inline-flex align-items-center"
-                               style="background-color: #FFFFFF; border: 1px solid #CBD5E1; color: #2563EB; border-radius: 8px; font-weight: 600; padding: 0.35rem 0.75rem; text-decoration: none;"
-                               title="Ver Malla Curricular">
-                                <i class="fas fa-layer-group me-1"></i> Ver Malla ({{ $pensum->mallas_count ?? $pensum->mallas()->count() }})
-                            </a>
-                        </div>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="text-muted fw-bold" style="font-size: 12px; letter-spacing: 0.4px;">SECCIONES ASOCIADAS</label>
-                        <div class="d-block mt-1">
-                            <button type="button"
-                                    class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center"
-                                    style="background-color: #FFFFFF; border: 1px solid #CBD5E1; color: #475569; border-radius: 8px; font-weight: 600; padding: 0.35rem 0.75rem; cursor: default;"
-                                    title="{{ $pensum->secciones_count ?? $pensum->secciones()->count() }} secciones asociadas">
-                                <i class="fas fa-folder me-1"></i> {{ $pensum->secciones_count ?? $pensum->secciones()->count() }} {{ Str::plural('sección', $pensum->secciones_count ?? $pensum->secciones()->count()) }}
-                            </button>
-                        </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2 border-bottom">
+                        <span class="text-muted"><i class="fas fa-layer-group mr-2 me-2 text-primary"></i> Asignaturas en Malla:</span>
+                        <a href="{{ route('admin.pensums.malla', $pensum) }}"
+                           class="btn btn-sm btn-outline-primary"
+                           style="border-radius: 6px; font-weight: 600;"
+                           title="Ir al maestro de Malla Curricular">
+                            <i class="fas fa-external-link-alt mr-1 me-1"></i> Ver Malla ({{ $pensum->mallas_count ?? $pensum->mallas()->count() }})
+                        </a>
                     </div>
 
                     <!-- Fila 4: Descripción (Ancho completo) -->
@@ -115,12 +101,12 @@
                 </div>
             </div>
 
-            <!-- Footer con acción Cerrar alineada a la derecha -->
-            <div class="modal-footer d-flex justify-content-end align-items-center gap-2 px-4 py-3 bg-white border-top"
-                style="border-top-color: #F1F5F9 !important;">
-                <button type="button" class="btn-secondary-modern" data-bs-dismiss="modal">
-                    <i class="fas fa-times me-1"></i>
-                    <span>Cerrar</span>
+            <div class="modal-footer-show py-3 px-4 d-flex justify-content-between align-items-center border-top" style="background: #f8fafc;">
+                <a href="{{ route('admin.pensums.malla', $pensum) }}" class="btn btn-primary btn-sm px-3" style="border-radius: 8px; font-weight: 600;">
+                    <i class="fas fa-layer-group mr-1 me-1"></i> Ir a la Malla Curricular
+                </a>
+                <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal" style="border-radius: 8px; font-weight: 600;">
+                    Cerrar
                 </button>
             </div>
 

@@ -25,6 +25,14 @@ Route::middleware('permission:malla_curricular.gestionar')->group(function () {
     Route::resource('malla-curricular', MallaCurricularController::class)->except(['index', 'show']);
 });
 
+// Maestro J2b: Vista de Malla de un Pensum específico (acceso solo desde Pensum)
+Route::middleware('permission:malla_curricular.ver')->group(function () {
+    Route::get('pensums/{pensum}/malla', [MallaCurricularController::class, 'showMalla'])->name('pensums.malla');
+});
+Route::middleware('permission:malla_curricular.gestionar')->group(function () {
+    Route::post('pensums/{pensum}/malla/store-area', [MallaCurricularController::class, 'storeAreaFormacion'])->name('pensums.malla.storeArea');
+});
+
 // Maestro J3: Reglas de Conversión entre Pensums
 Route::middleware('permission:conversion_reglas.ver')->group(function () {
     Route::get('conversion-reglas', [ConversionReglaController::class, 'index'])->name('conversion-reglas.index');

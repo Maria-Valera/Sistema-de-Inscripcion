@@ -27,23 +27,35 @@
                 @csrf
                 @method('PUT')
 
-                <div class="modal-body p-4" style="background-color: #FFFFFF;">
-
-                    <!-- Fila 1: 3 columnas (Pensum, Nivel Académico, Área de Formación) -->
-                    <div class="mb-3" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;">
-                        <div class="floating-group mb-0">
-                            <label for="pensum_id_{{ $malla->id }}">Plan de Estudio (Pensum) *</label>
-                            <select name="pensum_id" id="pensum_id_{{ $malla->id }}" class="form-select @error('pensum_id') is-invalid @enderror" placeholder=" " required>
-                                @foreach($pensums as $p)
-                                    <option value="{{ $p->id }}" {{ old('pensum_id', $malla->pensum_id) == $p->id ? 'selected' : '' }}>
-                                        {{ $p->codigo }} - {{ $p->nombre }}
-                                    </option>
-                                @endforeach
-                            </select>
-                            <small class="text-muted" style="font-size: 11px;">Plan curricular oficial.</small>
-                            @error('pensum_id')
-                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
-                            @enderror
+                <div class="modal-body-edit p-4" style="max-height: calc(85vh - 140px); overflow-y: auto; flex: 1 1 auto;">
+                    <div class="row g-3">
+                        {{-- Pensum / Plan de Estudio --}}
+                        <div class="col-md-6 form-group-modern mb-3">
+                            <label for="pensum_id_{{ $malla->id }}" class="form-label-modern d-flex align-items-center mb-1">
+                                <i class="fas fa-graduation-cap text-warning mr-2 me-2"></i>
+                                <span class="fw-bold font-weight-bold">Plan de Estudio (Pensum)</span>
+                                <span class="text-danger ml-1 ms-1">*</span>
+                            </label>
+                            @if(isset($lockedPensum) && $lockedPensum)
+                                <input type="hidden" name="pensum_id" value="{{ $malla->pensum_id }}">
+                                <input type="hidden" name="_redirect_to" value="{{ route('admin.pensums.malla', $lockedPensum) }}">
+                                <div class="form-control" style="height: 46px; border-radius: 10px; background: #f1f5f9; display: flex; align-items: center; padding: 0 1rem; color: #64748b; cursor: not-allowed;">
+                                    <i class="fas fa-lock text-muted mr-2 me-2" style="font-size: 0.8rem;"></i>
+                                    {{ $malla->pensum->codigo ?? '' }} — {{ $malla->pensum->nombre ?? '' }}
+                                </div>
+                                <small class="text-muted">El plan de estudio está fijo en esta vista.</small>
+                            @else
+                                <select name="pensum_id" id="pensum_id_{{ $malla->id }}" class="form-select @error('pensum_id') is-invalid @enderror" required style="height: 46px; border-radius: 10px; color: #0f172a !important; background-color: #ffffff !important;">
+                                    @foreach($pensums as $p)
+                                        <option value="{{ $p->id }}" {{ old('pensum_id', $malla->pensum_id) == $p->id ? 'selected' : '' }} style="color: #0f172a !important;">
+                                            {{ $p->codigo }} - {{ $p->nombre }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('pensum_id')
+                                    <div class="text-danger small mt-1">{{ $message }}</div>
+                                @enderror
+                            @endif
                         </div>
 
                         <div class="floating-group mb-0">

@@ -31,18 +31,25 @@
                     <div class="mb-3" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;">
                         <div class="floating-group mb-0">
                             <label for="pensum_id">Plan de Estudio (Pensum) *</label>
-                            <select name="pensum_id" id="pensum_id" class="form-select @error('pensum_id') is-invalid @enderror" placeholder=" " required>
-                                <option value="">Seleccione el plan...</option>
-                                @foreach($pensums as $p)
-                                    <option value="{{ $p->id }}" {{ old('pensum_id', $pensumId) == $p->id ? 'selected' : '' }}>
-                                        {{ $p->codigo }} - {{ $p->nombre }} {{ $p->es_vigente ? '(Vigente)' : '' }}
-                                    </option>
-                                @endforeach
-                            </select>
-                            <small class="text-muted" style="font-size: 11px;">Plan curricular oficial.</small>
-                            @error('pensum_id')
-                                <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
-                            @enderror
+                            @if(isset($lockedPensum) && $lockedPensum)
+                                <input type="hidden" name="pensum_id" value="{{ $lockedPensum->id }}">
+                                <input type="hidden" name="_redirect_to" value="{{ route('admin.pensums.malla', $lockedPensum) }}">
+                                <input type="text" class="form-control" value="{{ $lockedPensum->codigo }} - {{ $lockedPensum->nombre }}" readonly style="background-color: #f1f5f9; cursor: not-allowed;">
+                                <small class="text-muted" style="font-size: 11px;">Plan curricular fijo en esta vista.</small>
+                            @else
+                                <select name="pensum_id" id="pensum_id" class="form-select @error('pensum_id') is-invalid @enderror" placeholder=" " required>
+                                    <option value="">Seleccione el plan...</option>
+                                    @foreach($pensums ?? [] as $p)
+                                        <option value="{{ $p->id }}" {{ old('pensum_id', $pensumId ?? null) == $p->id ? 'selected' : '' }}>
+                                            {{ $p->codigo }} - {{ $p->nombre }} {{ $p->es_vigente ? '(Vigente)' : '' }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                <small class="text-muted" style="font-size: 11px;">Plan curricular oficial.</small>
+                                @error('pensum_id')
+                                    <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
+                                @enderror
+                            @endif
                         </div>
 
                         <div class="floating-group mb-0">
@@ -71,7 +78,17 @@
                                     </option>
                                 @endforeach
                             </select>
-                            <small class="text-muted" style="font-size: 11px;">Asignatura a impartir.</small>
+                            <div class="d-flex justify-content-between align-items-center mt-1">
+                                <small class="text-muted" style="font-size: 11px;">Asignatura a impartir.</small>
+                                @if(isset($lockedPensum) && $lockedPensum)
+                                    <button type="button"
+                                            class="btn btn-outline-success btn-sm py-0 px-2"
+                                            onclick="bootstrap.Modal.getInstance(document.getElementById('modalCrearMalla')).hide(); setTimeout(function(){ new bootstrap.Modal(document.getElementById('modalCrearAreaFormacionDesdeMalla')).show(); }, 350);"
+                                            style="font-size: 11px; border-radius: 6px;">
+                                        <i class="fas fa-plus me-1"></i> Nueva Área
+                                    </button>
+                                @endif
+                            </div>
                             @error('area_formacion_id')
                                 <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                             @enderror

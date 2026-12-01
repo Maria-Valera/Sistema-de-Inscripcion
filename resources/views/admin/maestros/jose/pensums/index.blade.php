@@ -408,12 +408,13 @@
                                         @endif
                                     </td>
                                     <td>
-                                        <a href="{{ route('admin.malla-curricular.index', ['pensum_id' => $pensum->id]) }}"
-                                           class="btn-pill-modern"
-                                           title="Ver Malla Curricular del Plan {{ $pensum->codigo }}">
-                                            <i class="fas fa-layer-group text-primary" style="font-size: 0.8rem;"></i>
-                                            <span>{{ $pensum->mallas_count }} mat.</span>
-                                            <i class="fas fa-chevron-right text-muted" style="font-size: 0.65rem;"></i>
+                                        <a href="{{ route('admin.pensums.malla', $pensum) }}"
+                                           class="badge-count text-decoration-none shadow-sm"
+                                           title="Ver Malla Curricular del Plan {{ $pensum->codigo }}"
+                                           style="color: #0f172a !important; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; transition: all 0.2s ease;">
+                                            <i class="fas fa-layer-group text-primary"></i>
+                                            <strong style="color: #0f172a !important;">{{ $pensum->mallas_count }} mat.</strong>
+                                            <i class="fas fa-chevron-right text-muted" style="font-size: 0.75rem;"></i>
                                         </a>
                                     </td>
                                     <td>
@@ -445,7 +446,7 @@
                                                 <ul class="dropdown-menu dropdown-menu-end shadow-sm">
                                                     <li>
                                                         <a class="dropdown-item d-flex align-items-center text-primary"
-                                                           href="{{ route('admin.malla-curricular.index', ['pensum_id' => $pensum->id]) }}"
+                                                            href="{{ route('admin.pensums.malla', $pensum) }}"
                                                            title="Ver Malla Curricular">
                                                             <i class="fas fa-layer-group me-2 mr-2"></i>
                                                             Ver Malla Curricular

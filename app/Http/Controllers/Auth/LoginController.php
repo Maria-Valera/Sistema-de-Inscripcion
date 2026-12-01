@@ -84,7 +84,7 @@ class LoginController extends Controller
     {
         // Regenerar sesión para evitar session fixation
         $request->session()->regenerate();
-        
+
         $user->forceFill(['ultimo_acceso_at' => now()])->save();
 
         Auditoria::registrar(
@@ -95,10 +95,13 @@ class LoginController extends Controller
             'Inicio de sesión correcto'
         );
 
-        // Seleccionar automáticamente el año escolar activo o extendido por defecto
+                // Seleccionar automáticamente el año escolar activo o extendido por defecto
         $anioActivo = \App\Models\AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->first();
         if ($anioActivo) {
             session(['anio_escolar_id' => (int) $anioActivo->id]);
+        } elseif ($user->hasRole('Admin')) {
+            // Si no hay año activo (ej: seeder de años inactivos) y es Admin, ir directo al asistente
+            return redirect()->route('admin.asistente.anio');
         }
 
         return redirect($user->rutaDashboard());

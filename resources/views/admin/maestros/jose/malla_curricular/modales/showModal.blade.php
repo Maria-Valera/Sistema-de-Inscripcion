@@ -82,27 +82,13 @@
                         </div>
                     </div>
 
-                    <!-- Fila 4: Nota Aprobatoria, Componente y Posición en Boletín -->
-                    <div class="col-md-4 pt-2" style="border-top: 1px solid #F1F5F9;">
-                        <label class="d-block text-uppercase" style="font-size: 11px; font-weight: 600; color: #64748B; letter-spacing: 0.5px; margin-bottom: 4px;">NOTA APROBATORIA</label>
-                        <div style="font-size: 14px; font-weight: 600; color: #065F46;">
-                            <i class="fas fa-check-circle me-1" style="color: #059669;"></i>
-                            {{ number_format($malla->nota_aprobatoria, 2) }} pts
-                        </div>
-                    </div>
-                    <div class="col-md-4 pt-2" style="border-top: 1px solid #F1F5F9;">
-                        <label class="d-block text-uppercase" style="font-size: 11px; font-weight: 600; color: #64748B; letter-spacing: 0.5px; margin-bottom: 4px;">COMPONENTE</label>
-                        <div style="font-size: 14px; font-weight: 600; color: #1E293B;">
-                            {{ $malla->componente ?: 'Formación General' }}
-                        </div>
-                    </div>
-                    <div class="col-md-4 pt-2" style="border-top: 1px solid #F1F5F9;">
-                        <label class="d-block text-uppercase" style="font-size: 11px; font-weight: 600; color: #64748B; letter-spacing: 0.5px; margin-bottom: 4px;">POSICIÓN EN BOLETÍN</label>
-                        <div>
-                            <span class="badge" style="background-color: #F1F5F9; color: #334155; border: 1px solid #CBD5E1; font-weight: 600; padding: 4px 12px; border-radius: 50px; font-size: 12px;">
-                                N° {{ $malla->orden }}
-                            </span>
-                        </div>
+                    <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2 border-bottom">
+                        <span class="text-muted"><i class="fas fa-check-circle mr-2 me-2 text-primary"></i> Nota Aprobatoria:</span>
+                        @if($malla->escala === 'literal')
+                            <span class="font-weight-bold fw-bold text-success">C (Literal)</span>
+                        @else
+                            <span class="font-weight-bold fw-bold text-success">{{ number_format($malla->nota_aprobatoria, 2) }} pts</span>
+                        @endif
                     </div>
 
                     <!-- Fila 5: Estado -->
