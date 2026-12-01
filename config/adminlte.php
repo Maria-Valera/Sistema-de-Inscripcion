@@ -328,6 +328,7 @@ return [
             ],
         ],
 
+        /*
         ['header' => 'ASISTENCIA'],
 
         [
@@ -349,6 +350,7 @@ return [
                 ],
             ],
         ],
+        */
         // ================== EVALUACIÓN ==================
 
         ['header' => 'INFORMACION ACADÉMICA'],
@@ -430,6 +432,7 @@ return [
                     'can'  => 'grados.ver',
                 ],
 
+                /*
                 [
                     'text' => 'Bloques Horarios',
                     'url' => 'admin/horario/configuracion',
@@ -445,6 +448,7 @@ return [
                     'active' => ['admin/permisos_reposos', 'admin/permisos_reposos/*'],
                     'can'  => 'permisos_reposos.ver',
                 ],
+                */
 
                 [
                     'text' => 'Aulas',
@@ -584,8 +588,9 @@ return [
         ],
 
         // ============================================================
-        //  PORTAL DEL REPRESENTANTE / PERSONAL
+        //  PORTAL DEL REPRESENTANTE / PERSONAL (Oculto en menú)
         // ============================================================
+        /*
         ['header' => 'PORTAL DEL REPRESENTANTE'],
 
         [
@@ -600,6 +605,7 @@ return [
             'icon' => 'fas fa-graduation-cap',
             'can'  => ['portal_prosecucion.registrar', 'portal_prosecucion.ver_planilla'],
         ],
+        */
 
         // ============================================================
         //  ADMINISTRACIÓN Y SEGURIDAD

@@ -1,228 +1,117 @@
 @extends('adminlte::page')
 
+@section('title', 'Portal del Representante')
+
 @section('css')
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/design-system.css') }}?v={{ @filemtime(public_path('css/design-system.css')) }}">
     <style>
-        .portal-container {
-            padding: 1.5rem;
-            background: var(--gray-50);
-            min-height: calc(100vh - 200px);
+        .hero-header-modern {
+            background: linear-gradient(135deg, #4A6FC1 0%, #3B5BA5 100%) !important;
+            border: none !important;
+            border-radius: 14px !important;
+            box-shadow: 0 4px 14px rgba(74, 111, 193, 0.25) !important;
+            padding: 1.5rem 1.75rem !important;
+            margin-bottom: 1.5rem !important;
+            color: #FFFFFF !important;
         }
-
-        .portal-header {
-            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-            color: white;
-            padding: 2.5rem;
-            border-radius: var(--radius-lg);
-            margin-bottom: 2rem;
-            box-shadow: var(--shadow-xl);
-            position: relative;
-            overflow: hidden;
+        .hero-header-modern .icon-wrapper {
+            width: 50px;
+            height: 50px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.2) !important;
+            color: #FFFFFF !important;
+            border: 1px solid rgba(255, 255, 255, 0.25) !important;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            flex-shrink: 0;
         }
-
-        .portal-header::before {
-            content: '';
-            position: absolute;
-            top: -50%;
-            right: -10%;
-            width: 300px;
-            height: 300px;
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 50%;
+        .hero-header-modern .title-main {
+            color: #FFFFFF !important;
+            font-size: 1.5rem !important;
+            font-weight: 700 !important;
+            margin: 0 !important;
+            line-height: 1.25 !important;
         }
-
-        .portal-content {
-            position: relative;
-            z-index: 1;
+        .hero-header-modern .title-subtitle {
+            color: rgba(255, 255, 255, 0.9) !important;
+            font-size: 0.92rem !important;
+            margin: 0.25rem 0 0 0 !important;
         }
-
-        .portal-title {
-            font-size: 2rem;
-            font-weight: 700;
-            margin-bottom: 0.5rem;
-        }
-
-        .portal-subtitle {
-            font-size: 1.1rem;
-            opacity: 0.9;
-        }
-
-        .features-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-            gap: 2rem;
-            margin-bottom: 2rem;
-        }
-
-        .feature-card {
-            background: white;
-            border-radius: var(--radius-lg);
+        .portal-card-modern {
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 16px;
             padding: 2rem;
-            box-shadow: var(--shadow-md);
-            transition: all 0.3s ease;
-            text-align: center;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+            transition: all 0.2s ease;
             text-decoration: none;
             color: inherit;
             display: flex;
             flex-direction: column;
-            align-items: center;
-            border: 2px solid transparent;
+            align-items: flex-start;
+            max-width: 520px;
         }
-
-        .feature-card:hover {
-            transform: translateY(-5px);
-            box-shadow: var(--shadow-xl);
-            border-color: var(--primary-light);
+        .portal-card-modern:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 24px rgba(74, 111, 193, 0.12);
+            border-color: #BFDBFE;
             text-decoration: none;
             color: inherit;
         }
-
-        .feature-icon-wrapper {
-            width: 80px;
-            height: 80px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 2.5rem;
-            margin-bottom: 1.5rem;
-            box-shadow: var(--shadow-md);
-        }
-
-        .feature-icon-wrapper.prosecucion {
-            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
-            color: white;
-        }
-
-        .feature-icon-wrapper.carnet {
-            background: linear-gradient(135deg, var(--success), #059669);
-            color: white;
-        }
-
-        .feature-title {
-            font-size: 1.5rem;
-            font-weight: 700;
-            color: var(--gray-900);
-            margin-bottom: 0.75rem;
-        }
-
-        .feature-desc {
-            font-size: 0.95rem;
-            color: var(--gray-500);
-            line-height: 1.5;
-            margin-bottom: 1.5rem;
-        }
-
-        .feature-btn {
+        .portal-card-icon {
+            width: 56px;
+            height: 56px;
+            border-radius: 14px;
+            background-color: #EFF6FF;
+            color: #4A6FC1;
             display: inline-flex;
             align-items: center;
-            gap: 0.5rem;
-            padding: 0.6rem 1.5rem;
-            border-radius: var(--radius);
-            font-weight: 600;
-            font-size: 0.9rem;
-            transition: all 0.2s ease;
-        }
-
-        .feature-btn.prosecucion {
-            background: var(--primary);
-            color: white;
-        }
-
-        .feature-btn.prosecucion:hover {
-            background: var(--primary-dark);
-        }
-
-        .feature-btn.carnet {
-            background: var(--success);
-            color: white;
-        }
-
-        .feature-btn.carnet:hover {
-            background: #059669;
-        }
-
-        @media (max-width: 576px) {
-            .portal-container {
-                padding: 0.75rem;
-            }
-
-            .portal-header {
-                padding: 1.5rem 1rem;
-                margin-bottom: 1.25rem;
-            }
-
-            .portal-title {
-                font-size: 1.35rem;
-            }
-
-            .portal-subtitle {
-                font-size: 0.9rem;
-            }
-
-            .features-grid {
-                grid-template-columns: 1fr;
-                gap: 1.25rem;
-            }
-
-            .feature-card {
-                padding: 1.25rem 1rem;
-            }
+            justify-content: center;
+            font-size: 1.5rem;
+            margin-bottom: 1.25rem;
         }
     </style>
 @stop
 
-@section('title', 'Portal del Representante')
-
 @section('content_header')
-    <div class="content-header-modern" style="padding: 1rem 2rem 0; margin-bottom: -1rem; background: transparent; box-shadow: none;">
-        <nav aria-label="breadcrumb">
-            <ol class="breadcrumb" style="background: transparent; padding: 0; margin: 0; font-size: 0.85rem;">
-                <li class="breadcrumb-item active" aria-current="page" style="color: var(--gray-700); font-weight: 700;">
-                    <i class="fas fa-home me-1"></i> Inicio
-                </li>
-            </ol>
-        </nav>
+    <div class="content-header-modern hero-header-modern">
+        <div class="header-content d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div class="header-title d-flex align-items-center gap-3">
+                <div class="icon-wrapper">
+                    <i class="fas fa-user-shield"></i>
+                </div>
+                <div>
+                    <h1 class="title-main">¡Bienvenido al Portal del Representante!</h1>
+                    <p class="title-subtitle">Gestión simplificada para la inscripción y prosecución de sus representados</p>
+                </div>
+            </div>
+        </div>
     </div>
 @stop
 
 @section('content')
-<div class="portal-container">
-    <div class="portal-header">
-        <div class="portal-content">
-            <h1 class="portal-title">¡Bienvenido al Portal del Representante! 👋</h1>
-            <p class="portal-subtitle">Gestión simplificada para la inscripción y credenciales de sus representados</p>
+    <div class="main-container">
+        <div class="row g-4">
+            <div class="col-12 col-md-6 col-lg-5">
+                <a href="{{ route('portal-representante.prosecucion.index') }}" class="portal-card-modern h-100">
+                    <div class="portal-card-icon">
+                        <i class="fas fa-sync-alt"></i>
+                    </div>
+                    <h3 class="fw-bold mb-2" style="font-size: 1.25rem; color: #1E293B;">
+                        Inscripción por Prosecución
+                    </h3>
+                    <p class="text-muted mb-4" style="font-size: 0.92rem; line-height: 1.6;">
+                        Realice el proceso de inscripción y reinscripción para el año escolar activo de sus representados que ya forman parte de la institución.
+                    </p>
+                    <span class="btn-primary-modern mt-auto">
+                        <span>Acceder</span>
+                        <i class="fas fa-arrow-right ms-1"></i>
+                    </span>
+                </a>
+            </div>
         </div>
     </div>
-
-    <div class="features-grid">
-        <!-- Tarjeta Inscripción por Prosecución -->
-        <a href="{{ route('portal-representante.prosecucion.index') }}" class="feature-card">
-            <div class="feature-icon-wrapper prosecucion">
-                <i class="fas fa-sync-alt"></i>
-            </div>
-            <h3 class="feature-title">Inscripción por Prosecución</h3>
-            <p class="feature-desc">
-                Realice el proceso de inscripción y reinscripción para el año escolar activo de sus representados que ya forman parte de la institución.
-            </p>
-            <span class="feature-btn prosecucion">
-                Acceder <i class="fas fa-arrow-right"></i>
-            </span>
-        </a>
-
-        <!-- Tarjeta Carnet Estudiantil -->
-        <a href="{{ route('portal-representante.carnet.index') }}" class="feature-card">
-            <div class="feature-icon-wrapper carnet">
-                <i class="fas fa-id-card"></i>
-            </div>
-            <h3 class="feature-title">Carnet Estudiantil</h3>
-            <p class="feature-desc">
-                Consulte, visualice y descargue el carnet de identificación escolar oficial para cada uno de sus hijos o representados.
-            </p>
-            <span class="feature-btn carnet">
-                Acceder <i class="fas fa-arrow-right"></i>
-            </span>
-        </a>
-    </div>
-</div>
 @stop
