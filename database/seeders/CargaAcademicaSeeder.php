@@ -334,6 +334,19 @@ class CargaAcademicaSeeder extends Seeder
         $totalCargasCreadas = 0;
 
         foreach ($targetYears as $anioItem) {
+            $calendarioAnio = CalendarioAcademico::firstOrCreate(
+                ['anio_escolar_id' => $anioItem->id],
+                [
+                    'estado' => 'confirmado',
+                    'fecha_confirmacion' => now(),
+                ]
+            );
+
+            // Limpiar cargas académicas previas de áreas en este calendario para evitar docentes sobrecargados
+            CargaAcademica::where('calendario_academico_id', $calendarioAnio->id)
+                ->whereNull('grupo_estable_id')
+                ->delete();
+
             $docentesPorArea = [];
             foreach ($docentesPlantilla as $p) {
                 $docentesPorArea[$p['area_id']][] = [
