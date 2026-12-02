@@ -1,5 +1,5 @@
-<div>
-    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(2px);">
+<div x-data="{ open: true }">
+    <div class="modal fade show" x-show="open" :class="{ 'd-block': open }" tabindex="-1" style="background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(2px);">
         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable" style="max-width: 950px; width: 100%;">
             <div class="modal-content modal-modern shadow-lg" style="border: 1px solid #E2E8F0 !important; border-radius: 14px !important; overflow: hidden !important;">
                 
@@ -14,7 +14,7 @@
                             <p class="m-0 text-muted" style="font-size: 0.82rem;">Usuario: <strong class="text-dark">{{ $usuarioNombre }}</strong></p>
                         </div>
                     </div>
-                    <button type="button" class="btn-close" wire:click="cerrarModal" aria-label="Close" style="font-size: 0.85rem; box-shadow: none;"></button>
+                    <button type="button" class="btn-close" x-on:click="open = false; $wire.$parent.cerrarModalPermisos()" aria-label="Close" style="font-size: 0.85rem; box-shadow: none;"></button>
                 </div>
 
                 {{-- Cuerpo del modal: 100% ancho, columna vertical limpia --}}
@@ -89,7 +89,7 @@
                                     <div class="p-3 bg-white" style="border-top: 1px solid #E2E8F0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;">
                                         @foreach ($permisosDelModulo as $permiso)
                                             @php
-                                                $esDeRol = in_array($permiso, $permisosPorRol);
+                                                $esDeRol = isset($permisosPorRolSet[$permiso]);
                                                 $partes = explode('.', $permiso);
                                                 $accionRaw = end($partes);
                                                 $nombresAcciones = [
@@ -144,7 +144,7 @@
                 </div>
 
                 <div class="modal-footer d-flex justify-content-end gap-2 p-3 px-4 border-top" style="background-color: #FFFFFF !important; border-top: 1px solid #E2E8F0 !important;">
-                    <button type="button" class="btn-secondary-modern" wire:click="cerrarModal">
+                    <button type="button" class="btn-secondary-modern" x-on:click="open = false; $wire.$parent.cerrarModalPermisos()">
                         Cancelar
                     </button>
                     <button type="button" class="btn-primary-modern" wire:click="guardarPermisos" wire:loading.attr="disabled" wire:target="guardarPermisos">
