@@ -539,15 +539,59 @@ class HorarioController extends Controller
 
         $aulas = $aulasNoRegulares->concat($aulasRegularesAsignadas);
 
-        //carga docentes activos con sus areas y secciones (priorizando cargasAcademicas)
-        $docentesCollection = Docente::with(['persona', 'cargasAcademicas.areaFormacion', 'cargasAcademicas.gradoSeccion.seccion'])
+        //carga docentes activos con sus areas y secciones del año escolar activo (priorizando cargasAcademicas)
+        $anioId = $anioEscolarActivo->id;
+        $docentesCollection = Docente::with([
+                'persona',
+                'cargasAcademicas' => fn($q) => $q
+                    ->whereHas('calendarioAcademico', fn($cal) => $cal->where('anio_escolar_id', $anioId))
+                    ->with(['areaFormacion', 'gradoSeccion.seccion']),
+            ])
             ->where('status', true)
             ->whereHas('persona', function($query) {
                 $query->where('status', true);
             })
             ->get();
 
-        $docentes = $docentesCollection->map(function($docente) {
+        // Precargar fallback histórico en bloque (máx 2 queries) solo para docentes sin cargas académicas
+        $docentesSinCargasIds = $docentesCollection
+            ->filter(fn($d) => !$d->cargasAcademicas || $d->cargasAcademicas->isEmpty())
+            ->pluck('id')
+            ->all();
+
+        $areasHistoricasPorDocente = collect();
+        $seccionesHistoricasPorDocente = collect();
+
+        if (!empty($docentesSinCargasIds)) {
+            $areasHistoricasPorDocente = DB::table('detalle_docente_estudios as dde')
+                ->join('docente_area_grados as dag', 'dde.id', '=', 'dag.docente_estudio_realizado_id')
+                ->join('area_estudio_realizados as aer', 'dag.area_estudio_realizado_id', '=', 'aer.id')
+                ->join('area_formacions as af', 'aer.area_formacion_id', '=', 'af.id')
+                ->whereIn('dde.docente_id', $docentesSinCargasIds)
+                ->where('dde.status', true)
+                ->where('dag.status', true)
+                ->where('af.status', true)
+                ->select('dde.docente_id', 'af.nombre_area_formacion')
+                ->distinct()
+                ->get()
+                ->groupBy('docente_id')
+                ->map(fn($rows) => $rows->pluck('nombre_area_formacion')->all());
+
+            $seccionesHistoricasPorDocente = DB::table('detalle_docente_estudios as dde')
+                ->join('docente_area_grados as dag', 'dde.id', '=', 'dag.docente_estudio_realizado_id')
+                ->join('seccions as s', 'dag.seccion_id', '=', 's.id')
+                ->whereIn('dde.docente_id', $docentesSinCargasIds)
+                ->where('dde.status', true)
+                ->where('dag.status', true)
+                ->where('s.status', true)
+                ->select('dde.docente_id', 's.id', 's.nombre')
+                ->distinct()
+                ->get()
+                ->groupBy('docente_id')
+                ->map(fn($rows) => $rows->map(fn($r) => (object) ['id' => $r->id, 'nombre' => $r->nombre])->all());
+        }
+
+        $docentes = $docentesCollection->map(function($docente) use ($areasHistoricasPorDocente, $seccionesHistoricasPorDocente) {
             $cargas = $docente->cargasAcademicas;
 
             if ($cargas && $cargas->isNotEmpty()) {
@@ -565,33 +609,8 @@ class HorarioController extends Controller
                     ] : null;
                 })->filter()->unique('id')->values()->all();
             } else {
-                // Fallback histórico para registros sin cargas académicas migradas
-                $areas = DB::table('docentes as d')
-                    ->join('detalle_docente_estudios as dde', 'd.id', '=', 'dde.docente_id')
-                    ->join('docente_area_grados as dag', 'dde.id', '=', 'dag.docente_estudio_realizado_id')
-                    ->join('area_estudio_realizados as aer', 'dag.area_estudio_realizado_id', '=', 'aer.id')
-                    ->join('area_formacions as af', 'aer.area_formacion_id', '=', 'af.id')
-                    ->where('d.id', $docente->id)
-                    ->where('dde.status', true)
-                    ->where('dag.status', true)
-                    ->where('af.status', true)
-                    ->pluck('af.nombre_area_formacion')
-                    ->toArray();
-
-                $secciones = DB::table('docente_area_grados as dag')
-                    ->join('seccions as s', 'dag.seccion_id', '=', 's.id')
-                    ->whereIn('dag.docente_estudio_realizado_id', function($query) use ($docente) {
-                        $query->select('dde.id')
-                            ->from('detalle_docente_estudios as dde')
-                            ->where('dde.docente_id', $docente->id)
-                            ->where('dde.status', true);
-                    })
-                    ->where('dag.status', true)
-                    ->where('s.status', true)
-                    ->select('s.id', 's.nombre')
-                    ->distinct()
-                    ->get()
-                    ->toArray();
+                $areas = $areasHistoricasPorDocente->get($docente->id, []);
+                $secciones = $seccionesHistoricasPorDocente->get($docente->id, []);
             }
 
             $rawNombre = preg_replace('/\s+/', ' ', trim($docente->nombre_completo));

@@ -328,6 +328,7 @@ return [
             ],
         ],
 
+        /*
         ['header' => 'ASISTENCIA'],
 
         [
@@ -349,6 +350,7 @@ return [
                 ],
             ],
         ],
+        */
         // ================== EVALUACIÓN ==================
 
         ['header' => 'INFORMACION ACADÉMICA'],
@@ -430,6 +432,7 @@ return [
                     'can'  => 'grados.ver',
                 ],
 
+                /*
                 [
                     'text' => 'Bloques Horarios',
                     'url' => 'admin/horario/configuracion',
@@ -445,6 +448,7 @@ return [
                     'active' => ['admin/permisos_reposos', 'admin/permisos_reposos/*'],
                     'can'  => 'permisos_reposos.ver',
                 ],
+                */
 
                 [
                     'text' => 'Aulas',
@@ -584,8 +588,9 @@ return [
         ],
 
         // ============================================================
-        //  PORTAL DEL REPRESENTANTE / PERSONAL
+        //  PORTAL DEL REPRESENTANTE / PERSONAL (Oculto en menú)
         // ============================================================
+        /*
         ['header' => 'PORTAL DEL REPRESENTANTE'],
 
         [
@@ -600,6 +605,7 @@ return [
             'icon' => 'fas fa-graduation-cap',
             'can'  => ['portal_prosecucion.registrar', 'portal_prosecucion.ver_planilla'],
         ],
+        */
 
         // ============================================================
         //  ADMINISTRACIÓN Y SEGURIDAD
@@ -677,12 +683,12 @@ return [
                 [
                     'type' => 'js',
                     'asset' => false,
-                    'location' => '//cdnjs.cloudflare.com/ajax/libs/select2/4.0.3/js/select2.min.js',
+                    'location' => 'https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.3/js/select2.min.js',
                 ],
                 [
                     'type' => 'css',
                     'asset' => false,
-                    'location' => '//cdnjs.cloudflare.com/ajax/libs/select2/4.0.3/css/select2.css',
+                    'location' => 'https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.3/css/select2.css',
                 ],
             ],
         ],
@@ -692,7 +698,7 @@ return [
                 [
                     'type' => 'js',
                     'asset' => false,
-                    'location' => '//cdnjs.cloudflare.com/ajax/libs/Chart.js/2.7.0/Chart.bundle.min.js',
+                    'location' => 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.7.0/Chart.bundle.min.js',
                 ],
             ],
         ],
@@ -702,7 +708,7 @@ return [
                 [
                     'type' => 'js',
                     'asset' => false,
-                    'location' => '//cdn.jsdelivr.net/npm/sweetalert2@8',
+                    'location' => 'https://cdn.jsdelivr.net/npm/sweetalert2@8',
                 ],
             ],
         ],
@@ -712,23 +718,18 @@ return [
                 [
                     'type' => 'css',
                     'asset' => false,
-                    'location' => '//cdnjs.cloudflare.com/ajax/libs/pace/1.0.2/themes/blue/pace-theme-center-radar.min.css',
+                    'location' => 'https://cdnjs.cloudflare.com/ajax/libs/pace/1.0.2/themes/blue/pace-theme-center-radar.min.css',
                 ],
                 [
                     'type' => 'js',
                     'asset' => false,
-                    'location' => '//cdnjs.cloudflare.com/ajax/libs/pace/1.0.2/pace.min.js',
+                    'location' => 'https://cdnjs.cloudflare.com/ajax/libs/pace/1.0.2/pace.min.js',
                 ],
             ],
         ],
         'bootstrap' => [
             'active' => true,
             'files' => [
-                [
-                    'type' => 'js',
-                    'asset' => false,
-                    'location' => 'https://code.jquery.com/jquery-3.6.0.min.js',
-                ],
                 [
                     'type' => 'css',
                     'asset' => false,
@@ -737,17 +738,17 @@ return [
                 [
                     'type' => 'js',
                     'asset' => false,
-                    'location' => '//cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js',
+                    'location' => 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js',
                 ],
                 [
                     'type' => 'css',
                     'asset' => false,
-                    'location' => '//cdn.jsdelivr.net/npm/bootstrap-select@1.14.0-beta3/dist/css/bootstrap-select.min.css',
+                    'location' => 'https://cdn.jsdelivr.net/npm/bootstrap-select@1.14.0-beta3/dist/css/bootstrap-select.min.css',
                 ],
                 [
                     'type' => 'js',
                     'asset' => false,
-                    'location' => '//cdn.jsdelivr.net/npm/bootstrap-select@1.14.0-beta3/dist/js/bootstrap-select.min.js',
+                    'location' => 'https://cdn.jsdelivr.net/npm/bootstrap-select@1.14.0-beta3/dist/js/bootstrap-select.min.js',
                 ],
             ],
         ],
@@ -785,5 +786,5 @@ return [
     |--------------------------------------------------------------------------
     */
 
-    'livewire' => true,
+    'livewire' => false,
 ];

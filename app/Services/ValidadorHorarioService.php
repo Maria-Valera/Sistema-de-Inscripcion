@@ -99,6 +99,12 @@ class ValidadorHorarioService
 
         $posicionesTodas = AreaFormacionPosicion::all();
         $posicionesPorArea = $posicionesTodas->groupBy('area_formacion_id');
+        $posicionesIndex = [];
+        foreach ($posicionesTodas as $pos) {
+            $dVal = $pos->dia instanceof Dia ? $pos->dia->value : (int) $pos->dia;
+            $gKey = $pos->grado_id ?? 'null';
+            $posicionesIndex[$pos->area_formacion_id][$gKey][$dVal][(int) $pos->bloque] = $pos->tipo;
+        }
 
         foreach ($areasMap as $area) {
             $bloques = $area->bloques_semanales;
@@ -126,6 +132,8 @@ class ValidadorHorarioService
                         $gradosAEvaluar = collect([null]);
                     }
 
+                    $areaIdx = $posicionesIndex[$area->id] ?? [];
+
                     foreach ($gradosAEvaluar as $gId) {
                         $diasValidos = 0;
 
@@ -137,22 +145,10 @@ class ValidadorHorarioService
                                     continue;
                                 }
 
-                                $posRegla = null;
-                                if ($gId !== null) {
-                                    $posRegla = $posArea->first(function ($p) use ($gId, $dia, $bloque) {
-                                        $dVal = $p->dia instanceof Dia ? $p->dia->value : (int) $p->dia;
-                                        return $p->grado_id == $gId && $dVal === $dia && (int) $p->bloque === $bloque;
-                                    });
-                                }
+                                $tipoRegla = ($gId !== null ? ($areaIdx[$gId][$dia][$bloque] ?? null) : null)
+                                    ?? ($areaIdx['null'][$dia][$bloque] ?? null);
 
-                                if (!$posRegla) {
-                                    $posRegla = $posArea->first(function ($p) use ($dia, $bloque) {
-                                        $dVal = $p->dia instanceof Dia ? $p->dia->value : (int) $p->dia;
-                                        return $p->grado_id === null && $dVal === $dia && (int) $p->bloque === $bloque;
-                                    });
-                                }
-
-                                if (!$posRegla || $posRegla->tipo !== 'prohibido') {
+                                if ($tipoRegla !== 'prohibido') {
                                     $tieneBloqueLibre = true;
                                     break;
                                 }
@@ -411,8 +407,18 @@ class ValidadorHorarioService
             }
         }
 
+        if (!empty($demandaAulasEspeciales)) {
+            $conteosAulasPorTipo = Aula::whereIn('tipo_aula', array_keys($demandaAulasEspeciales))
+                ->where('status', true)
+                ->selectRaw('tipo_aula, COUNT(*) as total')
+                ->groupBy('tipo_aula')
+                ->pluck('total', 'tipo_aula');
+        } else {
+            $conteosAulasPorTipo = collect();
+        }
+
         foreach ($demandaAulasEspeciales as $tipoAula => $demanda) {
-            $aulasActivas = Aula::where('tipo_aula', $tipoAula)->where('status', true)->count();
+            $aulasActivas = (int) ($conteosAulasPorTipo->get($tipoAula, 0));
             $oferta = $bloquesDisponibles * $aulasActivas;
 
             if ($demanda > $oferta) {

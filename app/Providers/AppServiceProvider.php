@@ -49,5 +49,15 @@ class AppServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Blade::directive('fechaHora', function ($expression) {
             return "<?php echo !empty($expression) ? (\Carbon\Carbon::parse($expression)->format('d/m/Y H:i')) : '-'; ?>";
         });
-        }
+
+        \Illuminate\Auth\Notifications\VerifyEmail::toMailUsing(function (object $notifiable, string $url) {
+            return (new \Illuminate\Notifications\Messages\MailMessage)
+                ->subject('Verifica tu correo electrónico - Sistema de Inscripción')
+                ->greeting('¡Hola!')
+                ->line('Por favor haz clic en el botón de abajo para verificar tu dirección de correo electrónico.')
+                ->action('Verificar Correo Electrónico', $url)
+                ->line('Si no creaste una cuenta en el sistema, no es necesario realizar ninguna acción.')
+                ->salutation('Saludos, Sistema de Inscripción');
+        });
+    }
 }

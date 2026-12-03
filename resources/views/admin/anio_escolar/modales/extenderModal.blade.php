@@ -1,20 +1,23 @@
 <div class="modal fade" id="viewModalExtender{{ $datos->id }}" tabindex="-1"
     aria-labelledby="viewModalExtenderLabel{{ $datos->id }}" aria-hidden="true" data-cierre-actual="{{ $datos->cierre_anio_escolar }}">
     <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content modal-modern">
-            <div class="modal-header-edit">
-                <div class="modal-icon-edit">
-                    <i class="fas fa-calendar-plus"></i>
+        <div class="modal-content modal-modern shadow-lg" style="border: 1px solid #E2E8F0 !important; border-radius: 14px !important; overflow: hidden !important;">
+            <div class="modal-header d-flex align-items-center justify-content-between p-3 px-4 border-bottom" style="background-color: #FFFFFF !important; border-bottom: 1px solid #E2E8F0 !important;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-inline-flex align-items-center justify-content-center" style="width: 42px; height: 42px; min-width: 42px; border-radius: 10px; background-color: #EFF6FF !important; color: #4A6FC1 !important; font-size: 1.15rem; flex-shrink: 0;">
+                        <i class="fas fa-calendar-plus" style="color: #4A6FC1 !important;"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title m-0 fw-bold" id="viewModalExtenderLabel{{ $datos->id }}" style="color: #1E293B !important; font-size: 1.15rem;">
+                            Extender Calendario Escolar
+                        </h5>
+                        <p class="m-0 text-muted" style="font-size: 0.82rem;">Ampliar la fecha de cierre del período lectivo</p>
+                    </div>
                 </div>
-                <h5 class="modal-title-edit" id="viewModalExtenderLabel{{ $datos->id }}">
-                    Extender Calendario Escolar
-                </h5>
-                <button type="button" class="btn-close-modal" data-bs-dismiss="modal" aria-label="Close">
-                    <i class="fas fa-times"></i>
-                </button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" style="font-size: 0.85rem; box-shadow: none;"></button>
             </div>
 
-            <div class="modal-body-edit">
+            <div class="modal-body p-4" style="background: #ffffff;">
                 <form action="{{ route('admin.anio_escolar.modales.extender', $datos->id) }}" method="POST" id="formExtender{{ $datos->id }}">
                     @csrf
                     <input type="hidden" name="id" value="{{ $datos->id }}">
@@ -79,15 +82,13 @@
                     </div>
                     @endif
 
-                    <div class="modal-footer-edit">
-                        <div class="footer-buttons">
-                            <button type="button" class="btn-modal-cancel" data-bs-dismiss="modal">
-                                <i class="fas fa-times me-1"></i> Cancelar
-                            </button>
-                            <button type="submit" class="btn-modal-edit" id="btnGuardarExtension{{ $datos->id }}">
-                                <i class="fas fa-save me-1"></i> Guardar Extensión
-                            </button>
-                        </div>
+                    <div class="modal-footer d-flex justify-content-end gap-2 p-3 px-4 border-top mt-3" style="background-color: #FFFFFF !important; border-top: 1px solid #E2E8F0 !important; margin: 1rem -1.5rem -1.5rem -1.5rem;">
+                        <button type="button" class="btn-secondary-modern" data-bs-dismiss="modal">
+                            <i class="fas fa-times me-1"></i> Cancelar
+                        </button>
+                        <button type="submit" class="btn-primary-modern" id="btnGuardarExtension{{ $datos->id }}">
+                            <i class="fas fa-save me-1"></i> Guardar Extensión
+                        </button>
                     </div>
                 </form>
             </div>

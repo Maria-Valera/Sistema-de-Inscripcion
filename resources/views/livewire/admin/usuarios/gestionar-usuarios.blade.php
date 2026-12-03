@@ -1,5 +1,6 @@
-<div>
+<div x-data="{ modalCrear: $wire.entangle('modalCrearAbierto'), rolesCrear: $wire.entangle('roles_crear') }">
     <style>
+        [x-cloak] { display: none !important; }
         /* Estilos alineados con la identidad visual moderna y minimalista */
         .table-modern tbody td {
             padding-top: 0.9rem !important;
@@ -135,7 +136,7 @@
                     <p class="title-subtitle text-white m-0" style="color: rgba(255, 255, 255, 0.9) !important; font-size: 0.88rem; margin-top: 0.25rem !important;">Administración de cuentas, estados, contraseñas temporales y módulos extra</p>
                 </div>
             </div>
-            <button type="button" class="btn-hero-white border-0 d-inline-flex align-items-center gap-2" wire:click="abrirModalCrear">
+            <button type="button" class="btn-hero-white border-0 d-inline-flex align-items-center gap-2" x-on:click="modalCrear = true">
                 <i class="fas fa-plus"></i>
                 <span>Crear Usuario</span>
             </button>
@@ -343,8 +344,9 @@
 
                                 {{-- 5. Módulos Extra / Permisos Granulares (10%) --}}
                                 <td class="text-center text-nowrap" style="width: 10%;">
-                                    <button type="button" class="btn btn-sm btn-link text-decoration-none p-0 text-primary fw-medium" wire:click="abrirModalModulos({{ $u->id }})" title="Gestionar Permisos Granulares" style="font-size: 0.8rem;">
-                                        <i class="fas fa-sliders-h me-1"></i> Permisos
+                                    <button type="button" class="btn btn-sm btn-link text-decoration-none p-0 text-primary fw-medium" wire:click="abrirModalModulos({{ $u->id }})" wire:loading.attr="disabled" wire:target="abrirModalModulos({{ $u->id }})" title="Gestionar Permisos Granulares" style="font-size: 0.8rem;">
+                                        <span wire:loading.remove wire:target="abrirModalModulos({{ $u->id }})"><i class="fas fa-sliders-h me-1"></i> Permisos</span>
+                                        <span wire:loading wire:target="abrirModalModulos({{ $u->id }})"><i class="fas fa-spinner fa-spin me-1"></i> Cargando...</span>
                                     </button>
                                 </td>
 
@@ -495,25 +497,24 @@
         </div>
     @endif
 
-    {{-- MODAL CREAR USUARIO (Flujo Híbrido Moderno) --}}
-    @if ($modalCrearAbierto)
-        <div class="modal fade show d-block" tabindex="-1" style="background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(2px);">
-            <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg" style="max-width: 800px; width: 100%;">
-                <div class="modal-content modal-modern shadow-lg" style="border: 1px solid #E2E8F0 !important; border-radius: 14px !important; overflow: hidden !important;">
-                    
-                    {{-- Header limpio blanco con icono azul pastel a la izquierda --}}
-                    <div class="modal-header d-flex align-items-center justify-content-between p-3 px-4 border-bottom" style="background-color: #FFFFFF !important; border-bottom: 1px solid #E2E8F0 !important;">
-                        <div class="d-flex align-items-center gap-3">
-                            <div class="d-inline-flex align-items-center justify-content-center" style="width: 42px; height: 42px; min-width: 42px; border-radius: 10px; background-color: #EFF6FF !important; color: #4A6FC1 !important; font-size: 1.15rem; flex-shrink: 0;">
-                                <i class="fas fa-user-plus" style="color: #4A6FC1 !important;"></i>
-                            </div>
-                            <div>
-                                <h5 class="modal-title m-0 fw-bold" style="color: #1E293B !important; font-size: 1.15rem;">Crear Usuario</h5>
-                                <p class="m-0 text-muted" style="font-size: 0.82rem;">Asignar cuenta con contraseña temporal y vinculación de persona</p>
-                            </div>
+    {{-- MODAL CREAR USUARIO (Flujo Híbrido Moderno - Apertura/Cierre Instantáneo) --}}
+    <div class="modal fade show" x-show="modalCrear" x-cloak :class="{ 'd-block': modalCrear }" tabindex="-1" style="display: none; background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(2px);">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg" style="max-width: 800px; width: 100%;">
+            <div class="modal-content modal-modern shadow-lg" style="border: 1px solid #E2E8F0 !important; border-radius: 14px !important; overflow: hidden !important;">
+                
+                {{-- Header limpio blanco con icono azul pastel a la izquierda --}}
+                <div class="modal-header d-flex align-items-center justify-content-between p-3 px-4 border-bottom" style="background-color: #FFFFFF !important; border-bottom: 1px solid #E2E8F0 !important;">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="d-inline-flex align-items-center justify-content-center" style="width: 42px; height: 42px; min-width: 42px; border-radius: 10px; background-color: #EFF6FF !important; color: #4A6FC1 !important; font-size: 1.15rem; flex-shrink: 0;">
+                            <i class="fas fa-user-plus" style="color: #4A6FC1 !important;"></i>
                         </div>
-                        <button type="button" class="btn-close" wire:click="cerrarModalCrear" aria-label="Close" style="font-size: 0.85rem; box-shadow: none;"></button>
+                        <div>
+                            <h5 class="modal-title m-0 fw-bold" style="color: #1E293B !important; font-size: 1.15rem;">Crear Usuario</h5>
+                            <p class="m-0 text-muted" style="font-size: 0.82rem;">Asignar cuenta con contraseña temporal y vinculación de persona</p>
+                        </div>
                     </div>
+                    <button type="button" class="btn-close" x-on:click="modalCrear = false" aria-label="Close" style="font-size: 0.85rem; box-shadow: none;"></button>
+                </div>
 
                     {{-- Cuerpo del Modal con Alerta informativa y Grid de Campos --}}
                     <div class="modal-body p-4" style="background: #ffffff; max-height: 65vh; overflow-y: auto;">
@@ -563,7 +564,7 @@
                         <!-- Fila 2: Nombres y Apellidos -->
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px;">
                             <div class="floating-group" style="margin-bottom: 0;">
-                                <input type="text" class="form-control @error('primer_nombre') is-invalid @enderror" wire:model.live.debounce.500ms="primer_nombre" id="primer_nombre" placeholder=" " {{ $personaEncontrada && !$personaTieneUsuario ? 'readonly' : '' }} autocomplete="off" style="border-radius: 8px;">
+                                <input type="text" class="form-control @error('primer_nombre') is-invalid @enderror" wire:model="primer_nombre" id="primer_nombre" placeholder=" " {{ $personaEncontrada && !$personaTieneUsuario ? 'readonly' : '' }} autocomplete="off" style="border-radius: 8px;">
                                 <label for="primer_nombre">Primer Nombre *</label>
                                 @error('primer_nombre')
                                     <div class="invalid-feedback d-block text-danger small mt-1">{{ $message }}</div>
@@ -571,7 +572,7 @@
                             </div>
 
                             <div class="floating-group" style="margin-bottom: 0;">
-                                <input type="text" class="form-control @error('primer_apellido') is-invalid @enderror" wire:model.live.debounce.500ms="primer_apellido" id="primer_apellido" placeholder=" " {{ $personaEncontrada && !$personaTieneUsuario ? 'readonly' : '' }} autocomplete="off" style="border-radius: 8px;">
+                                <input type="text" class="form-control @error('primer_apellido') is-invalid @enderror" wire:model="primer_apellido" id="primer_apellido" placeholder=" " {{ $personaEncontrada && !$personaTieneUsuario ? 'readonly' : '' }} autocomplete="off" style="border-radius: 8px;">
                                 <label for="primer_apellido">Primer Apellido *</label>
                                 @error('primer_apellido')
                                     <div class="invalid-feedback d-block text-danger small mt-1">{{ $message }}</div>
@@ -581,7 +582,7 @@
 
                         <!-- Fila 3: Correo (Ancho completo) -->
                         <div class="floating-group" style="margin-bottom: 24px;">
-                            <input type="email" class="form-control @error('email_crear') is-invalid @enderror" wire:model.live.debounce.500ms="email_crear" id="email_crear" placeholder=" " autocomplete="off" style="border-radius: 8px;">
+                            <input type="email" class="form-control @error('email_crear') is-invalid @enderror" wire:model="email_crear" id="email_crear" placeholder=" " autocomplete="off" style="border-radius: 8px;">
                             <label for="email_crear">Correo Electrónico *</label>
                             @error('email_crear')
                                 <div class="invalid-feedback d-block text-danger small mt-1">{{ $message }}</div>
@@ -596,8 +597,10 @@
                         <div class="row g-3 mb-3">
                             @foreach($roles as $rol)
                                 <div class="col-md-4">
-                                    <label class="d-flex align-items-center p-2 border rounded hover-bg-light user-select-none" style="cursor: pointer; border-color: {{ in_array($rol->name, $roles_crear) ? '#4A6FC1' : '#E2E8F0' }}; border-radius: 8px; background-color: {{ in_array($rol->name, $roles_crear) ? '#EFF6FF' : '#FFFFFF' }}; transition: all 0.2s ease;" for="rol_check_{{ $rol->id }}">
-                                        <input class="form-check-input mt-0 me-2" type="checkbox" value="{{ $rol->name }}" id="rol_check_{{ $rol->id }}" wire:model.live="roles_crear" style="cursor: pointer;">
+                                    <label class="d-flex align-items-center p-2 border rounded hover-bg-light user-select-none"
+                                           :style="rolesCrear && rolesCrear.includes('{{ $rol->name }}') ? 'cursor: pointer; border-color: #4A6FC1; border-radius: 8px; background-color: #EFF6FF; transition: all 0.2s ease;' : 'cursor: pointer; border-color: #E2E8F0; border-radius: 8px; background-color: #FFFFFF; transition: all 0.2s ease;'"
+                                           for="rol_check_{{ $rol->id }}">
+                                        <input class="form-check-input mt-0 me-2" type="checkbox" value="{{ $rol->name }}" id="rol_check_{{ $rol->id }}" x-model="rolesCrear" style="cursor: pointer;">
                                         <span class="text-dark fw-medium" style="font-size: 14px;">{{ $rol->name }}</span>
                                     </label>
                                 </div>
@@ -608,42 +611,45 @@
                         @enderror
 
                         {{-- Selector de Rol Principal si se seleccionan roles --}}
-                        @if (!empty($roles_crear))
-                            <div class="row g-3 mt-1">
-                                <div class="col-md-12">
-                                    <div class="floating-group mb-0">
-                                        <select class="form-select @error('rol_principal_crear') is-invalid @enderror" wire:model.live="rol_principal_crear" id="rol_principal_crear" style="border-radius: 8px;">
-                                            <option value="">Selecciona rol principal...</option>
-                                            @foreach ($roles_crear as $rolAsignado)
-                                                <option value="{{ $rolAsignado }}">{{ $rolAsignado }}</option>
-                                            @endforeach
-                                        </select>
-                                        <label for="rol_principal_crear">Rol Principal *</label>
-                                        @error('rol_principal_crear')
-                                            <div class="invalid-feedback d-block text-danger small mt-1">{{ $message }}</div>
-                                        @enderror
-                                    </div>
-                                    <small class="text-muted d-block mt-1" style="font-size: 0.74rem;">
-                                        Define la interfaz y dashboard predeterminado para el usuario.
-                                    </small>
+                        <div class="row g-3 mt-1" x-show="rolesCrear && rolesCrear.length > 0" style="display: none;">
+                            <div class="col-md-12">
+                                <div class="floating-group mb-0">
+                                    <select class="form-select @error('rol_principal_crear') is-invalid @enderror" wire:model="rol_principal_crear" id="rol_principal_crear" style="border-radius: 8px;">
+                                        <option value="">Selecciona rol principal...</option>
+                                        <template x-for="rolAsignado in (rolesCrear || [])" :key="rolAsignado">
+                                            <option :value="rolAsignado" x-text="rolAsignado"></option>
+                                        </template>
+                                    </select>
+                                    <label for="rol_principal_crear">Rol Principal *</label>
+                                    @error('rol_principal_crear')
+                                        <div class="invalid-feedback d-block text-danger small mt-1">{{ $message }}</div>
+                                    @enderror
                                 </div>
+                                <small class="text-muted d-block mt-1" style="font-size: 0.74rem;">
+                                    Define la interfaz y dashboard predeterminado para el usuario.
+                                </small>
                             </div>
-                        @endif
+                        </div>
                     </div>
 
                     {{-- Footer del Modal --}}
                     <div class="modal-footer d-flex justify-content-end gap-2 p-3 px-4 border-top" style="background-color: #FFFFFF !important; border-top: 1px solid #E2E8F0 !important;">
-                        <button type="button" class="btn-secondary-modern" wire:click="cerrarModalCrear">
+                        <button type="button" class="btn-secondary-modern" x-on:click="modalCrear = false">
                             Cancelar
                         </button>
-                        <button type="button" class="btn-primary-modern" wire:click="crearUsuario">
-                            <i class="fas fa-check me-1"></i> Crear Usuario
+                        <button type="button" class="btn-primary-modern" wire:click="crearUsuario" wire:loading.attr="disabled" wire:target="crearUsuario">
+                            <span wire:loading.remove wire:target="crearUsuario">
+                                <i class="fas fa-check me-1"></i> Crear Usuario
+                            </span>
+                            <span wire:loading wire:target="crearUsuario">
+                                <i class="fas fa-spinner fa-spin me-1"></i> Creando...
+                            </span>
                         </button>
                     </div>
                 </div>
             </div>
         </div>
-    @endif
+    </div>
 
     {{-- Script para inicialización de tooltips de Bootstrap y confirmaciones SweetAlert2 --}}
     <script>

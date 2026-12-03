@@ -29,6 +29,15 @@
                 <input type="hidden" name="_modal" value="modalCrearRegla">
 
                 <div class="modal-body p-4" style="background-color: #FFFFFF;">
+                    @if ($errors->any() && old('_modal') === 'modalCrearRegla')
+                        <div class="alert alert-danger py-2 px-3 mb-3" style="font-size: 0.85rem; border-radius: 10px;">
+                            <ul class="mb-0 ps-3">
+                                @foreach ($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
 
                     <!-- SECCIÓN 1: Planes y Grado (Fondo Azul Pastel) -->
                     <div style="background-color: #F0F9FF; border: 1px solid #E0F2FE; border-radius: 12px; padding: 16px; margin-bottom: 20px;">

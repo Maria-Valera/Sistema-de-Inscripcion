@@ -106,6 +106,7 @@ class ModalPermisos extends Component
     {
         return view('livewire.admin.usuarios.modal-permisos', [
             'modulosConfig' => config('modulos', []),
+            'permisosPorRolSet' => array_flip($this->permisosPorRol),
         ]);
     }
 }
