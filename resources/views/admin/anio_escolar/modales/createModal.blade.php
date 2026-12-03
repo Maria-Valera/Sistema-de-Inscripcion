@@ -1,20 +1,20 @@
 <div class="modal fade" id="modalCrearAnioEscolar" data-bs-backdrop="static" data-backdrop="static" data-bs-keyboard="false" data-keyboard="false" tabindex="-1"
     aria-labelledby="modalCrearAnioEscolarLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
-        <div class="modal-content modal-modern shadow-lg border-0" style="border-radius: 16px; overflow: hidden;">
+        <div class="modal-content modal-modern shadow-lg" style="border: 1px solid #E2E8F0 !important; border-radius: 14px !important; overflow: hidden !important;">
 
-            {{-- Cabecera con Degradado Azul / Morado (Estilo Lapsos / Autoridades Firmantes) --}}
-            <div class="modal-header-create py-3 px-4 d-flex align-items-center" style="background: linear-gradient(135deg, var(--purple, #5b6ee1), var(--purple-dark, #4a5ad4)); border-bottom: none;">
-                <div class="modal-icon-create" style="width: 42px; height: 42px; min-width: 42px; border-radius: 10px; background: rgba(255, 255, 255, 0.2); color: #ffffff; font-size: 1.15rem; display: flex; align-items: center; justify-content: center; margin: 0;">
-                    <i class="fas fa-calendar-plus"></i>
+            {{-- Cabecera limpia blanca con icono azul institucional --}}
+            <div class="modal-header d-flex align-items-center justify-content-between p-3 px-4 border-bottom" style="background-color: #FFFFFF !important; border-bottom: 1px solid #E2E8F0 !important;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-inline-flex align-items-center justify-content-center" style="width: 42px; height: 42px; min-width: 42px; border-radius: 10px; background-color: #EFF6FF !important; color: #4A6FC1 !important; font-size: 1.15rem; flex-shrink: 0;">
+                        <i class="fas fa-calendar-plus" style="color: #4A6FC1 !important;"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title m-0 fw-bold" id="modalCrearAnioEscolarLabel" style="color: #1E293B !important; font-size: 1.15rem;">Nuevo Año Escolar</h5>
+                        <p class="m-0 text-muted" style="font-size: 0.82rem;">Apertura o registro de un período lectivo</p>
+                    </div>
                 </div>
-                <div class="ml-3 me-auto">
-                    <h5 class="modal-title-create mb-0" id="modalCrearAnioEscolarLabel" style="font-size: 1.15rem; font-weight: 700; color: #ffffff;">Nuevo Año Escolar</h5>
-                    <small class="text-white-50" style="font-size: 0.8rem;">Apertura o registro de un período lectivo</small>
-                </div>
-                <button type="button" class="btn-close-modal text-white ml-auto" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Cerrar" style="background: transparent; border: none; font-size: 1.1rem; opacity: 0.85; cursor: pointer;">
-                    <i class="fas fa-times"></i>
-                </button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Cerrar" style="font-size: 0.85rem; box-shadow: none;"></button>
             </div>
 
             <div class="modal-body-create p-4">
@@ -78,14 +78,14 @@
                         <strong>Duración estimada:</strong> <span id="duracion_texto"></span>
                     </div>
 
-                    {{-- Pie de Modal (Estilo Lapsos / Autoridades Firmantes) --}}
-                    <div class="modal-footer-create py-3 px-4 d-flex justify-content-end align-items-center border-top mt-3" style="background: #f8fafc; gap: 0.75rem; margin: 1.5rem -1.5rem -1.5rem -1.5rem;">
-                        <button type="button" class="btn btn-light btn-modal-cancel border px-4 py-2" data-bs-dismiss="modal" data-dismiss="modal" style="border-radius: 8px; font-weight: 600;">
-                            <i class="fas fa-times mr-1 me-1"></i>
+                    {{-- Pie de Modal --}}
+                    <div class="modal-footer d-flex justify-content-end gap-2 p-3 px-4 border-top mt-3" style="background-color: #FFFFFF !important; border-top: 1px solid #E2E8F0 !important; margin: 1.5rem -1.5rem -1.5rem -1.5rem;">
+                        <button type="button" class="btn-secondary-modern" data-bs-dismiss="modal" data-dismiss="modal">
+                            <i class="fas fa-times me-1"></i>
                             Cancelar
                         </button>
-                        <button type="submit" class="btn btn-primary btn-modal-save rd-submit-btn px-4 py-2" id="btn_guardar_anio" style="border-radius: 8px; font-weight: 600; background: var(--purple, #5b6ee1); border-color: var(--purple, #5b6ee1);">
-                            <i class="fas fa-save mr-1 me-1"></i>
+                        <button type="submit" class="btn-primary-modern rd-submit-btn" id="btn_guardar_anio">
+                            <i class="fas fa-save me-1"></i>
                             Guardar Año Escolar
                         </button>
                     </div>
