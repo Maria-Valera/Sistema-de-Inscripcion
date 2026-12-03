@@ -333,6 +333,9 @@ class CargaAcademicaSeeder extends Seeder
         $grados = Grado::where('status', true)->with('gradoAreaFormacion.area_formacion')->get();
         $totalCargasCreadas = 0;
 
+        // Limpiar cargas académicas previas de los años destino y luego los DocenteAreaGrado huérfanos
+        // para que seeders posteriores (como CargaAcademicaTS0Seeder) no re-generen cargas sobrecargadas
+        $calendariosIds = [];
         foreach ($targetYears as $anioItem) {
             $calendarioAnio = CalendarioAcademico::firstOrCreate(
                 ['anio_escolar_id' => $anioItem->id],
@@ -341,11 +344,22 @@ class CargaAcademicaSeeder extends Seeder
                     'fecha_confirmacion' => now(),
                 ]
             );
+            $calendariosIds[$anioItem->id] = $calendarioAnio->id;
+        }
 
-            // Limpiar cargas académicas previas de áreas en este calendario para evitar docentes sobrecargados
-            CargaAcademica::where('calendario_academico_id', $calendarioAnio->id)
-                ->whereNull('grupo_estable_id')
-                ->delete();
+        CargaAcademica::whereIn('calendario_academico_id', array_values($calendariosIds))
+            ->whereNull('grupo_estable_id')
+            ->delete();
+
+        $dagsEnUso = CargaAcademica::whereNotNull('docente_area_grado_id')
+            ->pluck('docente_area_grado_id')
+            ->all();
+
+        DocenteAreaGrado::where('tipo_asignacion', 'area')
+            ->when(!empty($dagsEnUso), fn($q) => $q->whereNotIn('id', $dagsEnUso))
+            ->delete();
+
+        foreach ($targetYears as $anioItem) {
 
             $docentesPorArea = [];
             foreach ($docentesPlantilla as $p) {

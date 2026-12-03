@@ -371,7 +371,7 @@ class DocenteAreaGrado extends Component
             }
 
 
-            ModeloDocenteAreaGrado::create([
+            $asignacion = ModeloDocenteAreaGrado::create([
                 'docente_estudio_realizado_id' => $detalleEstudio->id,
                 'area_estudio_realizado_id' => $this->materiaId,
                 'grado_id' => $this->gradoAreaId,
@@ -379,6 +379,8 @@ class DocenteAreaGrado extends Component
                 'tipo_asignacion' => 'area',
                 'status' => true,
             ]);
+
+            $this->sincronizarCargaAcademica($asignacion, true);
 
             DB::commit();
 
@@ -451,13 +453,15 @@ class DocenteAreaGrado extends Component
 
 
 
-            ModeloDocenteAreaGrado::create([
+            $asignacion = ModeloDocenteAreaGrado::create([
                 'docente_estudio_realizado_id' => $detalleEstudio->id,
                 'grupo_estable_id' => $this->grupoEstableId,
                 'grado_grupo_estable_id' => $this->gradoGrupoId,
                 'tipo_asignacion' => 'grupo_estable',
                 'status' => true,
             ]);
+
+            $this->sincronizarCargaAcademica($asignacion, true);
 
 
 
@@ -486,6 +490,7 @@ class DocenteAreaGrado extends Component
         try {
             $asignacion = ModeloDocenteAreaGrado::findOrFail($asignacionId);
             $asignacion->update(['status' => false]);
+            $this->sincronizarCargaAcademica($asignacion, false);
 
             DB::commit();
             $this->cargarAsignaciones();
@@ -495,6 +500,74 @@ class DocenteAreaGrado extends Component
             DB::rollBack();
             session()->flash('error', 'Error al eliminar la asignación: ' . $e->getMessage());
         }
+    }
+
+    /**
+     * Sincroniza automáticamente la asignación en cargas_academicas
+     * vinculándola al Calendario Académico del año escolar activo.
+     */
+    private function sincronizarCargaAcademica(ModeloDocenteAreaGrado $asignacion, bool $activa = true): void
+    {
+        $anioId = \App\Support\AnioEscolarSeleccionado::id();
+        if (!$anioId) {
+            return;
+        }
+
+        $calendario = \App\Models\CalendarioAcademico::firstOrCreate(
+            ['anio_escolar_id' => $anioId],
+            ['estado' => 'confirmado', 'fecha_confirmacion' => now()]
+        );
+
+        $asignacion->loadMissing(['detalleDocenteEstudio', 'areaEstudios']);
+        $docenteId = $asignacion->detalleDocenteEstudio?->docente_id;
+        if (!$docenteId) {
+            return;
+        }
+
+        if (!$activa) {
+            \App\Models\CargaAcademica::where('calendario_academico_id', $calendario->id)
+                ->where('docente_area_grado_id', $asignacion->id)
+                ->update(['activa' => false, 'sincronizada_at' => now()]);
+            return;
+        }
+
+        if ($asignacion->tipo_asignacion === 'grupo_estable') {
+            if (!$asignacion->grupo_estable_id) {
+                return;
+            }
+            $tipoEnum = \App\Enums\TipoAsignacionNota::GrupoEstable;
+            $areaFormacionId = null;
+            $gradoSeccionId = null;
+            $grupoEstableId = $asignacion->grupo_estable_id;
+        } else {
+            $areaFormacionId = $asignacion->areaEstudios?->area_formacion_id;
+            if (!$asignacion->grado_id || !$asignacion->seccion_id || !$areaFormacionId) {
+                return;
+            }
+            $gradoSeccion = \App\Models\GradoSeccion::firstOrCreate(
+                ['grado_id' => $asignacion->grado_id, 'seccion_id' => $asignacion->seccion_id],
+                ['status' => true]
+            );
+            $tipoEnum = \App\Enums\TipoAsignacionNota::Area;
+            $gradoSeccionId = $gradoSeccion->id;
+            $grupoEstableId = null;
+        }
+
+        \App\Models\CargaAcademica::updateOrCreate(
+            [
+                'calendario_academico_id' => $calendario->id,
+                'docente_area_grado_id' => $asignacion->id,
+            ],
+            [
+                'docente_id' => $docenteId,
+                'tipo' => $tipoEnum,
+                'area_formacion_id' => $areaFormacionId,
+                'grado_seccion_id' => $gradoSeccionId,
+                'grupo_estable_id' => $grupoEstableId,
+                'activa' => true,
+                'sincronizada_at' => now(),
+            ]
+        );
     }
 
     public function render()
