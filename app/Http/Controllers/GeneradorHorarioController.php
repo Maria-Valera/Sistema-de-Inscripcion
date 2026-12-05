@@ -717,11 +717,18 @@ class GeneradorHorarioController extends Controller
             'grado_id' => 'required|integer',
         ]);
 
+        $pensumVigenteId = \App\Models\Pensum::whereNull('anio_fin')
+            ->where('status', true)
+            ->orderByDesc('anio_inicio')
+            ->value('id');
+
         $areas = AreaFormacion::where('status', true)
-            ->whereHas('grados', function($query) use ($validado) {
+            ->whereHas('grados', function($query) use ($validado, $pensumVigenteId) {
                 $query->where('grado_id', $validado['grado_id'])
-                    ->where('grado_area_formacions.status', true);
+                    ->where('grado_area_formacions.status', true)
+                    ->when($pensumVigenteId, fn($q) => $q->where('grado_area_formacions.pensum_id', $pensumVigenteId));
             })
+            ->orderBy('nombre_area_formacion', 'asc')
             ->get()
             ->map(function($area) {
                 return [

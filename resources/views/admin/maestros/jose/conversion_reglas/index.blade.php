@@ -593,6 +593,22 @@
 @section('js')
 <script>
     document.addEventListener('DOMContentLoaded', function () {
+        if (window.jQuery && jQuery.fn.select2) {
+            jQuery('.offcanvas .form-select, .modal .form-select').each(function() {
+                const $el = jQuery(this);
+                if ($el.hasClass('select2-hidden-accessible')) return;
+                const $parent = $el.closest('.modal, .offcanvas');
+                $el.select2({
+                    width: '100%',
+                    dropdownParent: $parent.length ? $parent : jQuery(document.body),
+                    minimumResultsForSearch: 8,
+                    language: { noResults: () => 'Sin resultados' }
+                }).on('select2:select select2:unselect', function() {
+                    this.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+            });
+        }
+
         // Filtro en vivo de la tabla
         const inputFiltro = document.getElementById('filtroTablaConversion');
         if (inputFiltro) {

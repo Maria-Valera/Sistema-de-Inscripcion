@@ -285,7 +285,15 @@ class HorarioController extends Controller
             ->orderBy('numero_grado', 'asc')
             ->get();
 
+        $pensumVigenteId = \App\Models\Pensum::whereNull('anio_fin')
+            ->where('status', true)
+            ->orderByDesc('anio_inicio')
+            ->value('id');
+
         $areasFormacion = AreaFormacion::where('status', true)
+            ->when($pensumVigenteId, function ($q) use ($pensumVigenteId) {
+                $q->whereHas('grados', fn($g) => $g->where('grado_area_formacions.pensum_id', $pensumVigenteId)->where('grado_area_formacions.status', true));
+            })
             ->orderBy('nombre_area_formacion', 'asc')
             ->get();
 
@@ -500,7 +508,15 @@ class HorarioController extends Controller
             ->orderBy('numero_grado', 'asc')
             ->get();
 
+        $pensumVigenteId = \App\Models\Pensum::whereNull('anio_fin')
+            ->where('status', true)
+            ->orderByDesc('anio_inicio')
+            ->value('id');
+
         $areasFormacion = AreaFormacion::where('status', true)
+            ->when($pensumVigenteId, function ($q) use ($pensumVigenteId) {
+                $q->whereHas('grados', fn($g) => $g->where('grado_area_formacions.pensum_id', $pensumVigenteId)->where('grado_area_formacions.status', true));
+            })
             ->orderBy('nombre_area_formacion', 'asc')
             ->get();
 
@@ -637,6 +653,40 @@ class HorarioController extends Controller
         $diasCases = Dia::cases();
         $bloquesReservados = BloqueReservado::where('anio_escolar_id', $anioEscolarActivo->id)->get(['dia', 'bloque']);
 
+        $indisponibilidadesDocentes = \App\Models\DocenteIndisponibilidad::where('anio_escolar_id', $anioEscolarActivo->id)
+            ->where('estado', 'aprobada')
+            ->get()
+            ->groupBy('docente_id')
+            ->map(function ($items) {
+                $map = [];
+                foreach ($items as $item) {
+                    $diaVal = $item->dia instanceof Dia ? $item->dia->value : (int) $item->dia;
+                    $map[$diaVal . '_' . (int) $item->bloque] = [
+                        'tipo' => $item->tipo,
+                        'motivo' => $item->motivo ?: 'Restricción docente',
+                    ];
+                }
+                return $map;
+            });
+
+        $posicionesAreas = \App\Models\AreaFormacionPosicion::all()
+            ->groupBy('area_formacion_id')
+            ->map(function ($items) {
+                $map = [];
+                foreach ($items as $item) {
+                    $diaVal = $item->dia instanceof Dia ? $item->dia->value : (int) $item->dia;
+                    $key = $diaVal . '_' . (int) $item->bloque;
+                    // Priorizar regla específica de grado si existe, o general
+                    if (!isset($map[$key]) || $item->grado_id !== null) {
+                        $map[$key] = [
+                            'tipo' => $item->tipo,
+                            'grado_id' => $item->grado_id,
+                        ];
+                    }
+                }
+                return $map;
+            });
+
         return view('admin.horario.create', compact(
             'grados', 
             'areasFormacion', 
@@ -653,6 +703,8 @@ class HorarioController extends Controller
             'areaSeleccionada',
             'configuracion',
             'numeroBloques',
+            'indisponibilidadesDocentes',
+            'posicionesAreas',
             'bloquesCalculados',
             'diasCases',
             'bloquesReservados',

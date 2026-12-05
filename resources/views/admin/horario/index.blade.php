@@ -500,7 +500,7 @@
 
         <!-- Modal Generar Nuevo Horario -->
         <div class="modal fade" id="modalNuevoHorario" tabindex="-1" aria-labelledby="modalNuevoHorarioLabel" aria-hidden="true" data-bs-backdrop="false">
-            <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-dialog modal-dialog-centered" style="max-width: 660px;">
                 <div class="modal-content">
                     <form action="{{ route('admin.horario.create') }}" method="GET" id="formNuevoHorario">
                         <div class="modal-header">
@@ -786,6 +786,25 @@
                     btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i><span>Eliminando...</span>';
                 }
             });
+        });
+    </script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            if (window.jQuery && jQuery.fn.select2) {
+                jQuery('.offcanvas .form-select, .modal .form-select').each(function() {
+                    const $el = jQuery(this);
+                    if ($el.hasClass('select2-hidden-accessible')) return;
+                    const $parent = $el.closest('.modal, .offcanvas');
+                    $el.select2({
+                        width: '100%',
+                        dropdownParent: $parent.length ? $parent : jQuery(document.body),
+                        minimumResultsForSearch: 8,
+                        language: { noResults: () => 'Sin resultados' }
+                    }).on('select2:select select2:unselect', function() {
+                        this.dispatchEvent(new Event('change', { bubbles: true }));
+                    });
+                });
+            }
         });
     </script>
 @endsection

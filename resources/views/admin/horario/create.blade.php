@@ -81,6 +81,50 @@
             padding: 0.35rem !important;
             vertical-align: top !important;
             box-sizing: border-box !important;
+            position: relative !important;
+        }
+
+        .drop-zone.bloque-prohibido {
+            background: repeating-linear-gradient(
+                -45deg,
+                #FEF2F2,
+                #FEF2F2 8px,
+                #FEE2E2 8px,
+                #FEE2E2 16px
+            ) !important;
+            border: 1.5px dashed #FCA5A5 !important;
+        }
+
+        .drop-zone.bloque-no-preferente {
+            background-color: #FFFBEB !important;
+            border: 1.5px dashed #FCD34D !important;
+        }
+
+        .restriccion-badge {
+            position: absolute;
+            bottom: 4px;
+            right: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 50px;
+            pointer-events: none;
+            z-index: 3;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .restriccion-badge.prohibido {
+            background-color: #FEE2E2;
+            color: #991B1B;
+            border: 1px solid #FECACA;
+        }
+
+        .restriccion-badge.no-preferente {
+            background-color: #FEF3C7;
+            color: #92400E;
+            border: 1px solid #FDE68A;
         }
 
         .drop-zone-inner {
@@ -3974,5 +4018,103 @@
                 }
             });
         });
+    </script>
+    <script>
+        (function() {
+            const indisponibilidadesDocentes = @json($indisponibilidadesDocentes ?? []);
+            const posicionesAreas = @json($posicionesAreas ?? []);
+            let docenteActivoId = null;
+
+            function actualizarMarcadoresRestricciones(docenteId = docenteActivoId) {
+                const areaSelect = document.getElementById('area_formacion');
+                const areaId = areaSelect ? areaSelect.value : null;
+
+                document.querySelectorAll('.drop-zone[data-dia][data-bloque]').forEach(celda => {
+                    celda.classList.remove('bloque-prohibido', 'bloque-no-preferente');
+                    celda.removeAttribute('title');
+                    const oldBadge = celda.querySelector('.restriccion-badge');
+                    if (oldBadge) oldBadge.remove();
+
+                    if (celda.classList.contains('bloque-reservado') || celda.dataset.reservado === '1') {
+                        return;
+                    }
+
+                    const key = `${celda.dataset.dia}_${celda.dataset.bloque}`;
+                    let estado = null;
+                    let motivo = '';
+
+                    if (docenteId && indisponibilidadesDocentes[docenteId] && indisponibilidadesDocentes[docenteId][key]) {
+                        const info = indisponibilidadesDocentes[docenteId][key];
+                        if (info.tipo === 'prohibida') {
+                            estado = 'prohibido';
+                            motivo = `Docente prohibido: ${info.motivo}`;
+                        } else if (info.tipo === 'no_preferente') {
+                            estado = 'no-preferente';
+                            motivo = `Docente no preferente: ${info.motivo}`;
+                        }
+                    }
+
+                    if (areaId && posicionesAreas[areaId] && posicionesAreas[areaId][key]) {
+                        const pos = posicionesAreas[areaId][key];
+                        if (pos.tipo === 'prohibido') {
+                            estado = 'prohibido';
+                            motivo = motivo ? `${motivo} | Área prohibida` : 'Área prohibida en este bloque';
+                        } else if (pos.tipo === 'no_preferente' && estado !== 'prohibido') {
+                            estado = 'no-preferente';
+                            motivo = motivo ? `${motivo} | Área no preferente` : 'Área no preferente en este bloque';
+                        }
+                    }
+
+                    if (estado === 'prohibido') {
+                        celda.classList.add('bloque-prohibido');
+                        celda.title = motivo;
+                        celda.insertAdjacentHTML('beforeend', '<span class="restriccion-badge prohibido"><i class="fas fa-ban"></i> Prohibido</span>');
+                    } else if (estado === 'no-preferente') {
+                        celda.classList.add('bloque-no-preferente');
+                        celda.title = motivo;
+                        celda.insertAdjacentHTML('beforeend', '<span class="restriccion-badge no-preferente"><i class="fas fa-exclamation-circle"></i> No pref.</span>');
+                    }
+                });
+            }
+
+            document.addEventListener('change', function(e) {
+                if (e.target && e.target.id === 'area_formacion') {
+                    actualizarMarcadoresRestricciones(docenteActivoId);
+                }
+            });
+
+            document.addEventListener('dragstart', function(e) {
+                const card = e.target.closest('.docente-card');
+                if (card && card.dataset.id) {
+                    docenteActivoId = card.dataset.id;
+                    actualizarMarcadoresRestricciones(docenteActivoId);
+                }
+            });
+
+            document.addEventListener('click', function(e) {
+                const card = e.target.closest('.docente-card');
+                if (card && card.dataset.id) {
+                    docenteActivoId = (docenteActivoId === card.dataset.id) ? null : card.dataset.id;
+                    actualizarMarcadoresRestricciones(docenteActivoId);
+                }
+            });
+            document.addEventListener('DOMContentLoaded', function() {
+                if (window.jQuery && jQuery.fn.select2) {
+                    jQuery('#grado_id, #area_formacion, #seccion, #aula, .offcanvas .form-select, .modal .form-select').each(function() {
+                        const $el = jQuery(this);
+                        if ($el.hasClass('select2-hidden-accessible')) return;
+                        const $parent = $el.closest('.modal, .offcanvas');
+                        $el.select2({
+                            width: '100%',
+                            dropdownParent: $parent.length ? $parent : jQuery(document.body),
+                            minimumResultsForSearch: 8,
+                            language: { noResults: () => 'Sin resultados' }
+                        }).on('select2:select select2:unselect', function() {
+                            this.dispatchEvent(new Event('change', { bubbles: true }));
+                        });
+                    });
+                }
+            });
+        })();
     </script>
 @endsection
