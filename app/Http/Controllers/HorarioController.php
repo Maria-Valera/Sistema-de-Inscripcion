@@ -424,6 +424,23 @@ class HorarioController extends Controller
             ];
         }
 
+        $horariosExistentes = [];
+        if ($anioEscolarActivo) {
+            $paresExistentes = HorarioAsignacion::where('anio_escolar_id', $anioEscolarActivo->id)
+                ->with('cargaAcademica.gradoSeccion')
+                ->get();
+            foreach ($paresExistentes as $asig) {
+                $gId = $asig->cargaAcademica?->gradoSeccion?->grado_id;
+                $aId = $asig->cargaAcademica?->area_formacion_id;
+                if ($gId) {
+                    $horariosExistentes[$gId] = $horariosExistentes[$gId] ?? [];
+                    if ($aId && !in_array((int) $aId, $horariosExistentes[$gId], true)) {
+                        $horariosExistentes[$gId][] = (int) $aId;
+                    }
+                }
+            }
+        }
+
         return view('admin.horario.index', compact(
             'grados',
             'areasFormacion',
@@ -431,7 +448,8 @@ class HorarioController extends Controller
             'bloquesHorarios',
             'horariosPaginados',
             'hayErroresCriticos',
-            'erroresCriticos'
+            'erroresCriticos',
+            'horariosExistentes'
         ));
     }
 
@@ -487,6 +505,19 @@ class HorarioController extends Controller
         if (!$modoEdicion && !$nivelSeleccionado) {
             return redirect()->route('admin.horario.index')
                 ->with('warning', 'El Nivel Académico seleccionado no es válido.');
+        }
+
+        if (!$modoEdicion && $nivelSeleccionado) {
+            $yaExisteHorario = HorarioAsignacion::where('anio_escolar_id', $anioEscolarActivo->id)
+                ->whereHas('cargaAcademica.gradoSeccion', fn($q) => $q->where('grado_id', $nivelSeleccionado->id))
+                ->when($areaSeleccionada, fn($q) => $q->whereHas('cargaAcademica', fn($cq) => $cq->where('area_formacion_id', $areaSeleccionada->id)))
+                ->exists();
+
+            if ($yaExisteHorario) {
+                $areaTexto = $areaSeleccionada ? $areaSeleccionada->nombre_area_formacion : 'todas las áreas';
+                return redirect()->route('admin.horario.index')
+                    ->with('warning', "Ya existe un horario creado para {$nivelSeleccionado->numero_grado}° año ({$areaTexto}). Si deseas modificarlo, usa la opción Editar.");
+            }
         }
 
         // 1. Verificar si existe configuración de horario institucional

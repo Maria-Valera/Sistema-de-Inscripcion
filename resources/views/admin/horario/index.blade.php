@@ -543,6 +543,9 @@
                                     <select name="area_id" id="area_id" class="form-select w-100" disabled>
                                         <option value="">Todas las áreas (Horario completo)</option>
                                     </select>
+                                    <small id="alertaHorarioExistente" class="text-danger mt-1 d-none" style="font-size: 0.78rem; font-weight: 600;">
+                                        <i class="fas fa-exclamation-circle me-1"></i>Ya existe un horario creado para esta área. Usa Editar.
+                                    </small>
                                 </div>
                             </div>
                         </div>
@@ -790,6 +793,49 @@
     </script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
+            const horariosExistentes = @json($horariosExistentes ?? []);
+
+            function validarHorarioExistenteModal() {
+                const nivelEl = document.getElementById('nivel_id');
+                const areaEl = document.getElementById('area_id');
+                const alertaEl = document.getElementById('alertaHorarioExistente');
+                const btnContinuar = document.getElementById('btnContinuarModal');
+                if (!nivelEl || !areaEl || !alertaEl || !btnContinuar) return;
+
+                const nivelId = nivelEl.value;
+                const areaId = areaEl.value;
+                const areasDeNivel = nivelId ? (horariosExistentes[nivelId] || []) : [];
+
+                const existe = Boolean(nivelId && areaId && areasDeNivel.includes(parseInt(areaId, 10)));
+
+                const select2Box = areaEl.nextElementSibling?.querySelector('.select2-selection--single');
+
+                if (existe) {
+                    alertaEl.classList.remove('d-none');
+                    alertaEl.classList.add('d-block');
+                    areaEl.classList.add('is-invalid');
+                    areaEl.style.setProperty('border-color', '#EF4444', 'important');
+                    if (select2Box) {
+                        select2Box.style.setProperty('border-color', '#EF4444', 'important');
+                        select2Box.style.setProperty('box-shadow', '0 0 0 3px rgba(239, 68, 68, 0.12)', 'important');
+                    }
+                    btnContinuar.disabled = true;
+                } else {
+                    alertaEl.classList.add('d-none');
+                    alertaEl.classList.remove('d-block');
+                    areaEl.classList.remove('is-invalid');
+                    areaEl.style.removeProperty('border-color');
+                    if (select2Box) {
+                        select2Box.style.removeProperty('border-color');
+                        select2Box.style.removeProperty('box-shadow');
+                    }
+                    btnContinuar.disabled = false;
+                }
+            }
+
+            document.getElementById('nivel_id')?.addEventListener('change', validarHorarioExistenteModal);
+            document.getElementById('area_id')?.addEventListener('change', validarHorarioExistenteModal);
+
             if (window.jQuery && jQuery.fn.select2) {
                 jQuery('.offcanvas .form-select, .modal .form-select').each(function() {
                     const $el = jQuery(this);
