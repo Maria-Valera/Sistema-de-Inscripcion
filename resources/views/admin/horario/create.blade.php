@@ -1713,6 +1713,27 @@
             document.getElementById('modalConflicto').addEventListener('click', function(e) {
                 if (e.target === this) {
                     cerrarModalConflicto();
+                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
+                    const panel = document.getElementById('createHorarioFilterPanel');
+                    if (panel) {
+                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
+                        const panelAula = panel.querySelector('[name="aula_id"]');
+                        const hiddenSeccion = document.getElementById('seccion');
+                        const hiddenAula = document.getElementById('aula');
+
+                        if (panelSeccion && hiddenSeccion) {
+                            panelSeccion.addEventListener('change', function() {
+                                hiddenSeccion.value = this.value;
+                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                        if (panelAula && hiddenAula) {
+                            panelAula.addEventListener('change', function() {
+                                hiddenAula.value = this.value;
+                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                    }
                 }
             });
 
@@ -1804,6 +1825,27 @@
                     }
                 } else {
                     cerrarPopup();
+                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
+                    const panel = document.getElementById('createHorarioFilterPanel');
+                    if (panel) {
+                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
+                        const panelAula = panel.querySelector('[name="aula_id"]');
+                        const hiddenSeccion = document.getElementById('seccion');
+                        const hiddenAula = document.getElementById('aula');
+
+                        if (panelSeccion && hiddenSeccion) {
+                            panelSeccion.addEventListener('change', function() {
+                                hiddenSeccion.value = this.value;
+                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                        if (panelAula && hiddenAula) {
+                            panelAula.addEventListener('change', function() {
+                                hiddenAula.value = this.value;
+                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                    }
                 }
             });
 
@@ -1811,6 +1853,27 @@
             document.addEventListener('change', function(e) {
                 if (e.target.closest('.adm-full .pildora-selector')) {
                     setTimeout(cerrarPopup, 120);
+                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
+                    const panel = document.getElementById('createHorarioFilterPanel');
+                    if (panel) {
+                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
+                        const panelAula = panel.querySelector('[name="aula_id"]');
+                        const hiddenSeccion = document.getElementById('seccion');
+                        const hiddenAula = document.getElementById('aula');
+
+                        if (panelSeccion && hiddenSeccion) {
+                            panelSeccion.addEventListener('change', function() {
+                                hiddenSeccion.value = this.value;
+                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                        if (panelAula && hiddenAula) {
+                            panelAula.addEventListener('change', function() {
+                                hiddenAula.value = this.value;
+                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                    }
                 }
             });
 
@@ -1818,6 +1881,27 @@
             document.addEventListener('keydown', function(e) {
                 if (e.key === 'Escape') {
                     cerrarPopup();
+                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
+                    const panel = document.getElementById('createHorarioFilterPanel');
+                    if (panel) {
+                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
+                        const panelAula = panel.querySelector('[name="aula_id"]');
+                        const hiddenSeccion = document.getElementById('seccion');
+                        const hiddenAula = document.getElementById('aula');
+
+                        if (panelSeccion && hiddenSeccion) {
+                            panelSeccion.addEventListener('change', function() {
+                                hiddenSeccion.value = this.value;
+                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                        if (panelAula && hiddenAula) {
+                            panelAula.addEventListener('change', function() {
+                                hiddenAula.value = this.value;
+                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                    }
                 }
             });
             // Función para validar ambos campos (compatibilidad interna)
@@ -2372,22 +2456,48 @@
                 let aulaHtml = '';
                 const aulaSelect = document.getElementById('aula');
                 if (aulaSelect) {
-                    let opciones = '<option value="">Seleccione aula</option>';
+                    const aulasOcupadasEnBloque = (horarioAsignaciones[key] || [])
+                        .filter((a, idx) => idx !== index && a.aulaId)
+                        .map(a => String(a.aulaId));
+
+                    let opciones = '<option value="">Seleccione aula...</option>';
                     if (esEspecializada) {
+                        const candidatas = [];
                         for (let i = 0; i < aulaSelect.options.length; i++) {
                             const o = aulaSelect.options[i];
                             if (o.value !== '' && (o.dataset.tipo || '') !== 'Aula Regular') {
-                                const sel = asignacion.aulaId == o.value ? 'selected' : '';
-                                opciones += `<option value="${o.value}" ${sel}>${o.text}</option>`;
+                                candidatas.push(o);
                             }
                         }
+                        if (!asignacion.aulaId && candidatas.length > 0) {
+                            const libre = candidatas.find(o => !aulasOcupadasEnBloque.includes(String(o.value)));
+                            asignacion.aulaId = libre ? libre.value : candidatas[index % candidatas.length].value;
+                        }
+                        candidatas.forEach(o => {
+                            const sel = asignacion.aulaId == o.value ? 'selected' : '';
+                            opciones += `<option value="${o.value}" ${sel}>${o.text}</option>`;
+                        });
                     } else {
                         const fija = obtenerAulaRegularDeSeccion(asignacion.seccionId);
                         if (fija) {
                             opciones += `<option value="${fija.id}" selected>${fija.nombre}</option>`;
                             asignacion.aulaId = fija.id;
                         } else {
-                            opciones += `<option value="">Sin aula regular asignada</option>`;
+                            const regulares = [];
+                            for (let i = 0; i < aulaSelect.options.length; i++) {
+                                const o = aulaSelect.options[i];
+                                if (o.value !== '' && (o.dataset.tipo || '') === 'Aula Regular') {
+                                    regulares.push(o);
+                                }
+                            }
+                            if (!asignacion.aulaId && regulares.length > 0) {
+                                const libre = regulares.find(o => !aulasOcupadasEnBloque.includes(String(o.value)));
+                                asignacion.aulaId = libre ? libre.value : regulares[index % regulares.length].value;
+                            }
+                            regulares.forEach(o => {
+                                const sel = asignacion.aulaId == o.value ? 'selected' : '';
+                                opciones += `<option value="${o.value}" ${sel}>${o.text}</option>`;
+                            });
                         }
                     }
                     aulaHtml = `
@@ -2822,6 +2932,27 @@
                     });
                     // Recargar datos con el nuevo filtro
                     cargarDatosAPI();
+                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
+                    const panel = document.getElementById('createHorarioFilterPanel');
+                    if (panel) {
+                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
+                        const panelAula = panel.querySelector('[name="aula_id"]');
+                        const hiddenSeccion = document.getElementById('seccion');
+                        const hiddenAula = document.getElementById('aula');
+
+                        if (panelSeccion && hiddenSeccion) {
+                            panelSeccion.addEventListener('change', function() {
+                                hiddenSeccion.value = this.value;
+                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                        if (panelAula && hiddenAula) {
+                            panelAula.addEventListener('change', function() {
+                                hiddenAula.value = this.value;
+                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                    }
                 }
             });
 
@@ -3568,6 +3699,27 @@
                     btn.innerHTML = originalText;
                     btn.disabled = false;
                     ocultarPantallaCarga();
+                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
+                    const panel = document.getElementById('createHorarioFilterPanel');
+                    if (panel) {
+                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
+                        const panelAula = panel.querySelector('[name="aula_id"]');
+                        const hiddenSeccion = document.getElementById('seccion');
+                        const hiddenAula = document.getElementById('aula');
+
+                        if (panelSeccion && hiddenSeccion) {
+                            panelSeccion.addEventListener('change', function() {
+                                hiddenSeccion.value = this.value;
+                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                        if (panelAula && hiddenAula) {
+                            panelAula.addEventListener('change', function() {
+                                hiddenAula.value = this.value;
+                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                    }
                 }
             });
 
@@ -3864,6 +4016,27 @@
                     btn.classList.remove('loading');
                     btn.disabled = false;
                     ocultarPantallaCarga();
+                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
+                    const panel = document.getElementById('createHorarioFilterPanel');
+                    if (panel) {
+                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
+                        const panelAula = panel.querySelector('[name="aula_id"]');
+                        const hiddenSeccion = document.getElementById('seccion');
+                        const hiddenAula = document.getElementById('aula');
+
+                        if (panelSeccion && hiddenSeccion) {
+                            panelSeccion.addEventListener('change', function() {
+                                hiddenSeccion.value = this.value;
+                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                        if (panelAula && hiddenAula) {
+                            panelAula.addEventListener('change', function() {
+                                hiddenAula.value = this.value;
+                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                    }
                 }
             });
 
@@ -4015,6 +4188,27 @@
                     mostrarNotificacion('Error de conexión al servidor', 'error');
                 } finally {
                     ocultarPantallaCarga();
+                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
+                    const panel = document.getElementById('createHorarioFilterPanel');
+                    if (panel) {
+                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
+                        const panelAula = panel.querySelector('[name="aula_id"]');
+                        const hiddenSeccion = document.getElementById('seccion');
+                        const hiddenAula = document.getElementById('aula');
+
+                        if (panelSeccion && hiddenSeccion) {
+                            panelSeccion.addEventListener('change', function() {
+                                hiddenSeccion.value = this.value;
+                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                        if (panelAula && hiddenAula) {
+                            panelAula.addEventListener('change', function() {
+                                hiddenAula.value = this.value;
+                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                    }
                 }
             });
         });
@@ -4080,6 +4274,27 @@
             document.addEventListener('change', function(e) {
                 if (e.target && e.target.id === 'area_formacion') {
                     actualizarMarcadoresRestricciones(docenteActivoId);
+                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
+                    const panel = document.getElementById('createHorarioFilterPanel');
+                    if (panel) {
+                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
+                        const panelAula = panel.querySelector('[name="aula_id"]');
+                        const hiddenSeccion = document.getElementById('seccion');
+                        const hiddenAula = document.getElementById('aula');
+
+                        if (panelSeccion && hiddenSeccion) {
+                            panelSeccion.addEventListener('change', function() {
+                                hiddenSeccion.value = this.value;
+                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                        if (panelAula && hiddenAula) {
+                            panelAula.addEventListener('change', function() {
+                                hiddenAula.value = this.value;
+                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                    }
                 }
             });
 
@@ -4088,6 +4303,27 @@
                 if (card && card.dataset.id) {
                     docenteActivoId = card.dataset.id;
                     actualizarMarcadoresRestricciones(docenteActivoId);
+                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
+                    const panel = document.getElementById('createHorarioFilterPanel');
+                    if (panel) {
+                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
+                        const panelAula = panel.querySelector('[name="aula_id"]');
+                        const hiddenSeccion = document.getElementById('seccion');
+                        const hiddenAula = document.getElementById('aula');
+
+                        if (panelSeccion && hiddenSeccion) {
+                            panelSeccion.addEventListener('change', function() {
+                                hiddenSeccion.value = this.value;
+                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                        if (panelAula && hiddenAula) {
+                            panelAula.addEventListener('change', function() {
+                                hiddenAula.value = this.value;
+                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                    }
                 }
             });
 
@@ -4096,6 +4332,27 @@
                 if (card && card.dataset.id) {
                     docenteActivoId = (docenteActivoId === card.dataset.id) ? null : card.dataset.id;
                     actualizarMarcadoresRestricciones(docenteActivoId);
+                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
+                    const panel = document.getElementById('createHorarioFilterPanel');
+                    if (panel) {
+                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
+                        const panelAula = panel.querySelector('[name="aula_id"]');
+                        const hiddenSeccion = document.getElementById('seccion');
+                        const hiddenAula = document.getElementById('aula');
+
+                        if (panelSeccion && hiddenSeccion) {
+                            panelSeccion.addEventListener('change', function() {
+                                hiddenSeccion.value = this.value;
+                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                        if (panelAula && hiddenAula) {
+                            panelAula.addEventListener('change', function() {
+                                hiddenAula.value = this.value;
+                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                    }
                 }
             });
             document.addEventListener('DOMContentLoaded', function() {
@@ -4112,7 +4369,31 @@
                         }).on('select2:select select2:unselect', function() {
                             this.dispatchEvent(new Event('change', { bubbles: true }));
                         });
+                        this.addEventListener('change', function() {
+                            $el.trigger('change.select2');
+                        });
                     });
+                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
+                    const panel = document.getElementById('createHorarioFilterPanel');
+                    if (panel) {
+                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
+                        const panelAula = panel.querySelector('[name="aula_id"]');
+                        const hiddenSeccion = document.getElementById('seccion');
+                        const hiddenAula = document.getElementById('aula');
+
+                        if (panelSeccion && hiddenSeccion) {
+                            panelSeccion.addEventListener('change', function() {
+                                hiddenSeccion.value = this.value;
+                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                        if (panelAula && hiddenAula) {
+                            panelAula.addEventListener('change', function() {
+                                hiddenAula.value = this.value;
+                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
+                            });
+                        }
+                    }
                 }
             });
         })();

@@ -849,6 +849,9 @@
                     }).on('select2:select select2:unselect', function() {
                         this.dispatchEvent(new Event('change', { bubbles: true }));
                     });
+                    this.addEventListener('change', function() {
+                        $el.trigger('change.select2');
+                    });
                 });
             }
         });
