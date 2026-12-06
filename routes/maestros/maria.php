@@ -61,6 +61,8 @@ Route::get('lapsos/{lapso}/cortes', [CorteController::class, 'index'])
 Route::middleware(['permission:cortes.gestionar'])->scopeBindings()->group(function () {
     Route::post('lapsos/{lapso}/cortes', [CorteController::class, 'store'])->name('cortes.store');
     Route::put('lapsos/{lapso}/cortes/{corte}', [CorteController::class, 'update'])->name('cortes.update');
+    Route::post('lapsos/{lapso}/cortes/{corte}/abrir', [CorteController::class, 'abrir'])->name('cortes.abrir');
+    Route::post('lapsos/{lapso}/cortes/{corte}/cerrar', [CorteController::class, 'cerrar'])->name('cortes.cerrar');
     Route::delete('lapsos/{lapso}/cortes/{corte}', [CorteController::class, 'destroy'])->name('cortes.destroy');
 });
 

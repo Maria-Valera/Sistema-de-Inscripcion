@@ -1,6 +1,17 @@
 <?php
 
-// Breadcrumbs de los maestros de María. Solo María edita este archivo.
+// Breadcrumbs de los maestros y transacciones de María. Solo María edita este archivo.
 
+use App\Models\Lapso;
 use Diglactic\Breadcrumbs\Breadcrumbs;
 use Diglactic\Breadcrumbs\Generator as Trail;
+
+Breadcrumbs::for('admin.lapsos.index', function (Trail $trail) {
+    $trail->parent('home');
+    $trail->push('Lapsos y Cortes', route('admin.lapsos.index'));
+});
+
+Breadcrumbs::for('admin.cortes.index', function (Trail $trail, Lapso $lapso) {
+    $trail->parent('admin.lapsos.index');
+    $trail->push("Cortes de {$lapso->nombre}", route('admin.cortes.index', $lapso));
+});

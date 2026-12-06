@@ -106,6 +106,10 @@
                         </p>
                     </div>
                 </div>
+                <div style="min-width: 240px;">
+                    <input type="search" id="buscarCorte" class="form-control form-control-sm"
+                        placeholder="Buscar corte por nombre o estado...">
+                </div>
             </div>
 
             <div class="card-body-modern">
@@ -126,7 +130,7 @@
                         </thead>
                         <tbody>
                             @forelse ($cortes as $corte)
-                                <tr>
+                                <tr class="fila-corte" data-texto="{{ strtolower($corte->numero . ' ' . $corte->nombre . ' ' . $corte->estado->label()) }}">
                                     <td style="text-align: center"><strong>{{ $corte->numero }}</strong></td>
                                     <td>{{ $corte->nombre }}</td>
                                     <td style="text-align: center">{{ rtrim(rtrim(number_format((float) $corte->peso_lapso, 2, '.', ''), '0'), '.') }} pts</td>
@@ -138,22 +142,45 @@
                                     <td style="text-align: center">@fecha($corte->fecha_limite_carga)</td>
                                     <td style="text-align: center">
                                         <span class="badge-estado badge-{{ $corte->estado->value }}">{{ $corte->estado->label() }}</span>
+                                        @if ($corte->estado === \App\Enums\EstadoCorte::Cerrado)
+                                            <div class="small text-muted mt-1">
+                                                <i class="fas fa-lock"></i> {{ $corte->corte_notas_count }} notas
+                                            </div>
+                                        @endif
                                     </td>
                                     <td style="text-align: center">
                                         @can('cortes.gestionar')
                                             @if (\App\Support\AnioEscolarSeleccionado::esActual() && $lapso->estado !== \App\Enums\EstadoLapso::Cerrado)
-                                                <div class="action-buttons">
-                                                    <button class="action-btn btn-edit" data-bs-toggle="modal"
-                                                        data-bs-target="#editarCorte{{ $corte->id }}" title="Editar">
-                                                        <i class="fas fa-pen"></i>
-                                                    </button>
-                                                    @if ($lapso->estado === \App\Enums\EstadoLapso::Planificado)
-                                                    <button class="action-btn btn-delete" data-bs-toggle="modal"
-                                                        data-bs-target="#eliminarCorte{{ $corte->id }}" title="Eliminar">
-                                                        <i class="fas fa-trash-alt"></i>
-                                                    </button>
-                                                    @endif
-                                                </div>
+                                                @if ($corte->estado === \App\Enums\EstadoCorte::Cerrado)
+                                                    <span class="text-muted small" title="Corte cerrado: no editable">
+                                                        <i class="fas fa-lock"></i> Cerrado
+                                                    </span>
+                                                @else
+                                                    <div class="action-buttons">
+                                                        @if ($corte->estado === \App\Enums\EstadoCorte::Planificado && $lapso->estado === \App\Enums\EstadoLapso::Abierto)
+                                                            <button class="action-btn btn-view" data-bs-toggle="modal"
+                                                                data-bs-target="#abrirCorte{{ $corte->id }}" title="Abrir corte">
+                                                                <i class="fas fa-lock-open"></i>
+                                                            </button>
+                                                        @endif
+                                                        @if ($corte->estado === \App\Enums\EstadoCorte::Abierto)
+                                                            <button class="action-btn btn-delete" data-bs-toggle="modal"
+                                                                data-bs-target="#cerrarCorte{{ $corte->id }}" title="Cerrar corte y calcular notas">
+                                                                <i class="fas fa-lock"></i>
+                                                            </button>
+                                                        @endif
+                                                        <button class="action-btn btn-edit" data-bs-toggle="modal"
+                                                            data-bs-target="#editarCorte{{ $corte->id }}" title="Editar">
+                                                            <i class="fas fa-pen"></i>
+                                                        </button>
+                                                        @if ($lapso->estado === \App\Enums\EstadoLapso::Planificado && $corte->estado === \App\Enums\EstadoCorte::Planificado)
+                                                            <button class="action-btn btn-delete" data-bs-toggle="modal"
+                                                                data-bs-target="#eliminarCorte{{ $corte->id }}" title="Eliminar">
+                                                                <i class="fas fa-trash-alt"></i>
+                                                            </button>
+                                                        @endif
+                                                    </div>
+                                                @endif
                                             @endif
                                         @endcan
                                     </td>
@@ -179,8 +206,18 @@
                     @include('admin.cortes.modales.createModal')
                 @endif
                 @foreach ($cortes as $corte)
-                    @include('admin.cortes.modales.editModal')
-                    @include('admin.cortes.modales.deleteModal')
+                    @if ($corte->estado !== \App\Enums\EstadoCorte::Cerrado)
+                        @include('admin.cortes.modales.editModal')
+                        @if ($corte->estado === \App\Enums\EstadoCorte::Planificado && $lapso->estado === \App\Enums\EstadoLapso::Abierto)
+                            @include('admin.cortes.modales.abrirModal')
+                        @endif
+                        @if ($corte->estado === \App\Enums\EstadoCorte::Abierto)
+                            @include('admin.cortes.modales.cerrarModal')
+                        @endif
+                        @if ($lapso->estado === \App\Enums\EstadoLapso::Planificado && $corte->estado === \App\Enums\EstadoCorte::Planificado)
+                            @include('admin.cortes.modales.deleteModal')
+                        @endif
+                    @endif
                 @endforeach
             @endcan
         </div>
@@ -203,7 +240,22 @@
         <script>
             // Validación en tiempo real de los cortes: las mismas reglas que CorteRequest.
             document.addEventListener('DOMContentLoaded', () => {
-                const lapso = { inicio: @json($lapso->fecha_inicio->toDateString()), fin: @json($lapso->fecha_fin->toDateString()) };
+                // Búsqueda en vivo en la tabla de cortes
+                const buscador = document.getElementById('buscarCorte');
+                if (buscador) {
+                    buscador.addEventListener('input', () => {
+                        const q = buscador.value.trim().toLowerCase();
+                        document.querySelectorAll('tr.fila-corte').forEach((tr) => {
+                            tr.style.display = tr.dataset.texto.includes(q) ? '' : 'none';
+                        });
+                    });
+                }
+
+                const lapso = {
+                    inicio: @json($lapso->fecha_inicio->toDateString()),
+                    fin: @json($lapso->fecha_fin->toDateString()),
+                    estado: @json($lapso->estado->value),
+                };
                 const maxCortes = {{ \App\Models\Corte::MAXIMO_POR_LAPSO }};
                 const maxPuntos = {{ (float) $config->nota_maxima }};
 
@@ -256,6 +308,10 @@
 
                         if (!limite) e.fecha_limite_carga = 'Debes indicar la fecha límite de carga de notas.';
                         else if (fin && limite < fin) e.fecha_limite_carga = 'La fecha límite de carga no puede ser anterior al fin del corte.';
+
+                        if (valor('estado') === 'abierto' && lapso.estado !== 'abierto') {
+                            e.estado = 'Solo se puede abrir un corte cuando su lapso está abierto.';
+                        }
 
                         return e;
                     });

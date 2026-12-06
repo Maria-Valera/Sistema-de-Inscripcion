@@ -67,10 +67,16 @@
 <div class="form-group-modern">
     <label for="{{ $idModal }}_estado" class="form-label-modern">Estado</label>
     <select class="form-control-modern" id="{{ $idModal }}_estado" name="estado" required>
-        @foreach (\App\Enums\EstadoCorte::cases() as $estado)
-            <option value="{{ $estado->value }}" @selected($estadoActual === $estado->value)>{{ $estado->label() }}</option>
+        @foreach ([\App\Enums\EstadoCorte::Planificado, \App\Enums\EstadoCorte::Abierto] as $estado)
+            <option value="{{ $estado->value }}"
+                @selected($estadoActual === $estado->value)
+                @disabled($estado === \App\Enums\EstadoCorte::Abierto && $lapso->estado !== \App\Enums\EstadoLapso::Abierto)>
+                {{ $estado->label() }}
+            </option>
         @endforeach
     </select>
     @if ($error('estado')) <small class="mensaje-error">{{ $error('estado') }}</small> @endif
-    <small class="text-muted d-block mt-1">Abierto: los docentes pueden cargar notas de este corte. Cerrado: las notas quedan congeladas.</small>
+    <small class="text-muted d-block mt-1">
+        Solo se abre si el lapso está abierto. Para cerrar un corte y calcular sus notas usa el botón <strong>Cerrar corte</strong> en la tabla.
+    </small>
 </div>

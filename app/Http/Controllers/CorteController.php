@@ -1,24 +1,30 @@
 <?php
 
 namespace App\Http\Controllers;
-use App\Enums\EstadoLapso;
+
 use App\Enums\EstadoCorte;
+use App\Enums\EstadoLapso;
 use App\Http\Requests\CorteRequest;
 use App\Models\ConfiguracionEvaluacion;
 use App\Models\Corte;
 use App\Models\Lapso;
+use App\Services\Notas\CierreCorteService;
 use Carbon\Carbon;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
-// M5. Cortes de un lapso: cuánto vale cada uno (la suma debe dar la nota máxima) y sus fechas.
+// M5 + TM1. Cortes de un lapso: gestión, apertura y cierre con cálculo de corte_notas.
 class CorteController extends Controller
 {
     public function index(Lapso $lapso): View
     {
         $lapso->load('anioEscolar');
         $config = ConfiguracionEvaluacion::where('anio_escolar_id', $lapso->anio_escolar_id)->first();
-        $cortes = $lapso->cortes()->get();
+        $cortes = $lapso->cortes()
+            ->with(['abiertoPor', 'cerradoPor'])
+            ->withCount('corteNotas')
+            ->get();
 
                 // Total del lapso: la suma de los puntos de sus cortes (4 × 20 = 80).
         $totalLapso = (float) $cortes->sum('peso_lapso');
@@ -45,14 +51,55 @@ class CorteController extends Controller
 
     public function update(CorteRequest $request, Lapso $lapso, Corte $corte): RedirectResponse
     {
+        if ($corte->estado === EstadoCorte::Cerrado) {
+            return redirect()
+                ->route('admin.cortes.index', $lapso)
+                ->with('error', "No se puede editar {$corte->nombre}: el corte ya está cerrado.");
+        }
+
         $corte->update($this->prepararDatos($request->validated(), $corte));
 
         return redirect()->route('admin.cortes.index', $lapso)->with('success', 'Corte actualizado correctamente.');
     }
 
+    /** TM1: Abrir un corte planificado (solo si su lapso está abierto). */
+    public function abrir(Lapso $lapso, Corte $corte, CierreCorteService $service): RedirectResponse
+    {
+        try {
+            $service->abrir($corte, auth()->user());
+
+            return redirect()
+                ->route('admin.cortes.index', $lapso)
+                ->with('success', "{$corte->nombre} abierto correctamente. Los docentes ya pueden planificar y cargar notas.");
+        } catch (DomainException $e) {
+            return redirect()
+                ->route('admin.cortes.index', $lapso)
+                ->with('error', $e->getMessage());
+        }
+    }
+
+    /** TM1: Cerrar un corte abierto y calcular corte_notas dentro de DB::transaction. */
+    public function cerrar(Lapso $lapso, Corte $corte, CierreCorteService $service): RedirectResponse
+    {
+        try {
+            $resumen = $service->cerrar($corte, auth()->user());
+
+            return redirect()
+                ->route('admin.cortes.index', $lapso)
+                ->with(
+                    'success',
+                    "{$corte->nombre} cerrado correctamente. Se procesaron {$resumen['cargas_procesadas']} cargas y se calcularon {$resumen['notas_calculadas']} notas de corte."
+                );
+        } catch (DomainException $e) {
+            return redirect()
+                ->route('admin.cortes.index', $lapso)
+                ->with('error', $e->getMessage());
+        }
+    }
+
     public function destroy(Lapso $lapso, Corte $corte): RedirectResponse
     {
-                if ($lapso->estado !== EstadoLapso::Planificado) {
+        if ($lapso->estado !== EstadoLapso::Planificado) {
             return redirect()
                 ->route('admin.cortes.index', $lapso)
                 ->with('error', "No se puede eliminar {$corte->nombre}: el lapso ya está abierto y sus cortes no se pueden quitar.");

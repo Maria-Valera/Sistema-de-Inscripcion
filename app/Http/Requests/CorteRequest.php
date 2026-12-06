@@ -56,10 +56,26 @@ class CorteRequest extends FormRequest
                 return;
             }
 
-                        // Con el lapso abierto ya no se agregan cortes: la nota del lapso se divide entre los que tiene.
+            // Regla TM1: un corte cerrado no se edita.
+            if ($corte && $corte->estado === EstadoCorte::Cerrado) {
+                $validator->errors()->add('estado', 'Este corte ya está cerrado y no se puede editar.');
+                return;
+            }
+
+            // Con el lapso abierto ya no se agregan cortes: la nota del lapso se divide entre los que tiene.
             if (! $corte && $lapso->estado !== EstadoLapso::Planificado) {
                 $validator->errors()->add('numero', 'El lapso ya está abierto: no se le pueden agregar cortes.');
                 return;
+            }
+
+            // Regla TM1: solo se abre un corte si su lapso está abierto.
+            if ($this->input('estado') === EstadoCorte::Abierto->value && $lapso->estado !== EstadoLapso::Abierto) {
+                $validator->errors()->add('estado', 'Solo se puede abrir un corte cuando su lapso está abierto.');
+            }
+
+            // Regla TM1: el cierre siempre pasa por el botón/servicio "Cerrar corte" para calcular corte_notas.
+            if ($this->input('estado') === EstadoCorte::Cerrado->value) {
+                $validator->errors()->add('estado', 'Para cerrar un corte usa el botón "Cerrar corte", así se calculan y congelan las notas.');
             }
 
             if ($validator->errors()->isNotEmpty()) {
@@ -74,8 +90,6 @@ class CorteRequest extends FormRequest
             if ($fin && $this->input('fecha_limite_carga') < $fin) {
                 $validator->errors()->add('fecha_limite_carga', 'La fecha límite de carga no puede ser anterior al fin del corte.');
             }
-
-
         });
     }
 
