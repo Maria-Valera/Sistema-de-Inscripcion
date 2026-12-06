@@ -4135,8 +4135,6 @@ select.form-select,
     min-height: 40px;
     padding: 0.45rem 2.25rem 0.45rem 0.85rem !important;
     text-overflow: ellipsis;
-    white-space: nowrap;
-    overflow: hidden;
     border-radius: 8px;
 }
 

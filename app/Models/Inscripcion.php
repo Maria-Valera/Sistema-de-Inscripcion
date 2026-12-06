@@ -20,6 +20,7 @@ class Inscripcion extends Model
         'anio_escolar_id',
         'alumno_id',
         'grado_id',
+        'pensum_id',
         'seccion_id',
         'padre_id',
         'madre_id',
@@ -36,6 +37,11 @@ class Inscripcion extends Model
         'documentos' => 'array',
         'status' => 'string',
     ];
+
+    public function pensum()
+    {
+        return $this->belongsTo(Pensum::class, 'pensum_id');
+    }
 
     public function nuevoIngreso()
     {
