@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\EstadoCorte;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Corte extends Model
 {
@@ -64,5 +65,15 @@ class Corte extends Model
     public function cerradoPor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'cerrado_por_id');
+    }
+
+    public function evaluaciones(): HasMany
+    {
+        return $this->hasMany(Evaluacion::class, 'corte_id');
+    }
+
+    public function corteNotas(): HasMany
+    {
+        return $this->hasMany(CorteNota::class, 'corte_id');
     }
 }
