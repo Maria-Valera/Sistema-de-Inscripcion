@@ -16,6 +16,7 @@ class ConfiguracionEvaluacion extends Model
         'nota_maxima',
         'nota_aprobatoria',
         'regla_redondeo',
+        'porcentaje_alerta_reprobados',
         'max_lapsos',
         'momentos_quedada',
         'max_areas_pendientes',
@@ -23,6 +24,7 @@ class ConfiguracionEvaluacion extends Model
 
     protected $casts = [
         'regla_redondeo' => ReglaRedondeo::class,
+        'porcentaje_alerta_reprobados' => 'decimal:2',
     ];
 
     public function anioEscolar(): BelongsTo

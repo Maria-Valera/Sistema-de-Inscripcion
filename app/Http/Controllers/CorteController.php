@@ -77,18 +77,18 @@ class CorteController extends Controller
 
         // Abierto o cerrado: alguien lo abrió. Planificado: se borra el registro de apertura.
         if ($estado === EstadoCorte::Planificado) {
-            $datos['abierto_por'] = null;
+            $datos['abierto_por_id'] = null;
             $datos['abierto_at'] = null;
         } else {
-            $datos['abierto_por'] = $corte?->abierto_por ?? auth()->id();
+            $datos['abierto_por_id'] = $corte?->abierto_por_id ?? auth()->id();
             $datos['abierto_at'] = $corte?->abierto_at ?? now();
         }
 
         if ($estado === EstadoCorte::Cerrado) {
-            $datos['cerrado_por'] = $corte?->cerrado_por ?? auth()->id();
+            $datos['cerrado_por_id'] = $corte?->cerrado_por_id ?? auth()->id();
             $datos['cerrado_at'] = $corte?->cerrado_at ?? now();
         } else {
-            $datos['cerrado_por'] = null;
+            $datos['cerrado_por_id'] = null;
             $datos['cerrado_at'] = null;
         }
 

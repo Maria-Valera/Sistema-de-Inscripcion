@@ -83,10 +83,10 @@ class LapsoController extends Controller
         $datos['fecha_limite_carga'] = Carbon::parse($datos['fecha_limite_carga'])->endOfDay();
 
         if ($datos['estado'] === EstadoLapso::Cerrado->value) {
-            $datos['cerrado_por'] = $lapso?->cerrado_por ?? auth()->id();
+            $datos['cerrado_por_id'] = $lapso?->cerrado_por_id ?? auth()->id();
             $datos['cerrado_at'] = $lapso?->cerrado_at ?? now();
         } else {
-            $datos['cerrado_por'] = null;
+            $datos['cerrado_por_id'] = null;
             $datos['cerrado_at'] = null;
         }
 

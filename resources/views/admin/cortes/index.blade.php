@@ -116,11 +116,12 @@
                                 <th style="text-align: center">N°</th>
                                 <th>Nombre</th>
                                 <th style="text-align: center">Vale</th>
+                                <th style="text-align: center">Nota mín.</th>
                                 <th style="text-align: center">Desde</th>
                                 <th style="text-align: center">Hasta</th>
                                 <th style="text-align: center">Límite de carga</th>
                                 <th style="text-align: center">Estado</th>
-                                <th style="text-align: center; width: 120px">Acciones</th>
+                                <th style="text-align: center; width: 140px">Acciones</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -129,6 +130,9 @@
                                     <td style="text-align: center"><strong>{{ $corte->numero }}</strong></td>
                                     <td>{{ $corte->nombre }}</td>
                                     <td style="text-align: center">{{ rtrim(rtrim(number_format((float) $corte->peso_lapso, 2, '.', ''), '0'), '.') }} pts</td>
+                                    <td style="text-align: center">
+                                        {{ $corte->nota_minima_corte !== null ? rtrim(rtrim(number_format((float) $corte->nota_minima_corte, 2, '.', ''), '0'), '.') . ' pts' : '—' }}
+                                    </td>
                                     <td style="text-align: center">@fecha($corte->fecha_inicio)</td>
                                     <td style="text-align: center">@fecha($corte->fecha_fin)</td>
                                     <td style="text-align: center">@fecha($corte->fecha_limite_carga)</td>
@@ -156,7 +160,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8">
+                                    <td colspan="9">
                                         <div class="empty-state">
                                             <div class="empty-icon"><i class="fas fa-cut"></i></div>
                                             <h4>Este lapso no tiene cortes</h4>
@@ -220,14 +224,22 @@
 
                         if (valor('nombre') === '') e.nombre = 'Debes indicar el nombre del corte.';
 
-                        // Puntos: más de 0 y sin pasar de lo que dejan libre los demás cortes
+                        // Puntos: más de 0 y sin pasar de la nota máxima del año
                         const peso = valor('peso_lapso');
 
                         if (peso === '') e.peso_lapso = 'Debes indicar cuántos puntos vale el corte.';
                         else if (isNaN(peso)) e.peso_lapso = 'Los puntos deben ser un número.';
                         else if (+peso <= 0) e.peso_lapso = 'El corte debe valer más de 0 puntos.';
-
                         else if (+peso - maxPuntos > 0.001) e.peso_lapso = `Un corte no puede valer más de ${numeroLegible(maxPuntos)} puntos.`;
+
+                        const notaMin = valor('nota_minima_corte');
+                        if (notaMin !== '') {
+                            if (isNaN(notaMin)) e.nota_minima_corte = 'La nota mínima del corte debe ser un número.';
+                            else if (+notaMin < 0) e.nota_minima_corte = 'La nota mínima del corte no puede ser negativa.';
+                            else if (peso !== '' && !isNaN(peso) && +notaMin - +peso > 0.001) {
+                                e.nota_minima_corte = 'La nota mínima del corte no puede superar los puntos que vale el corte.';
+                            }
+                        }
 
                         // Fechas (opcionales) dentro del lapso
                         const inicio = valor('fecha_inicio');

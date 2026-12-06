@@ -50,13 +50,14 @@ class MariaMaestrosSeeder extends Seeder
         }
 
                 // M3. Configuracion de evaluacion del año
-            ConfiguracionEvaluacion::updateOrCreate(
+        ConfiguracionEvaluacion::updateOrCreate(
             ['anio_escolar_id' => $anio->id],
             [
                 'nota_minima' => 1,
                 'nota_maxima' => 20,
                 'nota_aprobatoria' => 10,
                 'regla_redondeo' => ReglaRedondeo::HalfUp,
+                'porcentaje_alerta_reprobados' => 30.00,
                 'max_lapsos' => 3,
                 'momentos_quedada' => 4,
                 'max_areas_pendientes' => 2,
@@ -102,6 +103,7 @@ class MariaMaestrosSeeder extends Seeder
                     [
                         'nombre' => "Corte {$c}",
                         'peso_lapso' => $peso,
+                        'nota_minima_corte' => 10.00,
                         'fecha_inicio' => $inicioCorte,
                         'fecha_fin' => $finCorte,
                         'fecha_limite_carga' => $finCorte->copy()->endOfDay(),

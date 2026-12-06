@@ -16,7 +16,7 @@ class Lapso extends Model
         'estado' => 'planificado',
     ];
 
-        protected $fillable = [
+    protected $fillable = [
         'anio_escolar_id',
         'calendario_academico_id',
         'numero',
@@ -25,7 +25,7 @@ class Lapso extends Model
         'fecha_fin',
         'fecha_limite_carga',
         'estado',
-        'cerrado_por',
+        'cerrado_por_id',
         'cerrado_at',
     ];
 
@@ -64,6 +64,6 @@ class Lapso extends Model
 
     public function cerradoPor(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'cerrado_por');
+        return $this->belongsTo(User::class, 'cerrado_por_id');
     }
 }

@@ -25,15 +25,24 @@
     </div>
 </div>
 
-<div class="form-group-modern">
-    <label for="{{ $prefijo }}_regla_redondeo" class="form-label-modern">Redondeo de la nota definitiva</label>
-    <select class="form-control-modern" id="{{ $prefijo }}_regla_redondeo" name="regla_redondeo" required>
-        @foreach (\App\Enums\ReglaRedondeo::cases() as $regla)
-            <option value="{{ $regla->value }}" @selected($reglaActual === $regla->value)>
-                {{ $regla->label() }}
-            </option>
-        @endforeach
-    </select>
+<div class="row">
+    <div class="col-md-7 form-group-modern">
+        <label for="{{ $prefijo }}_regla_redondeo" class="form-label-modern">Redondeo de la nota definitiva</label>
+        <select class="form-control-modern" id="{{ $prefijo }}_regla_redondeo" name="regla_redondeo" required>
+            @foreach (\App\Enums\ReglaRedondeo::cases() as $regla)
+                <option value="{{ $regla->value }}" @selected($reglaActual === $regla->value)>
+                    {{ $regla->label() }}
+                </option>
+            @endforeach
+        </select>
+    </div>
+    <div class="col-md-5 form-group-modern">
+        <label for="{{ $prefijo }}_porcentaje_alerta_reprobados" class="form-label-modern">Alerta de reprobados (%)</label>
+        <input type="number" class="form-control-modern" id="{{ $prefijo }}_porcentaje_alerta_reprobados"
+            name="porcentaje_alerta_reprobados" min="0" max="100" step="0.01"
+            value="{{ $valor('porcentaje_alerta_reprobados', 30) }}" required>
+        <small class="text-muted">Umbral para generar alerta de rendimiento.</small>
+    </div>
 </div>
 
 <div class="form-group-modern">
