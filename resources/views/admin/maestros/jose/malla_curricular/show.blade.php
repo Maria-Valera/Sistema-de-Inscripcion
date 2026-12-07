@@ -4,6 +4,19 @@
 
 @section('title', 'Malla: ' . $pensum->codigo)
 
+@push('css')
+    <link rel="stylesheet" href="{{ asset('css/malla-custom.css') }}?v={{ @filemtime(public_path('css/malla-custom.css')) }}">
+    <style>
+        #tabla-malla th,
+        #tabla-malla td {
+            padding: 6px 8px !important;
+            vertical-align: middle !important;
+        }
+        #tabla-malla th { font-size: 12px !important; }
+        #tabla-malla td { font-size: 13px !important; }
+    </style>
+@endpush
+
 @section('content_header')
     <div class="content-header-modern">
         <div class="header-content">
@@ -238,19 +251,18 @@
                 </div>
             </div>
 
-            <div class="card-body-modern">
-                <div class="table-wrapper">
-                    <table class="table-modern">
+            <div class="card-body-modern p-0">
+                <div class="table-wrapper" style="overflow-x: hidden !important; min-width: 0 !important; max-width: 100% !important;">
+                    <table id="tabla-malla" class="table table-modern" style="width: 100% !important; table-layout: fixed !important; min-width: 0 !important; max-width: 100% !important; margin-bottom: 0;">
                         <thead>
                             <tr style="text-align: center">
                                 <th>Orden</th>
-                                <th>Código</th>
-                                <th>Grado</th>
-                                <th style="text-align: left;">Área de Formación</th>
-                                <th>Horas</th>
-                                <th>Escala</th>
-                                <th>Mínima</th>
-                                <th>Componente</th>
+                                <th class="d-none d-md-table-cell">Código</th>
+                                <th class="d-none d-lg-table-cell">Grado</th>
+                                <th class="text-start" style="text-align: left;">Área de Formación</th>
+                                <th class="text-center">Horas</th>
+                                <th class="text-center">Mínima</th>
+                                <th class="d-none d-lg-table-cell">Componente</th>
                                 <th>Acciones</th>
                             </tr>
                         </thead>
@@ -260,7 +272,7 @@
                                 @if (empty($gradoId) && $currentGradoId !== $malla->grado_id)
                                     @php $currentGradoId = $malla->grado_id; @endphp
                                     <tr style="background-color: #f1f5f9; border-top: 2px solid #cbd5e1; border-bottom: 2px solid #cbd5e1;">
-                                        <td colspan="9" class="text-start text-left py-2 px-3 font-weight-bold" style="color: #0f172a !important; background-color: #f1f5f9 !important; font-size: 0.95rem;">
+                                        <td colspan="8" class="text-start text-left py-2 px-3 font-weight-bold" style="color: #0f172a !important; background-color: #f1f5f9 !important; font-size: 0.95rem;">
                                             <i class="fas fa-graduation-cap text-primary mr-2 me-2"></i>
                                             <strong>{{ $malla->grado ? ($malla->grado->nombre_grado ?? ($malla->grado->numero_grado . '° Año de Educación Media General')) : 'Año ' . $malla->grado_id }}</strong>
                                         </td>
@@ -270,44 +282,33 @@
                                     <td>
                                         <span class="badge-orden">{{ $malla->orden }}</span>
                                     </td>
-                                    <td>
-                                        <span class="font-monospace font-weight-bold text-dark">{{ $malla->codigo }}</span>
+                                    <td class="d-none d-md-table-cell">
+                                        <span class="font-monospace font-weight-bold text-dark" style="font-size: 13px;">{{ $malla->codigo }}</span>
                                     </td>
-                                    <td>
-                                        <span class="badge-grado">
+                                    <td class="d-none d-lg-table-cell">
+                                        <span class="text-muted" style="font-size: 12px;">
                                             {{ $malla->grado ? ($malla->grado->nombre_grado ?? ($malla->grado->numero_grado . '° Año')) : 'N/A' }}
                                         </span>
                                     </td>
-                                    <td style="text-align: left;">
-                                        <div class="font-weight-bold text-dark">{{ $malla->area_formacion->nombre_area_formacion ?? 'N/A' }}</div>
-                                        <small class="text-muted">Siglas: {{ $malla->area_formacion->siglas ?? '-' }}</small>
+                                    <td class="text-start col-area-formacion" style="text-align: left; white-space: normal !important; word-wrap: break-word !important;">
+                                        <div class="font-weight-bold text-dark" style="font-size: 14px;">{{ $malla->area_formacion->nombre_area_formacion ?? 'N/A' }}</div>
+                                        <small class="text-muted" style="font-size: 12px;">Siglas: {{ $malla->area_formacion->siglas ?? '-' }}</small>
                                     </td>
-                                    <td>
+                                    <td class="text-center">
                                         @if($malla->horas)
-                                            <span class="font-weight-bold">{{ $malla->horas }} h</span>
+                                            <span class="font-weight-bold" style="font-size: 14px;">{{ $malla->horas }} h</span>
                                         @else
                                             <span class="text-muted font-italic">-</span>
                                         @endif
                                     </td>
-                                    <td>
+                                    <td class="text-center">
                                         @if($malla->escala === 'literal')
-                                            <span class="badge-literal">
-                                                <i class="fas fa-font mr-1"></i> Literal (A-E)
-                                            </span>
+                                            <span class="font-weight-bold text-success" style="font-size: 14px;">C</span>
                                         @else
-                                            <span class="badge-numerica">
-                                                <i class="fas fa-hashtag mr-1"></i> Numérica (1-20)
-                                            </span>
+                                            <span class="font-weight-bold text-success" style="font-size: 14px;">{{ number_format($malla->nota_aprobatoria, 0) }} pts</span>
                                         @endif
                                     </td>
-                                    <td>
-                                        @if($malla->escala === 'literal')
-                                            <span class="font-weight-bold text-success">C</span>
-                                        @else
-                                            <span class="font-weight-bold text-success">{{ number_format($malla->nota_aprobatoria, 0) }} pts</span>
-                                        @endif
-                                    </td>
-                                    <td>
+                                    <td class="d-none d-lg-table-cell">
                                         <small class="text-muted">{{ $malla->componente ?: 'Formación General' }}</small>
                                     </td>
                                     <td>
