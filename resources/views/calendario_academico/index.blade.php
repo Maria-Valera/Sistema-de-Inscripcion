@@ -6,12 +6,73 @@
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
     <link rel="stylesheet" href="{{ asset('css/modal-styles.css') }}">
     <link rel="stylesheet" href="{{ asset('css/pagination.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/design-system.css') }}?v={{ @filemtime(public_path('css/design-system.css')) }}">
+    <style>
+        .hero-header-modern {
+            background: linear-gradient(135deg, #4A6FC1 0%, #3B5BA5 100%) !important;
+            border: none !important;
+            border-radius: 14px !important;
+            box-shadow: 0 4px 14px rgba(74, 111, 193, 0.25) !important;
+            padding: 1.25rem 1.5rem !important;
+            margin-bottom: 1.5rem !important;
+            color: #FFFFFF !important;
+        }
+        .hero-header-modern .icon-wrapper {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.2) !important;
+            color: #FFFFFF !important;
+            border: 1px solid rgba(255, 255, 255, 0.25) !important;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            flex-shrink: 0;
+            box-shadow: none !important;
+        }
+        .hero-header-modern .icon-wrapper i {
+            color: #FFFFFF !important;
+        }
+        .hero-header-modern .title-main {
+            color: #FFFFFF !important;
+            font-size: 1.45rem !important;
+            font-weight: 700 !important;
+            margin: 0 !important;
+        }
+        .hero-header-modern .title-subtitle {
+            color: rgba(255, 255, 255, 0.85) !important;
+            font-size: 0.88rem !important;
+            margin: 0.25rem 0 0 0 !important;
+        }
+        .btn-hero-white {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 0.5rem !important;
+            background-color: #FFFFFF !important;
+            color: #4A6FC1 !important;
+            border: 1px solid #FFFFFF !important;
+            padding: 0.55rem 1.15rem !important;
+            border-radius: 8px !important;
+            font-size: 0.9rem !important;
+            font-weight: 600 !important;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12) !important;
+            cursor: pointer !important;
+            transition: all 0.18s ease !important;
+        }
+        .btn-hero-white i { color: #4A6FC1 !important; }
+        .btn-hero-white:hover {
+            background-color: #F8FAFC !important;
+            color: #37549A !important;
+            transform: translateY(-1px);
+        }
+    </style>
 @stop
 
 @section('content_header')
-    <div class="content-header-modern">
-        <div class="header-content">
-            <div class="header-title">
+    <div class="content-header-modern hero-header-modern">
+        <div class="header-content d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div class="header-title d-flex align-items-center gap-3">
                 <div class="icon-wrapper">
                     <i class="fas fa-calendar-alt"></i>
                 </div>
@@ -23,7 +84,7 @@
 
             @can('calendario_academico.gestionar')
                 @if (\App\Support\AnioEscolarSeleccionado::esActual() && $puedeCrear)
-                    <button class="btn-primary-modern" onclick="window.location='{{ route('admin.calendario_academico.create_manual') }}'">
+                    <button class="btn-hero-white" onclick="window.location='{{ route('admin.calendario_academico.create_manual') }}'">
                         <i class="fas fa-calendar-plus me-1"></i> <span>Crear nuevo calendario</span>
                     </button>
                 @endif
@@ -123,8 +184,8 @@
                                     </td>
                                     <td style="text-align: center">
                                         @if ($calendario->estaConfirmado())
-                                            <span class="status-badge status-active">
-                                                <span class="status-dot"></span> Confirmado
+                                            <span class="status-badge" style="background-color: #F3E8FF !important; color: #6B21A8 !important; border: 1px solid #E9D5FF !important;">
+                                                <span class="status-dot" style="background-color: #8B5CF6 !important;"></span> Confirmado
                                             </span>
                                         @else
                                             <span class="status-badge status-inactive">
