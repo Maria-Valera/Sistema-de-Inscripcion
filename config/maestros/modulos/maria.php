@@ -69,4 +69,15 @@ return [
             'evaluaciones.gestionar',
         ],
     ],
+
+    'calificaciones' => [
+        'nombre' => 'Carga de Notas',
+        'icono' => 'fas fa-clipboard-list',
+        'ruta' => 'admin.evaluaciones.index',
+        'grupo' => 'notas',
+        'permisos' => [
+            'calificaciones.ver',
+            'calificaciones.gestionar',
+        ],
+    ],
 ];

@@ -183,6 +183,12 @@
                                             <td style="text-align: center">{{ $evaluacion->calificaciones_count }}</td>
                                             <td style="text-align: center">
                                                 <div class="action-buttons">
+                                                    @can('calificaciones.ver')
+                                                        <a href="{{ route('admin.calificaciones.index', $evaluacion) }}"
+                                                            class="action-btn btn-view" title="Cargar / ver notas">
+                                                            <i class="fas fa-clipboard-check"></i>
+                                                        </a>
+                                                    @endcan
                                                     @can('evaluaciones.gestionar')
                                                         @if ($puedeEditar)
                                                             <button class="action-btn btn-edit" data-bs-toggle="modal"

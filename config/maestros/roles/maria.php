@@ -11,6 +11,7 @@ return [
         'cortes' => '*',
         'titulo_seriales' => '*',
         'evaluaciones' => '*',
+        'calificaciones' => '*',
     ],
     'Subdirectora' => [
         'calendario_academico' => '*',
@@ -19,8 +20,10 @@ return [
         'cortes' => '*',
         'titulo_seriales' => '*',
         'evaluaciones' => '*',
+        'calificaciones' => '*',
     ],
     'Docente' => [
         'evaluaciones' => '*',
+        'calificaciones' => '*',
     ],
 ];

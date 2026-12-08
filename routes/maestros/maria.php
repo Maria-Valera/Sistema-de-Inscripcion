@@ -5,6 +5,7 @@
 // auth, verified y forzar.cambio.password.
 use App\Http\Controllers\AsistenteAnioEscolarController;
 use App\Http\Controllers\CalendarioAcademicoController;
+use App\Http\Controllers\CalificacionEvaluacionController;
 use App\Http\Controllers\ConfiguracionEvaluacionController;
 use App\Http\Controllers\CorteController;
 use App\Http\Controllers\EvaluacionController;
@@ -103,3 +104,10 @@ Route::middleware(['permission:evaluaciones.gestionar'])->group(function () {
         ->name('evaluaciones.confirmar');
 });
 
+
+// ===== TM3: Carga de notas de evaluaciones =====
+Route::get('evaluaciones/{evaluacion}/calificaciones', [CalificacionEvaluacionController::class, 'index'])
+    ->middleware('permission:calificaciones.ver')->name('calificaciones.index');
+
+Route::post('evaluaciones/{evaluacion}/calificaciones', [CalificacionEvaluacionController::class, 'guardar'])
+    ->middleware('permission:calificaciones.gestionar')->name('calificaciones.guardar');
