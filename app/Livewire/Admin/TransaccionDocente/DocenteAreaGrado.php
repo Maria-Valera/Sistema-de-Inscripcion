@@ -380,7 +380,7 @@ class DocenteAreaGrado extends Component
                 'status' => true,
             ]);
 
-            $this->sincronizarCargaAcademica($asignacion, true);
+            $esOrientacion = $this->sincronizarCargaAcademica($asignacion, true);
 
             DB::commit();
 
@@ -388,7 +388,12 @@ class DocenteAreaGrado extends Component
             $this->reset(['materiaId', 'gradoAreaId', 'seccionAreaId', 'gradosArea', 'seccionesArea']);
             $this->dispatch('resetSelects');
 
-            session()->flash('success', 'Asignación de área registrada correctamente.');
+            session()->flash(
+                'success',
+                $esOrientacion
+                    ? 'Docente Guía asignado provisionalmente. Se confirmará al generar el horario.'
+                    : 'Asignación de área registrada correctamente.'
+            );
         } catch (ValidationException $e) {
             DB::rollBack();
             throw $e;
@@ -503,14 +508,64 @@ class DocenteAreaGrado extends Component
     }
 
     /**
+     * Retorna los días/bloques configurados para Orientación si la materia seleccionada es Orientación y Convivencia.
+     */
+    public function getAvisoOrientacionProperty(): ?string
+    {
+        if (!$this->materiaId) {
+            return null;
+        }
+
+        $areaEstudio = AreaEstudioRealizado::with('areaFormacion')->find($this->materiaId);
+        $areaFormacion = $areaEstudio?->areaFormacion;
+
+        if (!$areaFormacion || !$this->esAreaOrientacion($areaFormacion)) {
+            return null;
+        }
+
+        $anioId = \App\Support\AnioEscolarSeleccionado::id();
+        if (!$anioId) {
+            return 'Sin año escolar activo';
+        }
+
+        $bloques = \App\Models\BloqueReservado::where('anio_escolar_id', $anioId)
+            ->where('tipo', \App\Models\BloqueReservado::TIPO_ORIENTACION)
+            ->orderBy('dia')
+            ->orderBy('bloque')
+            ->get();
+
+        if ($bloques->isEmpty()) {
+            return 'Sin bloques reservados configurados';
+        }
+
+        return $bloques->map(function ($b) {
+            $diaVal = $b->dia instanceof \App\Enums\Dia ? $b->dia->value : (int) $b->dia;
+            $diaLabel = \App\Enums\Dia::tryFrom($diaVal)?->label() ?? "Día {$diaVal}";
+            return "{$diaLabel} (Bloque {$b->bloque})";
+        })->implode(', ');
+    }
+
+    private function esAreaOrientacion(?\App\Models\AreaFormacion $areaFormacion): bool
+    {
+        if (!$areaFormacion) {
+            return false;
+        }
+
+        return (int) $areaFormacion->id === 13
+            || (string) $areaFormacion->codigo_area === '13'
+            || mb_strtolower(trim((string) $areaFormacion->nombre_area_formacion)) === 'orientación y convivencia';
+    }
+
+    /**
      * Sincroniza automáticamente la asignación en cargas_academicas
      * vinculándola al Calendario Académico del año escolar activo.
+     * Retorna true si corresponde a Orientación y Convivencia.
      */
-    private function sincronizarCargaAcademica(ModeloDocenteAreaGrado $asignacion, bool $activa = true): void
+    private function sincronizarCargaAcademica(ModeloDocenteAreaGrado $asignacion, bool $activa = true): bool
     {
         $anioId = \App\Support\AnioEscolarSeleccionado::id();
         if (!$anioId) {
-            return;
+            return false;
         }
 
         $calendario = \App\Models\CalendarioAcademico::firstOrCreate(
@@ -518,32 +573,81 @@ class DocenteAreaGrado extends Component
             ['estado' => 'confirmado', 'fecha_confirmacion' => now()]
         );
 
-        $asignacion->loadMissing(['detalleDocenteEstudio', 'areaEstudios']);
+        $asignacion->loadMissing(['detalleDocenteEstudio', 'areaEstudios.areaFormacion']);
         $docenteId = $asignacion->detalleDocenteEstudio?->docente_id;
         if (!$docenteId) {
-            return;
+            return false;
         }
 
         if (!$activa) {
             \App\Models\CargaAcademica::where('calendario_academico_id', $calendario->id)
                 ->where('docente_area_grado_id', $asignacion->id)
                 ->update(['activa' => false, 'sincronizada_at' => now()]);
-            return;
+            return false;
         }
+
+        $esOrientacion = false;
 
         if ($asignacion->tipo_asignacion === 'grupo_estable') {
             if (!$asignacion->grupo_estable_id) {
-                return;
+                return false;
             }
             $tipoEnum = \App\Enums\TipoAsignacionNota::GrupoEstable;
             $areaFormacionId = null;
             $gradoSeccionId = null;
             $grupoEstableId = $asignacion->grupo_estable_id;
         } else {
-            $areaFormacionId = $asignacion->areaEstudios?->area_formacion_id;
+            $areaFormacion = $asignacion->areaEstudios?->areaFormacion;
+            $areaFormacionId = $areaFormacion?->id ?? $asignacion->areaEstudios?->area_formacion_id;
             if (!$asignacion->grado_id || !$asignacion->seccion_id || !$areaFormacionId) {
-                return;
+                return false;
             }
+
+            $esOrientacion = $this->esAreaOrientacion($areaFormacion);
+
+            if ($esOrientacion) {
+                $bloquesOrientacion = \App\Models\BloqueReservado::where('anio_escolar_id', $anioId)
+                    ->where('tipo', \App\Models\BloqueReservado::TIPO_ORIENTACION)
+                    ->orderBy('dia')
+                    ->orderBy('bloque')
+                    ->get();
+
+                if ($bloquesOrientacion->isNotEmpty()) {
+                    $indisponibilidades = \App\Models\DocenteIndisponibilidad::where('docente_id', $docenteId)
+                        ->where('anio_escolar_id', $anioId)
+                        ->where('tipo', 'prohibido')
+                        ->where('estado', 'aprobada')
+                        ->get();
+
+                    foreach ($bloquesOrientacion as $br) {
+                        $diaBr = $br->dia instanceof \App\Enums\Dia ? $br->dia->value : (int) $br->dia;
+                        $bloqueBr = (int) $br->bloque;
+
+                        $tieneConflicto = $indisponibilidades->contains(function ($ind) use ($diaBr, $bloqueBr) {
+                            $diaInd = $ind->dia instanceof \App\Enums\Dia ? $ind->dia->value : (int) $ind->dia;
+                            return $diaInd === $diaBr && (int) $ind->bloque === $bloqueBr;
+                        });
+
+                        if ($tieneConflicto) {
+                            $diaLabel = \App\Enums\Dia::tryFrom($diaBr)?->label() ?? "Día {$diaBr}";
+                            throw ValidationException::withMessages([
+                                'materiaId' => "El docente seleccionado no tiene disponibilidad en los bloques asignados para Orientación y Convivencia ({$diaLabel}, Bloque {$bloqueBr}).",
+                            ]);
+                        }
+                    }
+                }
+
+                \App\Models\DocenteGuia::updateOrCreate(
+                    [
+                        'calendario_academico_id' => $calendario->id,
+                        'seccion_id' => $asignacion->seccion_id,
+                    ],
+                    [
+                        'docente_id' => $docenteId,
+                    ]
+                );
+            }
+
             $gradoSeccion = \App\Models\GradoSeccion::firstOrCreate(
                 ['grado_id' => $asignacion->grado_id, 'seccion_id' => $asignacion->seccion_id],
                 ['status' => true]
@@ -568,6 +672,8 @@ class DocenteAreaGrado extends Component
                 'sincronizada_at' => now(),
             ]
         );
+
+        return $esOrientacion;
     }
 
     public function render()

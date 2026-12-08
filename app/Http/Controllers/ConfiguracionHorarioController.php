@@ -68,6 +68,7 @@ class ConfiguracionHorarioController extends Controller
                 'desde' => $bloqueVal,
                 'hasta' => $bloqueVal,
                 'bloque' => $bloqueVal,
+                'tipo' => $r->tipo ?? 'general',
             ];
         })->values()->all();
 
@@ -106,6 +107,10 @@ class ConfiguracionHorarioController extends Controller
             }
         }
 
+        $bloquesOrientacion = (int) (AreaFormacion::where('codigo_area', '13')
+            ->orWhere('nombre_area_formacion', 'Orientación y Convivencia')
+            ->value('bloques_semanales') ?? 2);
+
         return compact(
             'anioActivo',
             'configuracion',
@@ -123,7 +128,8 @@ class ConfiguracionHorarioController extends Controller
             'areaId',
             'gradoId',
             'posicionesMap',
-            'activeTab'
+            'activeTab',
+            'bloquesOrientacion'
         );
     }
 

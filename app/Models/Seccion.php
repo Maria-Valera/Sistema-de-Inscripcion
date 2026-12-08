@@ -42,6 +42,16 @@ class Seccion extends Model
         return $this->hasMany(GradoSeccion::class, 'seccion_id');
     }
 
+    public function docenteGuia()
+    {
+        return $this->hasOne(DocenteGuia::class, 'seccion_id')->latestOfMany();
+    }
+
+    public function docenteGuias()
+    {
+        return $this->hasMany(DocenteGuia::class, 'seccion_id');
+    }
+
     /**
      * Cierra la sección si está abierta y consolida los números de lista de los estudiantes activos.
      */

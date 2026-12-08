@@ -11,6 +11,7 @@ use App\Models\AreaFormacion;
 use App\Models\AreaFormacionPosicion;
 use App\Models\seccion_aula;
 use App\Models\Docente;
+use App\Models\DocenteGuia;
 use App\Models\HorarioAsignacion;
 use App\Models\Aula;
 use App\Models\Seccion;
@@ -58,14 +59,33 @@ Class GeneradorHorarioService
 
         $asignaciones = $query->get();
 
-        return $asignaciones->map(function ($fila) {
+        $bloquesOrientacion = BloqueReservado::when($anioEscolarId !== null, fn($q) => $q->where('anio_escolar_id', $anioEscolarId))
+            ->where('tipo', BloqueReservado::TIPO_ORIENTACION)
+            ->orderBy('dia')
+            ->orderBy('bloque')
+            ->get()
+            ->map(fn($br) => [
+                'dia' => $br->dia instanceof Dia ? $br->dia->value : (int) $br->dia,
+                'bloque' => (int) $br->bloque,
+            ])
+            ->values()
+            ->all();
+
+        return $asignaciones->map(function ($fila) use ($bloquesOrientacion) {
             $docente = $fila->docente;
             $area = $fila->areaFormacion;
             $seccion = $fila->gradoSeccion?->seccion;
             $grado = $fila->gradoSeccion?->grado ?? $seccion?->grado;
 
+            $esOrientacion = $area && (
+                (int) $area->id === 13
+                || (string) $area->codigo_area === '13'
+                || mb_strtolower(trim((string) $area->nombre_area_formacion)) === 'orientación y convivencia'
+            );
+
             return [
                 'carga_academica_id' => $fila->id,
+                'calendario_academico_id' => $fila->calendario_academico_id,
                 'docente_id' => $docente?->id,
                 'docente_nombre' => trim(($docente?->persona?->primer_nombre ?? '') . ' ' . ($docente?->persona?->primer_apellido ?? '')),
                 'docente_horas_academicas' => $docente?->horas_academicas ?? 36,
@@ -74,6 +94,8 @@ Class GeneradorHorarioService
                 'area_bloque' => $area?->bloques_semanales,
                 'area_bloques_originales' => $area?->bloques_semanales,
                 'area_aula' => $area?->aula,
+                'es_orientacion' => $esOrientacion,
+                'bloques_orientacion' => $esOrientacion ? $bloquesOrientacion : [],
                 'grado_id' => $grado?->id,
                 'grado_nombre' => $grado?->numero_grado,
                 'seccion_id' => $seccion?->id,
@@ -394,23 +416,50 @@ Class GeneradorHorarioService
         $mejorOpcion = null;
         $menorCosto = PHP_INT_MAX;
 
+        $bloquesOrientacion = $clase['bloques_orientacion'] ?? [];
+        $tieneBloquesOrientacion = !empty($clase['es_orientacion']) && !empty($bloquesOrientacion);
+
+        $bloquesOrientacionMap = [];
+        $reservasPorDia = [];
+        if ($tieneBloquesOrientacion) {
+            foreach ($bloquesOrientacion as $bo) {
+                $d = (int) $bo['dia'];
+                $b = (int) $bo['bloque'];
+                if ($d >= 1 && $d <= $totalDias && $b >= 1 && $b <= $totalBloques) {
+                    $bloquesOrientacionMap["{$d}_{$b}"] = true;
+                    $reservasPorDia[$d] = ($reservasPorDia[$d] ?? 0) + 1;
+                }
+            }
+        }
+
+        $diasAEvaluar = $tieneBloquesOrientacion
+            ? array_values(array_keys($reservasPorDia))
+            : range(1, $totalDias);
+
         //recorre todas las celdas válidas (dia, bloque) y calcula el costo para cada una
-        for ($dia = 1; $dia <= $totalDias; $dia++) {
+        foreach ($diasAEvaluar as $dia) {
             // Regla: materias de 3 o más bloques semanales pueden tener hasta 2 bloques al día (bloque doble).
             // Materias de menor carga (1 o 2 bloques) se distribuyen en días distintos (1 por día).
+            // Orientación con bloques reservados asigna 1 bloque por cada reserva configurada en ese día.
             $claveMateriaDia = $clase['area_id'] . '_' . $clase['seccion_id'] . '_' . $dia;
             $bloquesAsignadosMateriaHoy = $matrices['materiaDia'][$claveMateriaDia] ?? 0;
             $bloquesSemanalesMateria = (int) ($clase['area_bloques_originales'] ?? $clase['area_bloque'] ?? 0);
-            $maxBloquesMateriaDia = ($bloquesSemanalesMateria >= 3) ? 2 : 1;
+            $maxBloquesMateriaDia = $tieneBloquesOrientacion
+                ? ($reservasPorDia[$dia] ?? 1)
+                : (($bloquesSemanalesMateria >= 3) ? 2 : 1);
 
             if ($bloquesAsignadosMateriaHoy >= $maxBloquesMateriaDia) {
                 continue;
             }
 
             for ($bloque = 1; $bloque <= $totalBloques; $bloque++) {
+                if ($tieneBloquesOrientacion && !isset($bloquesOrientacionMap["{$dia}_{$bloque}"])) {
+                    continue;
+                }
+
                 // Si la materia ya tiene 1 bloque asignado hoy, el segundo bloque DEBE completar el módulo natural de 90 min (1-2, 3-4, 5-6)
                 $costoContinuidadMateria = 0;
-                if ($bloquesAsignadosMateriaHoy === 1) {
+                if (!$tieneBloquesOrientacion && $bloquesAsignadosMateriaHoy === 1) {
                     $bloquesExistentes = $matrices['materiaDiaBloques'][$claveMateriaDia] ?? [];
                     $bExistente = $bloquesExistentes[0] ?? null;
                     // El compañero natural dentro del módulo de 90 min (1 con 2, 3 con 4, 5 con 6)
@@ -426,7 +475,7 @@ Class GeneradorHorarioService
 
                 // Incentivo para ubicar el primer bloque de materias de 3+ horas en módulos naturales limpios
                 $costoModuloLimpio = 0;
-                if ($bloquesAsignadosMateriaHoy === 0 && $bloquesSemanalesMateria >= 3) {
+                if (!$tieneBloquesOrientacion && $bloquesAsignadosMateriaHoy === 0 && $bloquesSemanalesMateria >= 3) {
                     $companeroNatural = ($bloque % 2 === 1) ? $bloque + 1 : $bloque - 1;
                     $companeroLibre = ($companeroNatural >= 1 && $companeroNatural <= $totalBloques)
                         && !isset($matrices['seccionOcupado'][$clase['seccion_id'] . '_' . $dia . '_' . $companeroNatural])
@@ -437,8 +486,8 @@ Class GeneradorHorarioService
                     }
                 }
 
-                // Salta la celda inmediatamente si el bloque está reservado (ej. grupos estables)
-                if (isset($matrices['reservado'][$dia . '_' . $bloque])) {
+                // Salta la celda si el bloque está reservado (general, grupo_recreacion, u orientacion para materias regulares)
+                if (!$tieneBloquesOrientacion && isset($matrices['reservado'][$dia . '_' . $bloque])) {
                     continue;
                 }
 
@@ -1271,8 +1320,9 @@ Class GeneradorHorarioService
 
                 $maxBloques = $this->calcularMaxBloques($clase['docente_horas_academicas'] ?? 36);
 
-                // Si la clase tiene 2 o más bloques pendientes, asigna un bloque doble consecutivo (90 min) de una vez
-                if ($clase['bloques_restantes'] >= 2) {
+                // Si la clase tiene 2 o más bloques pendientes y no tiene bloques reservados de Orientación, asigna un bloque doble consecutivo (90 min)
+                $tieneBloquesOrientacion = !empty($clase['es_orientacion']) && !empty($clase['bloques_orientacion']);
+                if ($clase['bloques_restantes'] >= 2 && !$tieneBloquesOrientacion) {
                     $asignacionDoble = $this->asignarBloqueDoble($clase, $matrices, $totalDias, $totalBloques, $maxBloques, $bloquesPorDiaGlobal);
                     if ($asignacionDoble !== null) {
                         foreach ($asignacionDoble as $asig) {
@@ -1305,9 +1355,11 @@ Class GeneradorHorarioService
                     $todasLasAsignaciones[] = [
                         'anio_escolar_id' => $anio,
                         'carga_academica_id' => $clase['carga_academica_id'],
+                        'calendario_academico_id' => $clase['calendario_academico_id'] ?? null,
                         'docente_id' => $clase['docente_id'],
                         'seccion_id' => $clase['seccion_id'],
                         'materia_id' => $clase['area_id'],
+                        'es_orientacion' => $clase['es_orientacion'] ?? false,
                         'aula_id' => $aulaId,
                         'dia' => $asignacion['dia'],
                         'bloque' => $asignacion['bloque'],
@@ -1537,6 +1589,37 @@ Class GeneradorHorarioService
 
                 foreach (array_chunk($filasAInsertar, 500) as $chunk) {
                     HorarioAsignacion::insert($chunk);
+                }
+
+                // Registrar/actualizar Docente Guía por sección para asignaciones de Orientación y Convivencia (TS2)
+                $guiasRegistrados = [];
+                foreach ($mejorIntento['asignaciones'] as $asig) {
+                    if (empty($asig['es_orientacion'])) {
+                        continue;
+                    }
+                    $calendarioId = $asig['calendario_academico_id'] ?? null;
+                    $seccionId = $asig['seccion_id'] ?? null;
+                    $docenteId = $asig['docente_id'] ?? null;
+
+                    if (!$calendarioId || !$seccionId || !$docenteId) {
+                        continue;
+                    }
+
+                    $claveGuia = "{$calendarioId}_{$seccionId}";
+                    if (isset($guiasRegistrados[$claveGuia])) {
+                        continue;
+                    }
+
+                    DocenteGuia::updateOrCreate(
+                        [
+                            'calendario_academico_id' => $calendarioId,
+                            'seccion_id' => $seccionId,
+                        ],
+                        [
+                            'docente_id' => $docenteId,
+                        ]
+                    );
+                    $guiasRegistrados[$claveGuia] = true;
                 }
             }
         });

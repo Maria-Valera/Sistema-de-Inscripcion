@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\AreaFormacion;
 use App\Models\Dia;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -34,6 +35,7 @@ class ConfiguracionHorarioRequest extends FormRequest
             'reservados.*.desde' => ['nullable', 'integer', 'min:1'],
             'reservados.*.hasta' => ['nullable', 'integer', 'min:1'],
             'reservados.*.bloque' => ['nullable', 'integer', 'min:1'],
+            'reservados.*.tipo' => ['nullable', 'in:orientacion,grupo_recreacion,general'],
         ];
     }
 
@@ -59,6 +61,40 @@ class ConfiguracionHorarioRequest extends FormRequest
     {
         $validator->after(function ($validator) {
             $reservados = $this->input('reservados', []);
+            if (!is_array($reservados)) {
+                return;
+            }
+
+            $totalOrientacion = 0;
+            foreach ($reservados as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                if (($item['tipo'] ?? 'general') !== 'orientacion') {
+                    continue;
+                }
+                $desde = isset($item['desde']) ? (int) $item['desde'] : (isset($item['bloque']) ? (int) $item['bloque'] : null);
+                $hasta = isset($item['hasta']) ? (int) $item['hasta'] : $desde;
+                if ($desde !== null && $hasta !== null && $hasta >= $desde) {
+                    $totalOrientacion += ($hasta - $desde + 1);
+                }
+            }
+
+            if ($totalOrientacion > 0) {
+                $orientacion = AreaFormacion::where('codigo_area', '13')
+                    ->orWhere('nombre_area_formacion', 'Orientación y Convivencia')
+                    ->first();
+
+                if ($orientacion && (int) $orientacion->bloques_semanales > 0) {
+                    $requeridos = (int) $orientacion->bloques_semanales;
+                    if ($totalOrientacion !== $requeridos) {
+                        $validator->errors()->add(
+                            'reservados',
+                            "Si marcas bloques como Orientación, debes seleccionar exactamente {$requeridos} bloque(s) de ese tipo (seleccionaste {$totalOrientacion})."
+                        );
+                    }
+                }
+            }
             if (!is_array($reservados)) {
                 return;
             }

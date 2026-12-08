@@ -929,7 +929,7 @@
 
             let reservadoIndex = 0;
 
-            function agregarFilaReservado(dia = 1, desde = 1, hasta = 1) {
+            function agregarFilaReservado(dia = 1, desde = 1, hasta = 1, tipo = 'general') {
                 if (!reservadosContainer) return;
                 const numBloques = parseInt(inputNumeroBloques.value, 10) || 4;
                 const index = reservadoIndex++;
@@ -937,6 +937,7 @@
                 const vDia = parseInt(dia, 10) || 1;
                 const vDesde = Math.min(numBloques, Math.max(1, parseInt(desde, 10) || 1));
                 const vHasta = Math.min(numBloques, Math.max(vDesde, parseInt(hasta, 10) || vDesde));
+                const vTipo = ['orientacion', 'grupo_recreacion', 'general'].includes(tipo) ? tipo : 'general';
 
                 let opcionesDias = '';
                 diasList.forEach(d => {
@@ -956,39 +957,53 @@
                 }
 
                 const fila = document.createElement('div');
-                fila.className = 'd-flex align-items-end gap-3 mb-3 flex-nowrap reservado-row p-3';
+                fila.className = 'reservado-row p-3 mb-3';
                 fila.id = `reservado_row_${index}`;
                 fila.style.cssText = 'background-color: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; width: 100%; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);';
                 fila.innerHTML = `
-                    <!-- Día (Más angosto) -->
-                    <div style="width: 110px; flex-shrink: 0;">
-                        <label class="text-muted fw-bold" style="font-size: 13px; margin-bottom: 4px; display: block; white-space: nowrap;">Día</label>
-                        <select name="reservados[${index}][dia]" class="form-select form-select-sm select-reservado-dia" style="height: 38px; border-radius: 8px; border: 1px solid #E5E7EB; background-color: #FFFFFF; font-size: 0.85rem;">
-                            ${opcionesDias}
-                        </select>
+                    <div style="display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+                        <!-- Día -->
+                        <div style="min-width: 0;">
+                            <label class="text-muted fw-bold" style="font-size: 12px; margin-bottom: 4px; display: block; white-space: nowrap;">Día</label>
+                            <select name="reservados[${index}][dia]" class="form-select form-select-sm select-reservado-dia" style="width: 100% !important; height: 38px; padding-left: 0.65rem; padding-right: 1.75rem; border-radius: 8px; border: 1px solid #E5E7EB; background-color: #FFFFFF; font-size: 0.85rem;">
+                                ${opcionesDias}
+                            </select>
+                        </div>
+
+                        <!-- Desde -->
+                        <div style="min-width: 0;">
+                            <label class="text-muted fw-bold" style="font-size: 12px; margin-bottom: 4px; display: block; white-space: nowrap;" title="Desde Bloque">Desde</label>
+                            <select name="reservados[${index}][desde]" class="form-select form-select-sm text-center select-reservado-desde" style="width: 100% !important; height: 38px; padding-left: 0.4rem; padding-right: 1.5rem; border-radius: 8px; border: 1px solid #E5E7EB; background-color: #FFFFFF; font-size: 0.85rem;">
+                                ${opcionesDesde}
+                            </select>
+                        </div>
+
+                        <!-- Hasta -->
+                        <div style="min-width: 0;">
+                            <label class="text-muted fw-bold" style="font-size: 12px; margin-bottom: 4px; display: block; white-space: nowrap;" title="Hasta Bloque">Hasta</label>
+                            <select name="reservados[${index}][hasta]" class="form-select form-select-sm text-center select-reservado-hasta" style="width: 100% !important; height: 38px; padding-left: 0.4rem; padding-right: 1.5rem; border-radius: 8px; border: 1px solid #E5E7EB; background-color: #FFFFFF; font-size: 0.85rem;">
+                                ${opcionesHasta}
+                            </select>
+                        </div>
                     </div>
 
-                    <!-- Desde -->
-                    <div style="flex-grow: 1; min-width: 0;">
-                        <label class="text-muted fw-bold" style="font-size: 13px; margin-bottom: 4px; display: block; white-space: nowrap;" title="Desde Bloque">Desde</label>
-                        <select name="reservados[${index}][desde]" class="form-select form-select-sm text-center select-reservado-desde" style="height: 38px; border-radius: 8px; border: 1px solid #E5E7EB; background-color: #FFFFFF; font-size: 0.85rem;">
-                            ${opcionesDesde}
-                        </select>
-                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 38px; gap: 10px; align-items: end;">
+                        <!-- Tipo -->
+                        <div style="min-width: 0;">
+                            <label class="text-muted fw-bold" style="font-size: 12px; margin-bottom: 4px; display: block; white-space: nowrap;">Tipo de Bloque</label>
+                            <select name="reservados[${index}][tipo]" class="form-select form-select-sm select-reservado-tipo" style="width: 100% !important; height: 38px; padding-left: 0.65rem; padding-right: 1.75rem; border-radius: 8px; border: 1px solid #E5E7EB; background-color: #FFFFFF; font-size: 0.85rem;">
+                                <option value="general" ${vTipo === 'general' ? 'selected' : ''}>General</option>
+                                <option value="orientacion" ${vTipo === 'orientacion' ? 'selected' : ''}>Orientación</option>
+                                <option value="grupo_recreacion" ${vTipo === 'grupo_recreacion' ? 'selected' : ''}>Grupo de Recreación</option>
+                            </select>
+                        </div>
 
-                    <!-- Hasta -->
-                    <div style="flex-grow: 1; min-width: 0;">
-                        <label class="text-muted fw-bold" style="font-size: 13px; margin-bottom: 4px; display: block; white-space: nowrap;" title="Hasta Bloque">Hasta</label>
-                        <select name="reservados[${index}][hasta]" class="form-select form-select-sm text-center select-reservado-hasta" style="height: 38px; border-radius: 8px; border: 1px solid #E5E7EB; background-color: #FFFFFF; font-size: 0.85rem;">
-                            ${opcionesHasta}
-                        </select>
-                    </div>
-
-                    <!-- Botón Eliminar (Ancho fijo) -->
-                    <div style="flex-shrink: 0;">
-                        <button type="button" class="btn btn-outline-danger btn-sm btn-eliminar-reservado" title="Eliminar bloque reservado" style="height: 38px; width: 38px; border-radius: 8px; border: 1px solid #FECACA; background-color: #FFFFFF; color: #EF4444; display: inline-flex; align-items: center; justify-content: center; transition: all 0.15s ease;">
-                            <i class="fas fa-trash-alt" style="font-size: 0.85rem;"></i>
-                        </button>
+                        <!-- Botón Eliminar -->
+                        <div>
+                            <button type="button" class="btn btn-outline-danger btn-sm btn-eliminar-reservado" title="Eliminar bloque reservado" style="height: 38px; width: 38px; border-radius: 8px; border: 1px solid #FECACA; background-color: #FFFFFF; color: #EF4444; display: inline-flex; align-items: center; justify-content: center; transition: all 0.15s ease;">
+                                <i class="fas fa-trash-alt" style="font-size: 0.85rem;"></i>
+                            </button>
+                        </div>
                     </div>
                 `;
 
@@ -1365,7 +1380,8 @@
                         const d = r.dia || 1;
                         const bDesde = r.desde || r.bloque || 1;
                         const bHasta = r.hasta || r.bloque || bDesde;
-                        agregarFilaReservado(d, bDesde, bHasta);
+                        const t = r.tipo || 'general';
+                        agregarFilaReservado(d, bDesde, bHasta, t);
                     }
                 });
             } else {

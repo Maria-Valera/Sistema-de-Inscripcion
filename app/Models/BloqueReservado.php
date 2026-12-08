@@ -11,12 +11,17 @@ class BloqueReservado extends Model
 {
     use HasFactory;
 
+    public const TIPO_ORIENTACION = 'orientacion';
+    public const TIPO_GRUPO_RECREACION = 'grupo_recreacion';
+    public const TIPO_GENERAL = 'general';
+
     protected $table = 'bloque_reservados';
 
     protected $fillable = [
         'anio_escolar_id',
         'dia',
         'bloque',
+        'tipo',
     ];
 
     protected $casts = [

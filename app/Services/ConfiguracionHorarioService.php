@@ -178,6 +178,7 @@ class ConfiguracionHorarioService
             $dia = null;
             $desde = null;
             $hasta = null;
+            $tipo = BloqueReservado::TIPO_GENERAL;
 
             if (is_string($item) && str_contains($item, '_')) {
                 [$diaStr, $bloqueStr] = explode('_', $item, 2);
@@ -194,6 +195,13 @@ class ConfiguracionHorarioService
                 } elseif (isset($item['bloque'])) {
                     $desde = (int) $item['bloque'];
                     $hasta = $desde;
+                }
+                if (!empty($item['tipo']) && in_array($item['tipo'], [
+                    BloqueReservado::TIPO_ORIENTACION,
+                    BloqueReservado::TIPO_GRUPO_RECREACION,
+                    BloqueReservado::TIPO_GENERAL,
+                ], true)) {
+                    $tipo = $item['tipo'];
                 }
             }
 
@@ -218,7 +226,7 @@ class ConfiguracionHorarioService
                 if (isset($paresReservados["{$dia}_{$b}"])) {
                     throw new \InvalidArgumentException('El bloque reservado se cruza con uno existente.');
                 }
-                $paresReservados["{$dia}_{$b}"] = ['dia' => $dia, 'bloque' => $b];
+                $paresReservados["{$dia}_{$b}"] = ['dia' => $dia, 'bloque' => $b, 'tipo' => $tipo];
             }
         }
 
@@ -286,6 +294,7 @@ class ConfiguracionHorarioService
                         'anio_escolar_id' => $anioEscolarId,
                         'dia' => $par['dia'],
                         'bloque' => $par['bloque'],
+                        'tipo' => $par['tipo'] ?? BloqueReservado::TIPO_GENERAL,
                     ]);
                 }
             }

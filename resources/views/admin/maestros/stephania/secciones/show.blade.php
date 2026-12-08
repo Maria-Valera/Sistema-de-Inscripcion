@@ -14,9 +14,11 @@
     @php
         $estaCerrada = $seccion->estado === 'cerrada';
         $aulaNombre = $seccion->aulaFija?->aula?->nombre_aula ?? 'Sin aula asignada';
-        $docenteGuiaNombre = $docenteGuia?->persona
-            ? trim(($docenteGuia->persona->primer_apellido ?? '') . ' ' . ($docenteGuia->persona->primer_nombre ?? ''))
-            : 'Por asignar';
+        $docenteGuiaObj = $seccion->docenteGuia?->docente;
+        $docenteGuiaPersona = $docenteGuiaObj?->persona;
+        $docenteGuiaNombre = $docenteGuiaPersona
+            ? trim(($docenteGuiaPersona->primer_apellido ?? '') . ' ' . ($docenteGuiaPersona->primer_nombre ?? ''))
+            : null;
     @endphp
     <div class="content-header-modern hero-header-horario">
         <div class="header-content">
@@ -31,7 +33,12 @@
                     <p class="title-subtitle mb-0">
                         <i class="fas fa-door-open me-1"></i> <strong>Aula:</strong> {{ $aulaNombre }}
                         &nbsp;|&nbsp;
-                        <i class="fas fa-chalkboard-teacher me-1"></i> <strong>Docente Guía:</strong> {{ $docenteGuiaNombre }}
+                        <i class="fas fa-chalkboard-teacher me-1"></i> <strong>Docente Guía:</strong>
+                        @if ($docenteGuiaNombre)
+                            {{ $docenteGuiaNombre }}
+                        @else
+                            <span class="badge bg-light text-secondary rounded-pill px-2 py-1">Sin asignar</span>
+                        @endif
                         &nbsp;|&nbsp;
                         <strong>Periodo:</strong> {{ $anioModelo?->nombre_completo ?? 'Activo' }}
                     </p>

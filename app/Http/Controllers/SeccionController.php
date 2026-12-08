@@ -80,7 +80,7 @@ class SeccionController extends Controller
         $anioModelo = AnioEscolarSeleccionado::modelo();
         $mostrarRetirados = $request->boolean('mostrar_retirados', false);
 
-        $seccion = Seccion::with(['grado', 'aulaFija.aula', 'mencion', 'pensum'])
+        $seccion = Seccion::with(['grado', 'aulaFija.aula', 'mencion', 'pensum', 'docenteGuia.docente.persona'])
             ->findOrFail($id);
 
         $estudiantes = Inscripcion::with(['alumno.persona.tipoDocumento'])
@@ -99,7 +99,7 @@ class SeccionController extends Controller
             })
             ->get();
 
-        $docenteGuia = method_exists($seccion, 'docenteGuia') ? $seccion->docenteGuia : null;
+        $docenteGuia = $seccion->docenteGuia;
 
         return view('admin.maestros.stephania.secciones.show', [
             'seccion' => $seccion,
