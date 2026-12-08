@@ -44,4 +44,24 @@ return [
             'autoridad_firmante.gestionar',
         ],
     ],
+    'inscripciones_listas' => [
+        'nombre' => 'Listas y Retiros',
+        'icono' => 'fas fa-list-ol',
+        'ruta' => 'admin.inscripciones.listas',
+        'grupo' => 'notas',
+        'permisos' => [
+            'inscripciones_listas.ver',
+            'inscripciones_listas.gestionar',
+        ],
+    ],
+    'secciones' => [
+        'nombre' => 'Gestión de Secciones',
+        'icono' => 'fas fa-chalkboard-teacher',
+        'ruta' => 'admin.secciones.index',
+        'grupo' => 'notas',
+        'permisos' => [
+            'secciones.ver',
+            'secciones.gestionar',
+        ],
+    ],
 ];

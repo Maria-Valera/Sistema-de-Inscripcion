@@ -9,6 +9,8 @@ use App\Http\Controllers\Horario\AnioEscolarController;
 use App\Http\Controllers\InstitucionController;
 use App\Http\Controllers\EscalaLiteralController;
 use App\Http\Controllers\AutoridadFirmanteController;
+use App\Http\Controllers\InscripcionController;
+use App\Http\Controllers\SeccionController;
 
 Route::middleware(['permission:anio_escolar.cambiar'])->group(function () {
     Route::get('seleccionar-anio', [SeleccionarAnioEscolarController::class, 'index'])
@@ -44,4 +46,19 @@ Route::middleware('permission:autoridad_firmante.gestionar')->group(function () 
 Route::middleware(['permission:anio_escolar.gestionar'])->group(function () {
     Route::get('anio-escolar/crear', [AnioEscolarController::class, 'create'])->name('anio-escolar.create');
     Route::resource('anio-escolar', AnioEscolarController::class)->except(['create']);
+});
+
+// Gestión de Secciones (Dashboard de Sección)
+Route::middleware('permission:secciones.ver|inscripciones_listas.ver')->group(function () {
+    Route::get('secciones', [SeccionController::class, 'index'])->name('secciones.index');
+    Route::get('secciones/{id}', [SeccionController::class, 'show'])->name('secciones.show');
+});
+
+// TS3: Listas por Sección y Retiro de Estudiantes
+Route::middleware('permission:inscripciones_listas.ver')->group(function () {
+    Route::get('inscripciones/listas', [InscripcionController::class, 'indexListas'])->name('inscripciones.listas');
+});
+Route::middleware('permission:inscripciones_listas.gestionar')->group(function () {
+    Route::post('inscripciones/{inscripcion_id}/retirar', [InscripcionController::class, 'retirarEstudiante'])->name('inscripciones.retirar');
+    Route::post('inscripciones/secciones/{seccion_id}/cerrar', [InscripcionController::class, 'cerrarSeccion'])->name('inscripciones.cerrar-seccion');
 });

@@ -160,15 +160,21 @@ class SectionDistributorService
 
 
 
+            // Limpiar numero_lista previo de las inscripciones del grado/año antes de reasignar
+            Inscripcion::whereIn('id', $inscripciones->pluck('id'))
+                ->update(['numero_lista' => null]);
+
             // 7. Distribuir estudiantes
             $tamañoBase = (int) floor($total / $numSecciones);
             $seccionesExtras = $total % $numSecciones;
 
             $estudiantesAsignados = 0;
+            $inscripcionesPorSeccion = [];
 
             foreach ($secciones as $indexSeccion => $seccion) {
                 // Las primeras secciones con extras llevan un estudiante más
                 $tamañoSeccion = $tamañoBase + ($indexSeccion < $seccionesExtras ? 1 : 0);
+                $inscripcionesPorSeccion[$seccion->id] = collect();
 
                 // Asignar estudiantes consecutivos de la lista ordenada
                 for ($i = 0; $i < $tamañoSeccion; $i++) {
@@ -190,8 +196,11 @@ class SectionDistributorService
 
 
                     if ($prosecucion) {
-                        //  Asignar sección en PROSECUCIÓN
+                        // Asignar sección en PROSECUCIÓN y sincronizar en inscripción
                         $prosecucion->update([
+                            'seccion_id' => $seccion->id
+                        ]);
+                        $inscripcion->update([
                             'seccion_id' => $seccion->id
                         ]);
                     } else {
@@ -201,6 +210,7 @@ class SectionDistributorService
                         ]);
                     }
 
+                    $inscripcionesPorSeccion[$seccion->id]->push($inscripcion);
 
                     // Aumentar contador
                     $seccion->increment('cantidad_actual');
@@ -209,24 +219,48 @@ class SectionDistributorService
                 }
             }
 
-            Log::info('QUERY INSCRIPCIONES', [
-                'sql' => $inscripciones = Inscripcion::where('grado_id', $grado->id)
-                    ->where('anio_escolar_id', $anioEscolarActivo->id)
-                    ->whereIn('status', ['Activo', 'Pendiente'])
-                    ->whereHas('nuevoIngreso')
-                    ->toSql(),
-                'bindings' => $inscripciones = Inscripcion::where('grado_id', $grado->id)
-                    ->where('anio_escolar_id', $anioEscolarActivo->id)
-                    ->whereIn('status', ['Activo', 'Pendiente'])
-                    ->whereHas('nuevoIngreso')
-                    ->getBindings(),
-            ]);
-
             return [
                 'total_secciones' => $numSecciones,
                 'estudiantes_procesados' => $total,
                 'ejecucion_id' => $ejecucion->id
             ];
         });
+    }
+
+    /**
+     * Consolida y congela el numero_lista (1, 2, 3...) ordenado alfabéticamente por apellidos
+     * únicamente si la sección ya se encuentra en estado 'cerrada' y solo para alumnos activos (fecha_retiro IS NULL).
+     */
+    public function consolidarListaAlCerrar(int $seccionId): void
+    {
+        $seccion = Seccion::findOrFail($seccionId);
+
+        if ($seccion->estado !== 'cerrada') {
+            return;
+        }
+
+        Inscripcion::where('seccion_id', $seccionId)
+            ->whereNull('fecha_retiro')
+            ->update(['numero_lista' => null]);
+
+        $activas = Inscripcion::with('alumno.persona')
+            ->where('seccion_id', $seccionId)
+            ->whereNull('fecha_retiro')
+            ->get()
+            ->sortBy(function (Inscripcion $inscripcion) {
+                $persona = $inscripcion->alumno?->persona;
+                $primerApellido = mb_strtolower(trim($persona->primer_apellido ?? ''));
+                $segundoApellido = mb_strtolower(trim($persona->segundo_apellido ?? ''));
+                $primerNombre = mb_strtolower(trim($persona->primer_nombre ?? ''));
+
+                return "{$primerApellido}|{$segundoApellido}|{$primerNombre}";
+            })
+            ->values();
+
+        foreach ($activas as $indice => $inscripcion) {
+            $inscripcion->update([
+                'numero_lista' => $indice + 1,
+            ]);
+        }
     }
 }

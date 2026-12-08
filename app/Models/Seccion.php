@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\DB;
 use App\Models\EjecucionesPercentil;
 use App\Models\Grado;
 
@@ -22,11 +23,45 @@ class Seccion extends Model
         'mencion_id',
         'ejecucion_percentil_id',
         'status',
+        'estado',
+        'cerrada_at',
     ];
 
     protected $casts = [
         'status' => 'boolean',
+        'cerrada_at' => 'datetime',
     ];
+
+    public function inscripciones()
+    {
+        return $this->hasMany(Inscripcion::class, 'seccion_id');
+    }
+
+    public function gradoSecciones()
+    {
+        return $this->hasMany(GradoSeccion::class, 'seccion_id');
+    }
+
+    /**
+     * Cierra la sección si está abierta y consolida los números de lista de los estudiantes activos.
+     */
+    public function cerrarSeccion(): bool
+    {
+        if ($this->estado !== 'abierta') {
+            return false;
+        }
+
+        return DB::transaction(function () {
+            $this->update([
+                'estado' => 'cerrada',
+                'cerrada_at' => now(),
+            ]);
+
+            app(\App\Services\SectionDistributorService::class)->consolidarListaAlCerrar($this->id);
+
+            return true;
+        });
+    }
 
     public function inscripcionesProsecucion()
     {

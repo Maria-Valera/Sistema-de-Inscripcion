@@ -17,6 +17,7 @@ use App\Models\EntradasPercentil;
 use App\Models\Seccion;
 use App\Models\InscripcionNuevoIngreso;
 use App\Exceptions\InscripcionException;
+use App\Http\Requests\RetirarEstudianteRequest;
 use App\Support\AnioEscolarSeleccionado;
 
 
@@ -300,5 +301,58 @@ class InscripcionController extends Controller
         $pdf->setPaper('A4', 'landscape');
         $pdf->setOption('isPhpEnabled', true);
         return $pdf->stream('reporte_general_nuevo_ingreso.pdf');
+    }
+
+    /**
+     * Redirige la ruta heredada de listas hacia el nuevo Dashboard de Secciones.
+     */
+    public function indexListas(Request $request)
+    {
+        if ($request->filled('seccion_id')) {
+            return redirect()->route('admin.secciones.show', $request->get('seccion_id'));
+        }
+
+        return redirect()->route('admin.secciones.index');
+    }
+
+    /**
+     * Registra el retiro de un estudiante conservando libre su numero_lista (TS3).
+     */
+    public function retirarEstudiante(RetirarEstudianteRequest $request, $inscripcion_id)
+    {
+        if (!AnioEscolarSeleccionado::esActual()) {
+            return back()->with('error', 'No puedes retirar estudiantes en un año escolar anterior (solo consulta).');
+        }
+
+        $inscripcion = Inscripcion::with('alumno')->findOrFail($inscripcion_id);
+
+        if ($inscripcion->fecha_retiro !== null || $inscripcion->status === 'Retirado') {
+            return back()->with('error', 'Esta inscripción ya fue retirada previamente.');
+        }
+
+        $datos = $request->validated();
+        $inscripcion->retirar($datos['motivo_retiro'], $datos['fecha_retiro']);
+
+        return back()->with('success', 'Estudiante retirado correctamente. Su número de lista ha quedado libre.');
+    }
+
+    /**
+     * Cierra manualmente una sección abierta y consolida los números de lista (TS3).
+     */
+    public function cerrarSeccion($seccion_id)
+    {
+        if (!AnioEscolarSeleccionado::esActual()) {
+            return back()->with('error', 'No puedes cerrar secciones en un año escolar anterior (solo consulta).');
+        }
+
+        $seccion = Seccion::findOrFail($seccion_id);
+
+        if ($seccion->estado === 'cerrada') {
+            return back()->with('error', 'La sección ya se encuentra cerrada.');
+        }
+
+        $seccion->cerrarSeccion();
+
+        return back()->with('success', "Sección \"{$seccion->nombre}\" cerrada correctamente y lista consolidada.");
     }
 }

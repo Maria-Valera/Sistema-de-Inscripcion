@@ -29,3 +29,26 @@ Breadcrumbs::for('admin.anio-escolar.create', function (Trail $trail) {
     $trail->parent('admin.anio-escolar.index');
     $trail->push('Nuevo Año Escolar', route('admin.anio-escolar.create'));
 });
+
+Breadcrumbs::for('admin.inscripciones.listas', function (Trail $trail) {
+    $trail->parent('home');
+    $trail->push('Listas por Sección y Retiros', route('admin.inscripciones.listas'));
+});
+
+Breadcrumbs::for('admin.secciones.index', function (Trail $trail) {
+    $trail->parent('home');
+    $trail->push('Gestión de Secciones', route('admin.secciones.index'));
+});
+
+Breadcrumbs::for('admin.secciones.show', function (Trail $trail, $seccion) {
+    $seccionModel = $seccion instanceof \App\Models\Seccion
+        ? $seccion
+        : \App\Models\Seccion::with('grado')->find($seccion);
+
+    $trail->parent('admin.secciones.index');
+    if ($seccionModel) {
+        $trail->push(($seccionModel->grado?->nombre_grado ?? 'Sección') . ' - Sección ' . $seccionModel->nombre, route('admin.secciones.show', $seccionModel->id));
+    } else {
+        $trail->push('Detalle de Sección');
+    }
+});

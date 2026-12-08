@@ -9,13 +9,19 @@ return [
         'escala_literal' => '*',
         'autoridad_firmante' => '*',
         'carga_academica' => '*',
+        'inscripciones_listas' => '*',
+        'secciones' => '*',
     ],
     'Subdirectora' => [
         'anio_escolar' => '*',
         'escala_literal' => '*',
         'carga_academica' => '*',
+        'inscripciones_listas' => '*',
+        'secciones' => '*',
     ],
     'Docente' => [
         'carga_academica' => ['ver'],
+        'inscripciones_listas' => ['ver'],
+        'secciones' => ['ver'],
     ],
 ];

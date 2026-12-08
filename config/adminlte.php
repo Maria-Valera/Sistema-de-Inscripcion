@@ -325,6 +325,13 @@ return [
                     'active' => ['admin/transacciones/percentil', 'admin/transacciones/percentil/*'],
                     'can'  => 'percentil.ver',
                 ],
+                [
+                    'text' => 'Gestión de Secciones',
+                    'url' => 'admin/secciones',
+                    'icon' => 'fas fa-fw fa-chalkboard-teacher',
+                    'active' => ['admin/secciones', 'admin/secciones/*'],
+                    'can'  => 'secciones.ver',
+                ],
             ],
         ],
 

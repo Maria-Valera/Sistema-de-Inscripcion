@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use App\Models\EntradasPercentil;
 use App\Models\Seccion;
 use App\Models\AnioEscolar;
@@ -31,12 +32,60 @@ class Inscripcion extends Model
         'acepta_normas_contrato',
         'tipo_inscripcion',
         'status',
+        'numero_lista',
+        'fecha_retiro',
+        'motivo_retiro',
     ];
 
     protected $casts = [
         'documentos' => 'array',
         'status' => 'string',
+        'fecha_retiro' => 'date',
+        'numero_lista' => 'integer',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Inscripcion $inscripcion) {
+            if ($inscripcion->seccion_id) {
+                $seccion = Seccion::find($inscripcion->seccion_id);
+                if ($seccion && $seccion->estado === 'cerrada') {
+                    throw ValidationException::withMessages([
+                        'seccion_id' => 'La sección seleccionada ya está cerrada y no acepta más estudiantes.',
+                    ]);
+                }
+            }
+        });
+
+        static::saved(function (Inscripcion $inscripcion) {
+            if (!$inscripcion->seccion_id || $inscripcion->fecha_retiro !== null || $inscripcion->status === 'Retirado') {
+                return;
+            }
+
+            if (!$inscripcion->wasRecentlyCreated && !$inscripcion->wasChanged('seccion_id')) {
+                return;
+            }
+
+            $seccion = Seccion::with('grado')->find($inscripcion->seccion_id);
+            if (!$seccion || $seccion->estado !== 'abierta') {
+                return;
+            }
+
+            $maxPorSeccion = (int) ($seccion->grado?->max_seccion ?? $seccion->grado?->capacidad_max ?? 0);
+            if ($maxPorSeccion <= 0) {
+                return;
+            }
+
+            $activosCount = static::activos()
+                ->where('seccion_id', $seccion->id)
+                ->where('status', '!=', 'Retirado')
+                ->count();
+
+            if ($activosCount >= $maxPorSeccion) {
+                $seccion->cerrarSeccion();
+            }
+        });
+    }
 
     public function pensum()
     {
@@ -172,6 +221,11 @@ class Inscripcion extends Model
     public function scopeActivas($query)
     {
         return $query->where('status', true);
+    }
+
+    public function scopeActivos($query)
+    {
+        return $query->whereNull('fecha_retiro');
     }
 
     public function scopePorGrado($query, $gradoId)
@@ -318,6 +372,25 @@ class Inscripcion extends Model
             'anio_escolar' => $this->anioEscolar?->toArray(),
 
         ];
+    }
+
+    public function retirar(string $motivo, $fecha): bool
+    {
+        return DB::transaction(function () use ($motivo, $fecha) {
+            $this->update([
+                'status' => 'Retirado',
+                'fecha_retiro' => $fecha,
+                'motivo_retiro' => $motivo,
+            ]);
+
+            if ($this->alumno) {
+                $this->alumno->update([
+                    'status' => false,
+                ]);
+            }
+
+            return true;
+        });
     }
 
     public static function inactivar($id)
