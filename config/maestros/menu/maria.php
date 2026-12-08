@@ -27,7 +27,14 @@ return [
             'can' => 'lapsos.ver',
         ],
     ],
-        'notas' => [
+    'notas' => [
+        [
+            'text' => 'Planificación de Evaluaciones',
+            'url' => 'admin/evaluaciones',
+            'icon' => 'fas fa-fw fa-tasks',
+            'active' => ['admin/evaluaciones*'],
+            'can' => 'evaluaciones.ver',
+        ],
         [
             'text' => 'Seriales de Título',
             'url' => 'admin/titulo_seriales',

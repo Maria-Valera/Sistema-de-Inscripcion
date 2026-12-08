@@ -15,3 +15,9 @@ Breadcrumbs::for('admin.cortes.index', function (Trail $trail, Lapso $lapso) {
     $trail->parent('admin.lapsos.index');
     $trail->push("Cortes de {$lapso->nombre}", route('admin.cortes.index', $lapso));
 });
+
+
+Breadcrumbs::for('admin.evaluaciones.index', function (Trail $trail) {
+    $trail->parent('home');
+    $trail->push('Planificación de Evaluaciones', route('admin.evaluaciones.index'));
+});

@@ -58,4 +58,15 @@ return [
             'titulo_seriales.gestionar',
         ],
     ],
+
+    'evaluaciones' => [
+        'nombre' => 'Planificación de Evaluaciones',
+        'icono' => 'fas fa-tasks',
+        'ruta' => 'admin.evaluaciones.index',
+        'grupo' => 'notas',
+        'permisos' => [
+            'evaluaciones.ver',
+            'evaluaciones.gestionar',
+        ],
+    ],
 ];

@@ -7,6 +7,7 @@ use App\Http\Controllers\AsistenteAnioEscolarController;
 use App\Http\Controllers\CalendarioAcademicoController;
 use App\Http\Controllers\ConfiguracionEvaluacionController;
 use App\Http\Controllers\CorteController;
+use App\Http\Controllers\EvaluacionController;
 use App\Http\Controllers\LapsoController;
 use App\Http\Controllers\TituloSerialController;
 use Illuminate\Support\Facades\Route;
@@ -87,5 +88,18 @@ Route::middleware(['permission:anio_escolar.gestionar', 'permission:lapsos.gesti
     Route::post('asistente/lapso', [AsistenteAnioEscolarController::class, 'guardarLapso'])->name('asistente.lapso.store');
     Route::get('asistente/calendario', [AsistenteAnioEscolarController::class, 'calendario'])->name('asistente.calendario');
     Route::post('asistente/guardar', [AsistenteAnioEscolarController::class, 'guardar'])->name('asistente.guardar');
+});
+
+
+// ===== TM2: Planificación de evaluaciones =====
+Route::get('evaluaciones', [EvaluacionController::class, 'index'])
+    ->middleware('permission:evaluaciones.ver')->name('evaluaciones.index');
+
+Route::middleware(['permission:evaluaciones.gestionar'])->group(function () {
+    Route::post('evaluaciones', [EvaluacionController::class, 'store'])->name('evaluaciones.store');
+    Route::put('evaluaciones/{evaluacion}', [EvaluacionController::class, 'update'])->name('evaluaciones.update');
+    Route::delete('evaluaciones/{evaluacion}', [EvaluacionController::class, 'destroy'])->name('evaluaciones.destroy');
+    Route::post('evaluaciones/{cargaAcademica}/{corte}/confirmar', [EvaluacionController::class, 'confirmar'])
+        ->name('evaluaciones.confirmar');
 });
 

@@ -10,6 +10,7 @@ return [
         'lapsos' => '*',
         'cortes' => '*',
         'titulo_seriales' => '*',
+        'evaluaciones' => '*',
     ],
     'Subdirectora' => [
         'calendario_academico' => '*',
@@ -17,5 +18,9 @@ return [
         'lapsos' => '*',
         'cortes' => '*',
         'titulo_seriales' => '*',
+        'evaluaciones' => '*',
+    ],
+    'Docente' => [
+        'evaluaciones' => '*',
     ],
 ];
