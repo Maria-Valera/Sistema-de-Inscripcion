@@ -28,3 +28,9 @@ Breadcrumbs::for('admin.calificaciones.index', function (Trail $trail, Evaluacio
     $trail->parent('admin.evaluaciones.index');
     $trail->push("Notas · {$evaluacion->nombre}", route('admin.calificaciones.index', $evaluacion));
 });
+
+
+Breadcrumbs::for('admin.cierre_lapso.index', function (Trail $trail, Lapso $lapso) {
+    $trail->parent('admin.lapsos.index');
+    $trail->push("Cierre · {$lapso->nombre}", route('admin.cierre_lapso.index', $lapso));
+});

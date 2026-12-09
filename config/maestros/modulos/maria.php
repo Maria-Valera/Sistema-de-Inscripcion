@@ -80,4 +80,15 @@ return [
             'calificaciones.gestionar',
         ],
     ],
+
+    'cierre_lapso' => [
+        'nombre' => 'Cierre de Lapso y Notas Oficiales',
+        'icono' => 'fas fa-flag-checkered',
+        'ruta' => 'admin.lapsos.index',
+        'grupo' => 'notas',
+        'permisos' => [
+            'cierre_lapso.ver',
+            'cierre_lapso.gestionar',
+        ],
+    ],
 ];

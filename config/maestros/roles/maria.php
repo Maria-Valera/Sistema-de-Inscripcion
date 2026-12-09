@@ -12,6 +12,7 @@ return [
         'titulo_seriales' => '*',
         'evaluaciones' => '*',
         'calificaciones' => '*',
+        'cierre_lapso' => '*',
     ],
     'Subdirectora' => [
         'calendario_academico' => '*',
@@ -21,9 +22,11 @@ return [
         'titulo_seriales' => '*',
         'evaluaciones' => '*',
         'calificaciones' => '*',
+        'cierre_lapso' => '*',
     ],
     'Docente' => [
         'evaluaciones' => '*',
         'calificaciones' => '*',
+        'cierre_lapso' => ['ver'],
     ],
 ];

@@ -6,6 +6,7 @@
 use App\Http\Controllers\AsistenteAnioEscolarController;
 use App\Http\Controllers\CalendarioAcademicoController;
 use App\Http\Controllers\CalificacionEvaluacionController;
+use App\Http\Controllers\CierreLapsoController;
 use App\Http\Controllers\ConfiguracionEvaluacionController;
 use App\Http\Controllers\CorteController;
 use App\Http\Controllers\EvaluacionController;
@@ -111,3 +112,14 @@ Route::get('evaluaciones/{evaluacion}/calificaciones', [CalificacionEvaluacionCo
 
 Route::post('evaluaciones/{evaluacion}/calificaciones', [CalificacionEvaluacionController::class, 'guardar'])
     ->middleware('permission:calificaciones.gestionar')->name('calificaciones.guardar');
+
+
+// ===== TM4: Cierre de lapso y notas oficiales =====
+Route::get('lapsos/{lapso}/cierre', [CierreLapsoController::class, 'index'])
+    ->middleware('permission:cierre_lapso.ver')->name('cierre_lapso.index');
+
+Route::post('lapsos/{lapso}/cargas/{cargaAcademica}/entregar', [CierreLapsoController::class, 'entregar'])
+    ->middleware('permission:calificaciones.gestionar')->name('cierre_lapso.entregar');
+
+Route::post('lapsos/{lapso}/cerrar', [CierreLapsoController::class, 'cerrar'])
+    ->middleware('permission:cierre_lapso.gestionar')->name('cierre_lapso.cerrar');
