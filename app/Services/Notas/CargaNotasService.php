@@ -21,6 +21,10 @@ use Illuminate\Support\Facades\Schema;
 
 class CargaNotasService
 {
+    public function __construct(
+        private readonly ?AlertaRendimientoService $alertaService = null
+    ) {}
+
     /**
      * Retorna las inscripciones activas elegibles para calificar en esta evaluación:
      * - Si la carga es tipo 'area': inscritos activos de esa sección en ese año escolar (excluyendo retirados).
@@ -184,12 +188,14 @@ class CargaNotasService
                 $cargaLapso->update(['estado' => EstadoCarga::EnCarga]);
             }
 
-            // Punto de integración para TM5 (Alertas de rendimiento) — se conectará en el Bloque 3.6
+            // TM5: evaluar umbral de reprobados de la evaluación dentro de la misma transacción
+            $alerta = ($this->alertaService ?? new AlertaRendimientoService())->evaluar($evaluacion);
 
             return [
                 'creadas' => $creadas,
                 'modificadas' => $modificadas,
                 'sin_cambios' => $sinCambios,
+                'alerta_generada' => $alerta !== null,
             ];
         });
     }

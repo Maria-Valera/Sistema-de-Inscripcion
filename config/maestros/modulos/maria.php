@@ -91,4 +91,15 @@ return [
             'cierre_lapso.gestionar',
         ],
     ],
+
+    'alertas_rendimiento' => [
+        'nombre' => 'Alertas de Rendimiento',
+        'icono' => 'fas fa-exclamation-triangle',
+        'ruta' => 'admin.alertas_rendimiento.index',
+        'grupo' => 'notas',
+        'permisos' => [
+            'alertas_rendimiento.ver',
+            'alertas_rendimiento.gestionar',
+        ],
+    ],
 ];

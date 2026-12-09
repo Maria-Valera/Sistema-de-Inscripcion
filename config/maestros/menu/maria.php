@@ -36,6 +36,13 @@ return [
             'can' => 'evaluaciones.ver',
         ],
         [
+            'text' => 'Alertas de Rendimiento',
+            'url' => 'admin/alertas_rendimiento',
+            'icon' => 'fas fa-fw fa-exclamation-triangle',
+            'active' => ['admin/alertas_rendimiento*'],
+            'can' => 'alertas_rendimiento.ver',
+        ],
+        [
             'text' => 'Seriales de Título',
             'url' => 'admin/titulo_seriales',
             'icon' => 'fas fa-fw fa-barcode',

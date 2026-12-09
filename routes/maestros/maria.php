@@ -3,6 +3,7 @@
 // Maestros de María Valera. Solo María edita este archivo.
 // Se carga dentro del grupo admin de routes/web.php: prefijo /admin, nombre admin.*,
 // auth, verified y forzar.cambio.password.
+use App\Http\Controllers\AlertaRendimientoController;
 use App\Http\Controllers\AsistenteAnioEscolarController;
 use App\Http\Controllers\CalendarioAcademicoController;
 use App\Http\Controllers\CalificacionEvaluacionController;
@@ -123,3 +124,11 @@ Route::post('lapsos/{lapso}/cargas/{cargaAcademica}/entregar', [CierreLapsoContr
 
 Route::post('lapsos/{lapso}/cerrar', [CierreLapsoController::class, 'cerrar'])
     ->middleware('permission:cierre_lapso.gestionar')->name('cierre_lapso.cerrar');
+
+
+// ===== TM5: Alertas de rendimiento (RF-09) =====
+Route::get('alertas_rendimiento', [AlertaRendimientoController::class, 'index'])
+    ->middleware('permission:alertas_rendimiento.ver')->name('alertas_rendimiento.index');
+
+Route::post('alertas_rendimiento/{alertaRendimiento}/atender', [AlertaRendimientoController::class, 'atender'])
+    ->middleware('permission:alertas_rendimiento.gestionar')->name('alertas_rendimiento.atender');

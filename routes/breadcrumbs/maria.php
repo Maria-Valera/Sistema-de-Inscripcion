@@ -34,3 +34,9 @@ Breadcrumbs::for('admin.cierre_lapso.index', function (Trail $trail, Lapso $laps
     $trail->parent('admin.lapsos.index');
     $trail->push("Cierre · {$lapso->nombre}", route('admin.cierre_lapso.index', $lapso));
 });
+
+
+Breadcrumbs::for('admin.alertas_rendimiento.index', function (Trail $trail) {
+    $trail->parent('home');
+    $trail->push('Alertas de Rendimiento', route('admin.alertas_rendimiento.index'));
+});
