@@ -42,6 +42,9 @@ class InscripcionTS3Seeder extends Seeder
             $alumnos = Alumno::take(3)->get();
 
             if ($institucionId && $expresionId) {
+                $padreId = \App\Models\Representante::find(1)?->id;
+                $madreId = \App\Models\Representante::find(2)?->id;
+
                 foreach ($alumnos as $alumno) {
                     $inscripcion = Inscripcion::firstOrCreate(
                         [
@@ -50,6 +53,9 @@ class InscripcionTS3Seeder extends Seeder
                         ],
                         [
                             'grado_id' => $grado->id,
+                            'padre_id' => $padreId,
+                            'madre_id' => $madreId,
+                            'representante_legal_id' => $padreId,
                             'tipo_inscripcion' => 'nuevo_ingreso',
                             'estado_documentos' => 'Completo',
                             'acepta_normas_contrato' => true,

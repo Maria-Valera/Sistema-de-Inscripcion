@@ -112,6 +112,24 @@
                     </span>
                 </a>
             </div>
+
+            <div class="col-12 col-md-6 col-lg-5">
+                <a href="{{ route('portal-representante.grupos-estables.index') }}" class="portal-card-modern h-100">
+                    <div class="portal-card-icon">
+                        <i class="fas fa-futbol"></i>
+                    </div>
+                    <h3 class="fw-bold mb-2" style="font-size: 1.25rem; color: #1E293B;">
+                        Grupos Estables
+                    </h3>
+                    <p class="text-muted mb-4" style="font-size: 0.92rem; line-height: 1.6;">
+                        Inscriba a sus representados en los grupos de recreación y formación disponibles para el año escolar activo.
+                    </p>
+                    <span class="btn-primary-modern mt-auto">
+                        <span>Acceder</span>
+                        <i class="fas fa-arrow-right ms-1"></i>
+                    </span>
+                </a>
+            </div>
         </div>
     </div>
 @stop

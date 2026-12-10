@@ -510,6 +510,15 @@ Route::middleware(['auth', 'verified', 'forzar.cambio.password', 'role:Represent
             ->middleware('permission:portal_carnets.generar_estudiante')
             ->name('imprimir');
     });
+
+    Route::prefix('grupos-estables')->name('grupos-estables.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\RepresentanteGrupoEstableController::class, 'index'])
+            ->name('index');
+        Route::get('/{inscripcion}/inscribir', [\App\Http\Controllers\RepresentanteGrupoEstableController::class, 'create'])
+            ->name('create');
+        Route::post('/{inscripcion}/inscribir', [\App\Http\Controllers\RepresentanteGrupoEstableController::class, 'store'])
+            ->name('store');
+    });
 });
 
 

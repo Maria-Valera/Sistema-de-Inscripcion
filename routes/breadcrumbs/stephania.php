@@ -58,6 +58,11 @@ Breadcrumbs::for('admin.mis-grupos.index', function (Trail $trail) {
     $trail->push('Mis Grupos Estables', route('admin.mis-grupos.index'));
 });
 
+Breadcrumbs::for('admin.mis-grupos.create', function (Trail $trail) {
+    $trail->parent('admin.mis-grupos.index');
+    $trail->push('Ofertar Nuevo Grupo Estable', route('admin.mis-grupos.create'));
+});
+
 Breadcrumbs::for('admin.mis-grupos.show', function (Trail $trail, $carga) {
     $cargaModel = $carga instanceof \App\Models\CargaAcademica
         ? $carga->loadMissing('grupoEstable')
@@ -69,6 +74,11 @@ Breadcrumbs::for('admin.mis-grupos.show', function (Trail $trail, $carga) {
     } else {
         $trail->push('Detalle de Grupo');
     }
+});
+
+Breadcrumbs::for('admin.mis-grupos.edit', function (Trail $trail, $carga) {
+    $trail->parent('admin.mis-grupos.index');
+    $trail->push('Modificar Mi Grupo Estable');
 });
 
 Breadcrumbs::for('admin.inscripciones.grupo-estable.create', function (Trail $trail, $inscripcion) {

@@ -101,12 +101,17 @@ class DatabaseSeeder extends Seeder
                         [
                             'name' => $rep->persona->primer_nombre . ' ' . $rep->persona->primer_apellido,
                             'password' => Hash::make($passwordDev),
+                            'persona_id' => $rep->persona_id,
                             'rol_principal' => 'Representante',
                             'activo' => true,
                             'debe_cambiar_password' => false,
                             'email_verified_at' => now(),
                         ]
                     );
+
+                    if (!$user->persona_id) {
+                        $user->update(['persona_id' => $rep->persona_id]);
+                    }
 
                     if (!$user->rol_principal || $user->rol_principal !== 'Representante') {
                         $user->update(['rol_principal' => 'Representante']);

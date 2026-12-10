@@ -61,6 +61,10 @@ Route::middleware('permission:inscripciones.gestionar|inscripciones_listas.gesti
 // TS1: Mis Grupos Estables (Docente)
 Route::middleware('permission:mis_grupos.ver')->group(function () {
     Route::get('mis-grupos', [MisGruposEstablesController::class, 'index'])->name('mis-grupos.index');
+    Route::get('mis-grupos/create', [MisGruposEstablesController::class, 'create'])->name('mis-grupos.create');
+    Route::post('mis-grupos', [MisGruposEstablesController::class, 'store'])->name('mis-grupos.store');
+    Route::get('mis-grupos/{id}/edit', [MisGruposEstablesController::class, 'edit'])->name('mis-grupos.edit');
+    Route::put('mis-grupos/{id}', [MisGruposEstablesController::class, 'update'])->name('mis-grupos.update');
     Route::get('mis-grupos/{id}', [MisGruposEstablesController::class, 'show'])->name('mis-grupos.show');
 });
 
