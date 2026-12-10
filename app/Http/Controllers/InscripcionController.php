@@ -108,7 +108,9 @@ class InscripcionController extends Controller
             'grado',
             'seccionAsignada',
             'nuevoIngreso',
-            'anioEscolar'
+            'anioEscolar',
+            'asignacionNotaMiembro.cargaAcademica.grupoEstable',
+            'asignacionNotaMiembro.cargaAcademica.docente.persona',
         ]);
 
         if ($user && $user->hasRole('Representante')) {

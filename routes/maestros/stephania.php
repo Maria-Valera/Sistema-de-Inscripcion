@@ -10,6 +10,8 @@ use App\Http\Controllers\InstitucionController;
 use App\Http\Controllers\EscalaLiteralController;
 use App\Http\Controllers\AutoridadFirmanteController;
 use App\Http\Controllers\InscripcionController;
+use App\Http\Controllers\InscripcionGrupoEstableController;
+use App\Http\Controllers\MisGruposEstablesController;
 use App\Http\Controllers\SeccionController;
 
 Route::middleware(['permission:anio_escolar.cambiar'])->group(function () {
@@ -46,6 +48,20 @@ Route::middleware('permission:autoridad_firmante.gestionar')->group(function () 
 Route::middleware(['permission:anio_escolar.gestionar'])->group(function () {
     Route::get('anio-escolar/crear', [AnioEscolarController::class, 'create'])->name('anio-escolar.create');
     Route::resource('anio-escolar', AnioEscolarController::class)->except(['create']);
+});
+
+// TS1: Inscripción de Estudiantes a Grupos Estables
+Route::middleware('permission:inscripciones.gestionar|inscripciones_listas.gestionar|prosecucion.gestionar')->group(function () {
+    Route::get('inscripciones/{inscripcion}/grupo-estable', [InscripcionGrupoEstableController::class, 'create'])
+        ->name('inscripciones.grupo-estable.create');
+    Route::post('inscripciones/{inscripcion}/grupo-estable', [InscripcionGrupoEstableController::class, 'store'])
+        ->name('inscripciones.grupo-estable.store');
+});
+
+// TS1: Mis Grupos Estables (Docente)
+Route::middleware('permission:mis_grupos.ver')->group(function () {
+    Route::get('mis-grupos', [MisGruposEstablesController::class, 'index'])->name('mis-grupos.index');
+    Route::get('mis-grupos/{id}', [MisGruposEstablesController::class, 'show'])->name('mis-grupos.show');
 });
 
 // Gestión de Secciones (Dashboard de Sección)

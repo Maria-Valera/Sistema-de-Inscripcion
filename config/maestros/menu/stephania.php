@@ -19,6 +19,12 @@ return [
             'icon' => 'fas fa-sort-alpha-down',
             'can'  => 'escala_literal.ver',
         ],
+        [
+            'text' => 'Mis Grupos Estables',
+            'url'  => 'admin/mis-grupos',
+            'icon' => 'fas fa-futbol',
+            'can'  => 'mis_grupos.ver',
+        ],
     ],
     'institucion' => [
         [

@@ -64,4 +64,13 @@ return [
             'secciones.gestionar',
         ],
     ],
+    'mis_grupos' => [
+        'nombre' => 'Mis Grupos Estables',
+        'icono' => 'fas fa-futbol',
+        'ruta' => 'admin.mis-grupos.index',
+        'grupo' => 'notas',
+        'permisos' => [
+            'mis_grupos.ver',
+        ],
+    ],
 ];

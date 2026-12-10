@@ -44,6 +44,37 @@
                         <i class="fas fa-user-graduate"></i>
                         <span>Datos del Estudiante</span>
                     </div>
+                    <div class="card mini-card shadow-sm border-0 p-3 mt-2 mb-3">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                            <div>
+                                <span class="detail-label d-block">Grupo Estable</span>
+                                @php
+                                    $miembroGrupo = $datos->asignacionNotaMiembro;
+                                    $cargaGrupo = $miembroGrupo?->cargaAcademica;
+                                    $nombreGrupoEstable = $cargaGrupo?->grupoEstable?->nombre_grupo_estable;
+                                    $docenteGrupoPersona = $cargaGrupo?->docente?->persona;
+                                    $nombreDocenteGrupo = $docenteGrupoPersona
+                                        ? trim(($docenteGrupoPersona->primer_nombre ?? '') . ' ' . ($docenteGrupoPersona->primer_apellido ?? ''))
+                                        : null;
+                                @endphp
+                                @if ($nombreGrupoEstable)
+                                    <span class="detail-value fw-bold text-dark">
+                                        {{ $nombreGrupoEstable }}
+                                        @if ($nombreDocenteGrupo)
+                                            <small class="text-muted fw-normal">(Docente: {{ $nombreDocenteGrupo }})</small>
+                                        @endif
+                                    </span>
+                                @else
+                                    <span class="detail-value text-muted">Sin asignar</span>
+                                @endif
+                            </div>
+                            @if (!$nombreGrupoEstable && \App\Support\AnioEscolarSeleccionado::esActual())
+                                <a href="{{ route('admin.inscripciones.grupo-estable.create', $datos->id) }}" class="btn btn-primary btn-sm">
+                                    <i class="fas fa-futbol me-1"></i> Inscribir a Grupo Estable
+                                </a>
+                            @endif
+                        </div>
+                    </div>
                     <div class="card mini-card shadow-sm border-0 p-3 mt-2">
                         <div class="row">
                             <div class="col-md-4 mb-4">

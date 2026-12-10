@@ -23,5 +23,6 @@ return [
         'carga_academica' => ['ver'],
         'inscripciones_listas' => ['ver'],
         'secciones' => ['ver'],
+        'mis_grupos' => ['ver'],
     ],
 ];

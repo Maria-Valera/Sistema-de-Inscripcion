@@ -52,3 +52,26 @@ Breadcrumbs::for('admin.secciones.show', function (Trail $trail, $seccion) {
         $trail->push('Detalle de Sección');
     }
 });
+
+Breadcrumbs::for('admin.mis-grupos.index', function (Trail $trail) {
+    $trail->parent('home');
+    $trail->push('Mis Grupos Estables', route('admin.mis-grupos.index'));
+});
+
+Breadcrumbs::for('admin.mis-grupos.show', function (Trail $trail, $carga) {
+    $cargaModel = $carga instanceof \App\Models\CargaAcademica
+        ? $carga->loadMissing('grupoEstable')
+        : \App\Models\CargaAcademica::with('grupoEstable')->find($carga);
+
+    $trail->parent('admin.mis-grupos.index');
+    if ($cargaModel) {
+        $trail->push($cargaModel->grupoEstable?->nombre_grupo_estable ?? 'Detalle de Grupo', route('admin.mis-grupos.show', $cargaModel->id));
+    } else {
+        $trail->push('Detalle de Grupo');
+    }
+});
+
+Breadcrumbs::for('admin.inscripciones.grupo-estable.create', function (Trail $trail, $inscripcion) {
+    $trail->parent('home');
+    $trail->push('Inscribir a Grupo Estable');
+});

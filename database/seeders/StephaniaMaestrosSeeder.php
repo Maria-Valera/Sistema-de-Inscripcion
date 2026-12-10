@@ -18,6 +18,7 @@ class StephaniaMaestrosSeeder extends Seeder
             AutoridadFirmanteSeeder::class,
             CargaAcademicaTS0Seeder::class,
             InscripcionTS3Seeder::class,
+            GrupoEstableTS1Seeder::class,
         ]);
     }
 }
