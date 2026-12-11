@@ -1,0 +1,188 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\EstadoCorte;
+use App\Enums\EstadoLapso;
+use App\Http\Requests\CargaNotasCorteRequest;
+use App\Http\Requests\CargaNotasLiteralRequest;
+use App\Models\Calificacion;
+use App\Models\CargaAcademica;
+use App\Models\ConfiguracionEvaluacion;
+use App\Models\Corte;
+use App\Models\CorteNota;
+use App\Models\EscalaLiteral;
+use App\Models\Lapso;
+use App\Services\Notas\CargaNotasService;
+use App\Support\AnioEscolarSeleccionado;
+use DomainException;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+// TM3 redefinido: carga directa de notas enteras por corte (numéricas) o letras por lapso (cualitativas).
+class CalificacionController extends Controller
+{
+    public function index(Request $request, CargaNotasService $service): View
+    {
+        $anio = AnioEscolarSeleccionado::modelo();
+        $user = auth()->user();
+
+        $config = $anio ? ConfiguracionEvaluacion::where('anio_escolar_id', $anio->id)->first() : null;
+        $notaMin = (int) ($config?->nota_minima ?? 1);
+        $notaMax = (int) ($config?->nota_maxima ?? 20);
+        $notaAprobatoria = (int) ($config?->nota_aprobatoria ?? 10);
+
+        $escalas = $anio
+            ? EscalaLiteral::delAnio($anio->id)->orderBy('letra')->get()
+            : collect();
+
+        $lapsos = $anio
+            ? Lapso::where('anio_escolar_id', $anio->id)
+                ->with(['cortes' => fn ($q) => $q->orderBy('numero')])
+                ->orderBy('numero')
+                ->get()
+            : collect();
+
+        $cortes = $lapsos->flatMap(fn ($l) => $l->cortes->each(fn ($c) => $c->setRelation('lapso', $l)));
+
+        $cargas = $anio
+            ? CargaAcademica::with([
+                'docente.persona',
+                'areaFormacion',
+                'gradoSeccion.grado',
+                'gradoSeccion.seccion',
+                'grupoEstable',
+            ])
+                ->where('activa', true)
+                ->whereHas('calendarioAcademico', fn ($q) => $q->where('anio_escolar_id', $anio->id))
+                ->when($user->esSoloDocente(), fn ($q) => $q->where('docente_id', $user->docente?->id ?? -1))
+                ->orderBy('id')
+                ->get()
+            : collect();
+
+        $cargaSeleccionada = $cargas->firstWhere('id', (int) $request->query('carga_id'))
+            ?? $cargas->first();
+
+        $esCualitativa = $cargaSeleccionada ? $service->esCargaCualitativa($cargaSeleccionada) : false;
+
+        $lapsoSeleccionado = $lapsos->firstWhere('id', (int) $request->query('lapso_id'))
+            ?? $lapsos->first(fn ($l) => $l->estado === EstadoLapso::Abierto)
+            ?? $lapsos->first();
+
+        $corteSeleccionado = $cortes->firstWhere('id', (int) $request->query('corte_id'))
+            ?? ($lapsoSeleccionado
+                ? ($lapsoSeleccionado->cortes->first(fn ($c) => $c->estado === EstadoCorte::Abierto) ?? $lapsoSeleccionado->cortes->first())
+                : null);
+
+        if ($corteSeleccionado && ! $esCualitativa) {
+            $lapsoSeleccionado = $corteSeleccionado->lapso;
+        }
+
+        $estudiantes = collect();
+        $notasActuales = collect();
+        $puedeEditar = false;
+
+        if ($anio && $cargaSeleccionada) {
+            $estudiantes = $service->estudiantesElegibles($cargaSeleccionada, $anio->id);
+
+            if ($esCualitativa && $lapsoSeleccionado) {
+                $notasActuales = Calificacion::with(['cargadoPor', 'historiales.user'])
+                    ->where('carga_academica_id', $cargaSeleccionada->id)
+                    ->where('lapso_id', $lapsoSeleccionado->id)
+                    ->get()
+                    ->keyBy('inscripcion_id');
+
+                $puedeEditar = $lapsoSeleccionado->estado === EstadoLapso::Abierto
+                    && AnioEscolarSeleccionado::esActual();
+            } elseif (! $esCualitativa && $corteSeleccionado) {
+                $notasActuales = CorteNota::with(['cargadoPor', 'historiales.user'])
+                    ->where('carga_academica_id', $cargaSeleccionada->id)
+                    ->where('corte_id', $corteSeleccionado->id)
+                    ->get()
+                    ->keyBy('inscripcion_id');
+
+                $puedeEditar = $corteSeleccionado->estado === EstadoCorte::Abierto
+                    && $corteSeleccionado->lapso->estado === EstadoLapso::Abierto
+                    && AnioEscolarSeleccionado::esActual();
+            }
+        }
+
+        return view('admin.notas.calificaciones.index', compact(
+            'anio',
+            'config',
+            'notaMin',
+            'notaMax',
+            'notaAprobatoria',
+            'escalas',
+            'lapsos',
+            'cortes',
+            'cargas',
+            'cargaSeleccionada',
+            'esCualitativa',
+            'lapsoSeleccionado',
+            'corteSeleccionado',
+            'estudiantes',
+            'notasActuales',
+            'puedeEditar'
+        ));
+    }
+
+    public function guardarCorte(
+        CargaNotasCorteRequest $request,
+        CargaAcademica $cargaAcademica,
+        Corte $corte,
+        CargaNotasService $service
+    ): RedirectResponse {
+        try {
+            $resumen = $service->guardarNotasCorte(
+                $cargaAcademica,
+                $corte,
+                $request->validated()['notas'],
+                auth()->user(),
+                $request->ip()
+            );
+
+            return redirect()
+                ->route('admin.calificaciones.index', [
+                    'carga_id' => $cargaAcademica->id,
+                    'corte_id' => $corte->id,
+                ])
+                ->with(
+                    'success',
+                    "Notas del corte guardadas ({$resumen['creadas']} nuevas, {$resumen['modificadas']} modificadas)."
+                );
+        } catch (DomainException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+    }
+
+    public function guardarLiteral(
+        CargaNotasLiteralRequest $request,
+        CargaAcademica $cargaAcademica,
+        Lapso $lapso,
+        CargaNotasService $service
+    ): RedirectResponse {
+        try {
+            $resumen = $service->guardarNotasLiteralesLapso(
+                $cargaAcademica,
+                $lapso,
+                $request->validated()['notas'],
+                auth()->user(),
+                $request->ip()
+            );
+
+            return redirect()
+                ->route('admin.calificaciones.index', [
+                    'carga_id' => $cargaAcademica->id,
+                    'lapso_id' => $lapso->id,
+                ])
+                ->with(
+                    'success',
+                    "Calificaciones cualitativas guardadas ({$resumen['creadas']} nuevas, {$resumen['modificadas']} modificadas)."
+                );
+        } catch (DomainException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
+    }
+}

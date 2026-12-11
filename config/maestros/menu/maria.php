@@ -29,11 +29,11 @@ return [
     ],
     'notas' => [
         [
-            'text' => 'Planificación de Evaluaciones',
-            'url' => 'admin/evaluaciones',
-            'icon' => 'fas fa-fw fa-tasks',
-            'active' => ['admin/evaluaciones*'],
-            'can' => 'evaluaciones.ver',
+            'text' => 'Carga de Notas',
+            'url' => 'admin/calificaciones',
+            'icon' => 'fas fa-fw fa-clipboard-check',
+            'active' => ['admin/calificaciones*'],
+            'can' => 'calificaciones.ver',
         ],
         [
             'text' => 'Alertas de Rendimiento',

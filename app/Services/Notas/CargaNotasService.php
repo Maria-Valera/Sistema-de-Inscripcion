@@ -7,12 +7,17 @@ use App\Enums\EstadoCarga;
 use App\Enums\EstadoCorte;
 use App\Enums\EstadoLapso;
 use App\Enums\TipoAsignacionNota;
-use App\Models\CalificacionEvaluacion;
+use App\Models\Calificacion;
 use App\Models\CalificacionHistorial;
+use App\Models\CargaAcademica;
 use App\Models\CargaLapso;
 use App\Models\ConfiguracionEvaluacion;
-use App\Models\Evaluacion;
+use App\Models\Corte;
+use App\Models\CorteNota;
+use App\Models\EscalaLiteral;
+use App\Models\GradoAreaFormacion;
 use App\Models\Inscripcion;
+use App\Models\Lapso;
 use App\Models\User;
 use DomainException;
 use Illuminate\Support\Collection;
@@ -21,26 +26,59 @@ use Illuminate\Support\Facades\Schema;
 
 class CargaNotasService
 {
-    public function __construct(
-        private readonly ?AlertaRendimientoService $alertaService = null
-    ) {}
+    /**
+     * Determina si una carga académica se califica con escala cualitativa (letra A-E por lapso):
+     * - Grupos estables / de interés (tipo = grupo_estable).
+     * - Áreas de formación configuradas como escala 'literal' en la malla (ej. Orientación y Convivencia).
+     */
+    public function esCargaCualitativa(CargaAcademica $carga): bool
+    {
+        if ($carga->tipo === TipoAsignacionNota::GrupoEstable) {
+            return true;
+        }
+
+        $carga->loadMissing('gradoSeccion');
+        if (! $carga->area_formacion_id || ! $carga->gradoSeccion?->grado_id) {
+            return false;
+        }
+
+        $columnaEscala = Schema::hasColumn('grado_area_formacions', 'tipo_escala') ? 'tipo_escala' : 'escala';
+        if (! Schema::hasColumn('grado_area_formacions', $columnaEscala)) {
+            return false;
+        }
+
+        $escala = GradoAreaFormacion::where('grado_id', $carga->gradoSeccion->grado_id)
+            ->where('area_formacion_id', $carga->area_formacion_id)
+            ->value($columnaEscala);
+
+        return strtolower((string) $escala) === 'literal';
+    }
 
     /**
-     * Retorna las inscripciones activas elegibles para calificar en esta evaluación:
-     * - Si la carga es tipo 'area': inscritos activos de esa sección en ese año escolar (excluyendo retirados).
-     * - Si la carga es tipo 'grupo_estable': miembros activos del grupo (tabla asignacion_nota_miembros de TS1).
+     * Verifica si el usuario autenticado puede acceder/cargar notas en esta carga.
      */
-    public function estudiantesElegibles(Evaluacion $evaluacion): Collection
+    public function puedeAcceder(CargaAcademica $carga, User $usuario): bool
     {
-        $evaluacion->loadMissing(['cargaAcademica.gradoSeccion', 'corte.lapso']);
-        $carga = $evaluacion->cargaAcademica;
-        $anioId = $evaluacion->corte->lapso->anio_escolar_id;
+        if (! $usuario->esSoloDocente()) {
+            return true;
+        }
+
+        $docenteId = $usuario->docente?->id;
+
+        return $docenteId !== null && (int) $carga->docente_id === (int) $docenteId;
+    }
+
+    /**
+     * Retorna las inscripciones activas elegibles para calificar en esta carga y año escolar.
+     */
+    public function estudiantesElegibles(CargaAcademica $carga, int $anioEscolarId): Collection
+    {
+        $carga->loadMissing('gradoSeccion');
 
         $query = Inscripcion::with('alumno.persona')
-            ->where('anio_escolar_id', $anioId)
+            ->where('anio_escolar_id', $anioEscolarId)
             ->whereIn('status', ['Activo', '1', 1]);
 
-        // Compatibilidad automática con TS3 (fecha_retiro) cuando Stephania la integre
         if (Schema::hasColumn('inscripcions', 'fecha_retiro')) {
             $query->whereNull('fecha_retiro');
         }
@@ -64,10 +102,7 @@ class CargaNotasService
             $query->where('seccion_id', $seccionId);
         }
 
-        $inscripciones = $query->get();
-
-        // Ordenar por numero_lista (si existe de TS3) o alfabéticamente por apellido y nombre
-        return $inscripciones->sortBy(function (Inscripcion $insc) {
+        return $query->get()->sortBy(function (Inscripcion $insc) {
             $numLista = $insc->numero_lista ?? 99999;
             $apellido = mb_strtolower($insc->alumno?->persona?->primer_apellido ?? '');
             $nombre = mb_strtolower($insc->alumno?->persona?->primer_nombre ?? '');
@@ -77,25 +112,34 @@ class CargaNotasService
     }
 
     /**
-     * Guarda una nota individual o la planilla completa de una sección dentro de DB::transaction,
-     * insertando siempre el rastro en calificacion_historials por cada alta o cambio.
+     * Guarda notas definitivas ENTERAS (1..20) directamente en `corte_notas` para una carga numérica
+     * y registra cada creación o cambio en `calificacion_historials`.
      *
-     * @param  array<int, array{inscripcion_id: int, nota: float|int|string, observacion?: ?string, motivo?: ?string}>  $items
+     * @param  array<int, array{inscripcion_id: int, nota: int|string, observacion?: ?string, motivo?: ?string}>  $items
      * @return array{creadas: int, modificadas: int, sin_cambios: int}
      */
-    public function guardarNotas(Evaluacion $evaluacion, array $items, User $usuario, ?string $ip): array
+    public function guardarNotasCorte(CargaAcademica $carga, Corte $corte, array $items, User $usuario, ?string $ip): array
     {
-        $evaluacion->loadMissing(['corte.lapso.anioEscolar', 'cargaAcademica.gradoSeccion']);
+        $corte->loadMissing('lapso.anioEscolar');
+        $carga->loadMissing('calendarioAcademico');
 
-        $this->validarContextoEditable($evaluacion, $usuario);
+        $this->validarAnioYDocente($carga, $corte->lapso, $usuario);
 
-        $config = ConfiguracionEvaluacion::where('anio_escolar_id', $evaluacion->corte->lapso->anio_escolar_id)->first();
-        $notaMin = (float) ($config?->nota_minima ?? 1);
-        $notaMax = (float) ($config?->nota_maxima ?? 20);
+        if ($this->esCargaCualitativa($carga)) {
+            throw new DomainException('Esta carga es de escala cualitativa (literal): sus letras se cargan directamente por lapso.');
+        }
 
-        $elegiblesIds = $this->estudiantesElegibles($evaluacion)->pluck('id')->flip();
+        if ($corte->lapso->estado !== EstadoLapso::Abierto || $corte->estado !== EstadoCorte::Abierto) {
+            throw new DomainException('Solo se pueden cargar o modificar notas mientras el lapso y el corte estén abiertos.');
+        }
 
-        return DB::transaction(function () use ($evaluacion, $items, $usuario, $ip, $notaMin, $notaMax, $elegiblesIds): array {
+        $config = ConfiguracionEvaluacion::where('anio_escolar_id', $corte->lapso->anio_escolar_id)->first();
+        $notaMin = (int) ($config?->nota_minima ?? 1);
+        $notaMax = (int) ($config?->nota_maxima ?? 20);
+
+        $elegiblesIds = $this->estudiantesElegibles($carga, $corte->lapso->anio_escolar_id)->pluck('id')->flip();
+
+        return DB::transaction(function () use ($carga, $corte, $items, $usuario, $ip, $notaMin, $notaMax, $elegiblesIds): array {
             $creadas = 0;
             $modificadas = 0;
             $sinCambios = 0;
@@ -103,45 +147,44 @@ class CargaNotasService
 
             foreach ($items as $item) {
                 $inscripcionId = (int) $item['inscripcion_id'];
-
                 if (! $elegiblesIds->has($inscripcionId)) {
-                    throw new DomainException("La inscripción #{$inscripcionId} no es un estudiante activo elegible para esta evaluación.");
+                    throw new DomainException("La inscripción #{$inscripcionId} no es un estudiante activo elegible para esta carga.");
                 }
 
-                $notaNueva = round((float) $item['nota'], 2);
+                $notaNueva = (int) $item['nota'];
                 if ($notaNueva < $notaMin || $notaNueva > $notaMax) {
-                    throw new DomainException("Las notas deben estar entre {$notaMin} y {$notaMax}.");
+                    throw new DomainException("Las notas de corte deben ser enteros entre {$notaMin} y {$notaMax}.");
                 }
 
                 $observacion = isset($item['observacion']) && trim((string) $item['observacion']) !== ''
                     ? trim((string) $item['observacion'])
                     : null;
 
-                $existente = CalificacionEvaluacion::where('evaluacion_id', $evaluacion->id)
+                $existente = CorteNota::where('carga_academica_id', $carga->id)
+                    ->where('corte_id', $corte->id)
                     ->where('inscripcion_id', $inscripcionId)
                     ->first();
 
                 if ($existente) {
-                    $notaAnterior = round((float) $existente->nota, 2);
-
-                    if (abs($notaAnterior - $notaNueva) < 0.001 && $existente->observacion === $observacion) {
+                    $notaAnterior = (int) $existente->nota_corte;
+                    if ($notaAnterior === $notaNueva && $existente->observacion === $observacion) {
                         $sinCambios++;
                         continue;
                     }
 
                     $existente->update([
-                        'nota' => $notaNueva,
+                        'nota_corte' => $notaNueva,
                         'observacion' => $observacion,
                         'cargado_por_id' => $usuario->id,
                         'cargado_at' => $ahora,
                     ]);
 
                     CalificacionHistorial::create([
-                        'calificacion_evaluacion_id' => $existente->id,
+                        'corte_nota_id' => $existente->id,
                         'accion' => AccionHistorial::Modificacion,
                         'nota_anterior' => $notaAnterior,
                         'nota_nueva' => $notaNueva,
-                        'motivo' => $item['motivo'] ?? 'Actualización de nota en corte abierto',
+                        'motivo' => $item['motivo'] ?? 'Actualización de nota de corte',
                         'user_id' => $usuario->id,
                         'ip_address' => $ip,
                         'created_at' => $ahora,
@@ -149,21 +192,23 @@ class CargaNotasService
 
                     $modificadas++;
                 } else {
-                    $nueva = CalificacionEvaluacion::create([
-                        'evaluacion_id' => $evaluacion->id,
+                    $nueva = CorteNota::create([
+                        'carga_academica_id' => $carga->id,
+                        'corte_id' => $corte->id,
+                        'lapso_id' => $corte->lapso_id,
                         'inscripcion_id' => $inscripcionId,
-                        'nota' => $notaNueva,
+                        'nota_corte' => $notaNueva,
                         'observacion' => $observacion,
                         'cargado_por_id' => $usuario->id,
                         'cargado_at' => $ahora,
                     ]);
 
                     CalificacionHistorial::create([
-                        'calificacion_evaluacion_id' => $nueva->id,
+                        'corte_nota_id' => $nueva->id,
                         'accion' => AccionHistorial::Creacion,
                         'nota_anterior' => null,
                         'nota_nueva' => $notaNueva,
-                        'motivo' => $item['motivo'] ?? 'Carga inicial de nota',
+                        'motivo' => $item['motivo'] ?? 'Carga inicial de nota de corte',
                         'user_id' => $usuario->id,
                         'ip_address' => $ip,
                         'created_at' => $ahora,
@@ -173,61 +218,175 @@ class CargaNotasService
                 }
             }
 
-            // Actualizar semáforo de carga_lapsos a en_carga si estaba en planificacion
-            $cargaLapso = CargaLapso::firstOrCreate(
-                [
-                    'carga_academica_id' => $evaluacion->carga_academica_id,
-                    'lapso_id' => $evaluacion->corte->lapso_id,
-                ],
-                [
-                    'estado' => EstadoCarga::EnCarga,
-                ]
-            );
+            $this->marcarCargaEnCarga($carga->id, $corte->lapso_id);
 
-            if ($cargaLapso->estado === EstadoCarga::Planificacion) {
-                $cargaLapso->update(['estado' => EstadoCarga::EnCarga]);
-            }
-
-            // TM5: evaluar umbral de reprobados de la evaluación dentro de la misma transacción
-            $alerta = ($this->alertaService ?? new AlertaRendimientoService())->evaluar($evaluacion);
+            // Punto de integración para TM5 (AlertaRendimientoService::evaluarCorte) — se conecta en Bloque R3
 
             return [
                 'creadas' => $creadas,
                 'modificadas' => $modificadas,
                 'sin_cambios' => $sinCambios,
-                'alerta_generada' => $alerta !== null,
             ];
         });
     }
 
-    /** Verifica permisos de acceso del docente (también usado en GET). */
-    public function puedeAcceder(Evaluacion $evaluacion, User $usuario): bool
+    /**
+     * Guarda notas CUALITATIVAS (letras A-E de `escala_literals`) directamente por lapso en `calificacions`
+     * para grupos estables o áreas de escala literal, dejando historial en `calificacion_historials`.
+     *
+     * @param  array<int, array{inscripcion_id: int, literal: string, observacion?: ?string, motivo?: ?string}>  $items
+     * @return array{creadas: int, modificadas: int, sin_cambios: int}
+     */
+    public function guardarNotasLiteralesLapso(CargaAcademica $carga, Lapso $lapso, array $items, User $usuario, ?string $ip): array
     {
-        if (! $usuario->esSoloDocente()) {
-            return true;
+        $lapso->loadMissing('anioEscolar');
+        $carga->loadMissing('calendarioAcademico');
+
+        $this->validarAnioYDocente($carga, $lapso, $usuario);
+
+        if (! $this->esCargaCualitativa($carga)) {
+            throw new DomainException('Esta carga es numérica: sus notas deben cargarse por corte (1 al 20).');
         }
 
-        $docenteId = $usuario->docente?->id;
+        if ($lapso->estado !== EstadoLapso::Abierto) {
+            throw new DomainException('Solo se pueden cargar o modificar notas literales mientras el lapso esté abierto.');
+        }
 
-        return $docenteId !== null && (int) $evaluacion->cargaAcademica?->docente_id === (int) $docenteId;
+        $escalas = EscalaLiteral::delAnio($lapso->anio_escolar_id)->get()->keyBy(fn ($e) => strtoupper($e->letra));
+        if ($escalas->isEmpty()) {
+            throw new DomainException('No hay escala literal configurada para este año escolar.');
+        }
+
+        $elegiblesIds = $this->estudiantesElegibles($carga, $lapso->anio_escolar_id)->pluck('id')->flip();
+
+        return DB::transaction(function () use ($carga, $lapso, $items, $usuario, $ip, $escalas, $elegiblesIds): array {
+            $creadas = 0;
+            $modificadas = 0;
+            $sinCambios = 0;
+            $ahora = now();
+
+            foreach ($items as $item) {
+                $inscripcionId = (int) $item['inscripcion_id'];
+                if (! $elegiblesIds->has($inscripcionId)) {
+                    throw new DomainException("La inscripción #{$inscripcionId} no es un estudiante activo elegible para esta carga.");
+                }
+
+                $letraNueva = strtoupper(trim((string) $item['literal']));
+                $escala = $escalas->get($letraNueva);
+                if (! $escala) {
+                    throw new DomainException("La letra \"{$letraNueva}\" no existe en la escala literal del año escolar.");
+                }
+
+                // Nota entera representativa de la letra (nota_hasta en escala_literals) para integridad del DBML
+                $notaRepresentativa = (int) $escala->nota_hasta;
+                $observacion = isset($item['observacion']) && trim((string) $item['observacion']) !== ''
+                    ? trim((string) $item['observacion'])
+                    : null;
+
+                $existente = Calificacion::where('carga_academica_id', $carga->id)
+                    ->where('lapso_id', $lapso->id)
+                    ->where('inscripcion_id', $inscripcionId)
+                    ->first();
+
+                if ($existente) {
+                    $letraAnterior = $existente->literal ? strtoupper($existente->literal) : null;
+                    if ($letraAnterior === $letraNueva && $existente->observacion === $observacion) {
+                        $sinCambios++;
+                        continue;
+                    }
+
+                    $notaAnterior = $existente->nota;
+                    $existente->update([
+                        'literal' => $letraNueva,
+                        'nota' => $notaRepresentativa,
+                        'nota_calculada' => $notaRepresentativa,
+                        'observacion' => $observacion,
+                        'cargado_por_id' => $usuario->id,
+                        'cargado_at' => $ahora,
+                    ]);
+
+                    CalificacionHistorial::create([
+                        'calificacion_id' => $existente->id,
+                        'accion' => AccionHistorial::Modificacion,
+                        'nota_anterior' => $notaAnterior,
+                        'nota_nueva' => $notaRepresentativa,
+                        'literal_anterior' => $letraAnterior,
+                        'literal_nueva' => $letraNueva,
+                        'motivo' => $item['motivo'] ?? 'Actualización de calificación cualitativa',
+                        'user_id' => $usuario->id,
+                        'ip_address' => $ip,
+                        'created_at' => $ahora,
+                    ]);
+
+                    $modificadas++;
+                } else {
+                    $nueva = Calificacion::create([
+                        'carga_academica_id' => $carga->id,
+                        'lapso_id' => $lapso->id,
+                        'inscripcion_id' => $inscripcionId,
+                        'literal' => $letraNueva,
+                        'nota' => $notaRepresentativa,
+                        'nota_calculada' => $notaRepresentativa,
+                        'observacion' => $observacion,
+                        'cargado_por_id' => $usuario->id,
+                        'cargado_at' => $ahora,
+                    ]);
+
+                    CalificacionHistorial::create([
+                        'calificacion_id' => $nueva->id,
+                        'accion' => AccionHistorial::Creacion,
+                        'nota_anterior' => null,
+                        'nota_nueva' => $notaRepresentativa,
+                        'literal_anterior' => null,
+                        'literal_nueva' => $letraNueva,
+                        'motivo' => $item['motivo'] ?? 'Carga inicial cualitativa de lapso',
+                        'user_id' => $usuario->id,
+                        'ip_address' => $ip,
+                        'created_at' => $ahora,
+                    ]);
+
+                    $creadas++;
+                }
+            }
+
+            $this->marcarCargaEnCarga($carga->id, $lapso->id);
+
+            return [
+                'creadas' => $creadas,
+                'modificadas' => $modificadas,
+                'sin_cambios' => $sinCambios,
+            ];
+        });
     }
 
-    private function validarContextoEditable(Evaluacion $evaluacion, User $usuario): void
+    private function marcarCargaEnCarga(int $cargaId, int $lapsoId): void
     {
-        $anio = $evaluacion->corte?->lapso?->anioEscolar;
+        $cargaLapso = CargaLapso::firstOrCreate(
+            ['carga_academica_id' => $cargaId, 'lapso_id' => $lapsoId],
+            ['estado' => EstadoCarga::EnCarga]
+        );
+
+        if ($cargaLapso->estado === EstadoCarga::Planificacion) {
+            $cargaLapso->update(['estado' => EstadoCarga::EnCarga]);
+        }
+    }
+
+    private function validarAnioYDocente(CargaAcademica $carga, Lapso $lapso, User $usuario): void
+    {
+        $anio = $lapso->anioEscolar;
         if (! $anio || ! in_array($anio->status, ['Activo', 'Extendido'], true)) {
             throw new DomainException('No se pueden cargar notas en un año escolar de solo lectura.');
         }
 
-        if (! $evaluacion->activa) {
-            throw new DomainException('Esta evaluación no está activa.');
+        if (! $carga->activa) {
+            throw new DomainException('Esta carga académica no está activa.');
         }
 
-        if ($evaluacion->corte->lapso->estado !== EstadoLapso::Abierto || $evaluacion->corte->estado !== EstadoCorte::Abierto) {
-            throw new DomainException('Solo se pueden cargar o modificar notas mientras el lapso y el corte estén abiertos.');
+        if ((int) $carga->calendarioAcademico?->anio_escolar_id !== (int) $lapso->anio_escolar_id) {
+            throw new DomainException('La carga académica no pertenece al año escolar del lapso.');
         }
 
-        if (! $this->puedeAcceder($evaluacion, $usuario)) {
+        if (! $this->puedeAcceder($carga, $usuario)) {
             throw new DomainException('Solo puedes cargar notas en tus propias cargas académicas.');
         }
     }

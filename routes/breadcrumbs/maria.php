@@ -2,7 +2,6 @@
 
 // Breadcrumbs de los maestros y transacciones de María. Solo María edita este archivo.
 
-use App\Models\Evaluacion;
 use App\Models\Lapso;
 use Diglactic\Breadcrumbs\Breadcrumbs;
 use Diglactic\Breadcrumbs\Generator as Trail;
@@ -17,24 +16,15 @@ Breadcrumbs::for('admin.cortes.index', function (Trail $trail, Lapso $lapso) {
     $trail->push("Cortes de {$lapso->nombre}", route('admin.cortes.index', $lapso));
 });
 
-
-Breadcrumbs::for('admin.evaluaciones.index', function (Trail $trail) {
+Breadcrumbs::for('admin.calificaciones.index', function (Trail $trail) {
     $trail->parent('home');
-    $trail->push('Planificación de Evaluaciones', route('admin.evaluaciones.index'));
+    $trail->push('Carga de Notas', route('admin.calificaciones.index'));
 });
-
-
-Breadcrumbs::for('admin.calificaciones.index', function (Trail $trail, Evaluacion $evaluacion) {
-    $trail->parent('admin.evaluaciones.index');
-    $trail->push("Notas · {$evaluacion->nombre}", route('admin.calificaciones.index', $evaluacion));
-});
-
 
 Breadcrumbs::for('admin.cierre_lapso.index', function (Trail $trail, Lapso $lapso) {
     $trail->parent('admin.lapsos.index');
     $trail->push("Cierre · {$lapso->nombre}", route('admin.cierre_lapso.index', $lapso));
 });
-
 
 Breadcrumbs::for('admin.alertas_rendimiento.index', function (Trail $trail) {
     $trail->parent('home');

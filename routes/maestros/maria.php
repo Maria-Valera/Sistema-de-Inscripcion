@@ -6,11 +6,10 @@
 use App\Http\Controllers\AlertaRendimientoController;
 use App\Http\Controllers\AsistenteAnioEscolarController;
 use App\Http\Controllers\CalendarioAcademicoController;
-use App\Http\Controllers\CalificacionEvaluacionController;
+use App\Http\Controllers\CalificacionController;
 use App\Http\Controllers\CierreLapsoController;
 use App\Http\Controllers\ConfiguracionEvaluacionController;
 use App\Http\Controllers\CorteController;
-use App\Http\Controllers\EvaluacionController;
 use App\Http\Controllers\LapsoController;
 use App\Http\Controllers\TituloSerialController;
 use Illuminate\Support\Facades\Route;
@@ -94,27 +93,16 @@ Route::middleware(['permission:anio_escolar.gestionar', 'permission:lapsos.gesti
 });
 
 
-// ===== TM2: Planificación de evaluaciones =====
-Route::get('evaluaciones', [EvaluacionController::class, 'index'])
-    ->middleware('permission:evaluaciones.ver')->name('evaluaciones.index');
-
-Route::middleware(['permission:evaluaciones.gestionar'])->group(function () {
-    Route::post('evaluaciones', [EvaluacionController::class, 'store'])->name('evaluaciones.store');
-    Route::put('evaluaciones/{evaluacion}', [EvaluacionController::class, 'update'])->name('evaluaciones.update');
-    Route::delete('evaluaciones/{evaluacion}', [EvaluacionController::class, 'destroy'])->name('evaluaciones.destroy');
-    Route::post('evaluaciones/{cargaAcademica}/{corte}/confirmar', [EvaluacionController::class, 'confirmar'])
-        ->name('evaluaciones.confirmar');
-});
-
-
-// ===== TM3: Carga de notas de evaluaciones =====
-Route::get('evaluaciones/{evaluacion}/calificaciones', [CalificacionEvaluacionController::class, 'index'])
+// ===== TM3: Carga directa de notas por corte (numéricas) o letra por lapso (cualitativas) =====
+Route::get('calificaciones', [CalificacionController::class, 'index'])
     ->middleware('permission:calificaciones.ver')->name('calificaciones.index');
 
-Route::post('evaluaciones/{evaluacion}/calificaciones', [CalificacionEvaluacionController::class, 'guardar'])
-    ->middleware('permission:calificaciones.gestionar')->name('calificaciones.guardar');
-
-
+Route::middleware(['permission:calificaciones.gestionar'])->group(function () {
+    Route::post('calificaciones/{cargaAcademica}/corte/{corte}', [CalificacionController::class, 'guardarCorte'])
+        ->name('calificaciones.guardar_corte');
+    Route::post('calificaciones/{cargaAcademica}/lapso/{lapso}/literal', [CalificacionController::class, 'guardarLiteral'])
+        ->name('calificaciones.guardar_literal');
+});
 // ===== TM4: Cierre de lapso y notas oficiales =====
 Route::get('lapsos/{lapso}/cierre', [CierreLapsoController::class, 'index'])
     ->middleware('permission:cierre_lapso.ver')->name('cierre_lapso.index');

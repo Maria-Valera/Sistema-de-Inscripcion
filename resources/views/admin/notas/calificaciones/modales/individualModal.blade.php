@@ -1,11 +1,12 @@
 @php
     $idModal = 'notaIndividual' . $inscripcion->id;
     $usarOld = old('_modal') === $idModal;
-    $notaActual = $calificacion
-        ? rtrim(rtrim(number_format((float) $calificacion->nota, 2, '.', ''), '0'), '.')
-        : '';
-    $notaVal = $usarOld ? old('notas.0.nota', $notaActual) : $notaActual;
-    $obsVal = $usarOld ? old('notas.0.observacion', $calificacion?->observacion ?? '') : ($calificacion?->observacion ?? '');
+    $accionUrl = $esCualitativa
+        ? route('admin.calificaciones.guardar_literal', [$cargaSeleccionada, $lapsoSeleccionado])
+        : route('admin.calificaciones.guardar_corte', [$cargaSeleccionada, $corteSeleccionado]);
+    $notaVal = $usarOld ? old('notas.0.nota', $registro?->nota_corte ?? '') : ($registro?->nota_corte ?? '');
+    $literalVal = $usarOld ? old('notas.0.literal', $registro?->literal ?? '') : ($registro?->literal ?? '');
+    $obsVal = $usarOld ? old('notas.0.observacion', $registro?->observacion ?? '') : ($registro?->observacion ?? '');
     $motivoVal = $usarOld ? old('notas.0.motivo', '') : '';
 @endphp
 
@@ -22,22 +23,39 @@
                 </button>
             </div>
             <div class="modal-body-edit">
-                <form action="{{ route('admin.calificaciones.guardar', $evaluacion) }}" method="POST" class="form-nota-individual">
+                <form action="{{ $accionUrl }}" method="POST" class="form-nota-individual" data-cualitativa="{{ $esCualitativa ? '1' : '0' }}">
                     @csrf
                     <input type="hidden" name="_modal" value="{{ $idModal }}">
                     <input type="hidden" name="notas[0][inscripcion_id]" value="{{ $inscripcion->id }}">
 
-                    <div class="form-group-modern">
-                        <label for="{{ $idModal }}_nota" class="form-label-modern">
-                            Nota ({{ $notaMin }} a {{ $notaMax }})
-                        </label>
-                        <input type="number" class="form-control-modern" id="{{ $idModal }}_nota"
-                            name="notas[0][nota]" min="{{ $notaMin }}" max="{{ $notaMax }}" step="0.01"
-                            value="{{ $notaVal }}" required>
-                        @if ($usarOld && $errors->first('notas.0.nota'))
-                            <small class="mensaje-error">{{ $errors->first('notas.0.nota') }}</small>
-                        @endif
-                    </div>
+                    @if ($esCualitativa)
+                        <div class="form-group-modern">
+                            <label for="{{ $idModal }}_literal" class="form-label-modern">Calificación cualitativa (Letra)</label>
+                            <select class="form-control-modern" id="{{ $idModal }}_literal" name="notas[0][literal]" required>
+                                <option value="">Seleccione una letra...</option>
+                                @foreach ($escalas as $esc)
+                                    <option value="{{ $esc->letra }}" @selected(strtoupper((string) $literalVal) === strtoupper($esc->letra))>
+                                        {{ $esc->letra }} — {{ $esc->descripcion }} ({{ $esc->nota_desde }} a {{ $esc->nota_hasta }})
+                                    </option>
+                                @endforeach
+                            </select>
+                            @if ($usarOld && $errors->first('notas.0.literal'))
+                                <small class="mensaje-error">{{ $errors->first('notas.0.literal') }}</small>
+                            @endif
+                        </div>
+                    @else
+                        <div class="form-group-modern">
+                            <label for="{{ $idModal }}_nota" class="form-label-modern">
+                                Nota definitiva del corte (entero {{ $notaMin }} a {{ $notaMax }})
+                            </label>
+                            <input type="number" class="form-control-modern" id="{{ $idModal }}_nota"
+                                name="notas[0][nota]" min="{{ $notaMin }}" max="{{ $notaMax }}" step="1"
+                                value="{{ $notaVal }}" required>
+                            @if ($usarOld && $errors->first('notas.0.nota'))
+                                <small class="mensaje-error">{{ $errors->first('notas.0.nota') }}</small>
+                            @endif
+                        </div>
+                    @endif
 
                     <div class="form-group-modern">
                         <label for="{{ $idModal }}_obs" class="form-label-modern">Observación <span class="text-muted">(opcional)</span></label>
@@ -45,12 +63,12 @@
                             name="notas[0][observacion]" rows="2" maxlength="500">{{ $obsVal }}</textarea>
                     </div>
 
-                    @if ($calificacion)
+                    @if ($registro)
                         <div class="form-group-modern">
                             <label for="{{ $idModal }}_motivo" class="form-label-modern">Motivo del cambio <span class="text-muted">(para historial)</span></label>
                             <input type="text" class="form-control-modern" id="{{ $idModal }}_motivo"
                                 name="notas[0][motivo]" maxlength="500"
-                                placeholder="Ej.: Revisión de ejercicio 3" value="{{ $motivoVal }}">
+                                placeholder="Ej.: Revisión del docente" value="{{ $motivoVal }}">
                         </div>
                     @endif
 

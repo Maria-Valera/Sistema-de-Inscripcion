@@ -12,7 +12,7 @@
                 </button>
             </div>
             <div class="modal-body-create" style="overflow-y: auto;">
-                @if ($calificacion && $calificacion->historiales->isNotEmpty())
+                @if ($registro && $registro->historiales->isNotEmpty())
                     <div class="table-wrapper">
                         <table class="table-modern">
                             <thead>
@@ -26,15 +26,25 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @foreach ($calificacion->historiales as $h)
+                                @foreach ($registro->historiales as $h)
                                     <tr>
                                         <td>{{ $h->created_at?->format('d/m/Y H:i') }}</td>
                                         <td>{{ $h->accion->label() }}</td>
                                         <td style="text-align: center">
-                                            {{ $h->nota_anterior !== null ? rtrim(rtrim(number_format((float) $h->nota_anterior, 2, '.', ''), '0'), '.') : '—' }}
+                                            @if ($esCualitativa)
+                                                {{ $h->literal_anterior ?: '—' }}
+                                            @else
+                                                {{ $h->nota_anterior !== null ? (int) $h->nota_anterior : '—' }}
+                                            @endif
                                         </td>
                                         <td style="text-align: center">
-                                            <strong>{{ $h->nota_nueva !== null ? rtrim(rtrim(number_format((float) $h->nota_nueva, 2, '.', ''), '0'), '.') : '—' }}</strong>
+                                            <strong>
+                                                @if ($esCualitativa)
+                                                    {{ $h->literal_nueva ?: '—' }}
+                                                @else
+                                                    {{ $h->nota_nueva !== null ? (int) $h->nota_nueva : '—' }}
+                                                @endif
+                                            </strong>
                                         </td>
                                         <td>{{ $h->user?->name ?? 'Sistema' }}</td>
                                         <td>{{ $h->motivo ?: '—' }}</td>

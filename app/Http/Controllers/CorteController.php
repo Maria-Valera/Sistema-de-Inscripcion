@@ -70,7 +70,7 @@ class CorteController extends Controller
 
             return redirect()
                 ->route('admin.cortes.index', $lapso)
-                ->with('success', "{$corte->nombre} abierto correctamente. Los docentes ya pueden planificar y cargar notas.");
+                ->with('success', "{$corte->nombre} abierto correctamente. Los docentes ya pueden cargar las notas definitivas del corte.");
         } catch (DomainException $e) {
             return redirect()
                 ->route('admin.cortes.index', $lapso)
@@ -78,7 +78,7 @@ class CorteController extends Controller
         }
     }
 
-    /** TM1: Cerrar un corte abierto y calcular corte_notas dentro de DB::transaction. */
+    /** TM1: Cerrar un corte abierto y congelar corte_notas dentro de DB::transaction. */
     public function cerrar(Lapso $lapso, Corte $corte, CierreCorteService $service): RedirectResponse
     {
         try {
@@ -88,7 +88,7 @@ class CorteController extends Controller
                 ->route('admin.cortes.index', $lapso)
                 ->with(
                     'success',
-                    "{$corte->nombre} cerrado correctamente. Se procesaron {$resumen['cargas_procesadas']} cargas y se calcularon {$resumen['notas_calculadas']} notas de corte."
+                    "{$corte->nombre} cerrado correctamente. Se congelaron {$resumen['notas_congeladas']} notas de corte en {$resumen['cargas_con_notas']} cargas."
                 );
         } catch (DomainException $e) {
             return redirect()

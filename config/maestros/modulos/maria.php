@@ -59,21 +59,10 @@ return [
         ],
     ],
 
-    'evaluaciones' => [
-        'nombre' => 'Planificación de Evaluaciones',
-        'icono' => 'fas fa-tasks',
-        'ruta' => 'admin.evaluaciones.index',
-        'grupo' => 'notas',
-        'permisos' => [
-            'evaluaciones.ver',
-            'evaluaciones.gestionar',
-        ],
-    ],
-
     'calificaciones' => [
         'nombre' => 'Carga de Notas',
         'icono' => 'fas fa-clipboard-list',
-        'ruta' => 'admin.evaluaciones.index',
+        'ruta' => 'admin.calificaciones.index',
         'grupo' => 'notas',
         'permisos' => [
             'calificaciones.ver',

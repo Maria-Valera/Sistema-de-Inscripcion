@@ -4,10 +4,8 @@ namespace App\Services\Notas;
 
 use App\Enums\EstadoCorte;
 use App\Enums\EstadoLapso;
-use App\Models\CalificacionEvaluacion;
 use App\Models\Corte;
 use App\Models\CorteNota;
-use App\Models\Evaluacion;
 use App\Models\User;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +13,7 @@ use Illuminate\Support\Facades\DB;
 class CierreCorteService
 {
     /**
-     * Abre un corte planificado para habilitar planificación y carga de notas.
+     * Abre un corte planificado para habilitar la carga directa de notas del corte.
      * Regla TM1: solo se abre un corte cuyo lapso esté abierto, y en año activo.
      */
     public function abrir(Corte $corte, User $usuario): Corte
@@ -45,10 +43,9 @@ class CierreCorteService
     }
 
     /**
-     * Cierra un corte abierto y calcula corte_notas = suma(nota * ponderacion / 20)
-     * para cada carga académica con evaluaciones activas en ese corte.
+     * Cierra un corte abierto y congela las notas definitivas cargadas por los docentes en `corte_notas`.
      *
-     * @return array{cargas_procesadas: int, notas_calculadas: int}
+     * @return array{cargas_con_notas: int, notas_congeladas: int}
      */
     public function cerrar(Corte $corte, User $usuario): array
     {
@@ -64,72 +61,15 @@ class CierreCorteService
         }
 
         return DB::transaction(function () use ($corte, $usuario): array {
-            $evaluacionesPorCarga = Evaluacion::with(['cargaAcademica.areaFormacion', 'cargaAcademica.grupoEstable'])
-                ->where('corte_id', $corte->id)
-                ->where('activa', true)
-                ->get()
-                ->groupBy('carga_academica_id');
-
-            // 1. Validar antes de cerrar que toda carga con evaluaciones activas en este corte sume exactamente 20 pts
-            $incompletas = [];
-            foreach ($evaluacionesPorCarga as $cargaId => $evaluaciones) {
-                $suma = round((float) $evaluaciones->sum('ponderacion'), 2);
-                if (abs($suma - 20.0) > 0.001) {
-                    $carga = $evaluaciones->first()->cargaAcademica;
-                    $etiqueta = $carga?->areaFormacion?->nombre_area_formacion
-                        ?? $carga?->grupoEstable?->nombre_grupo_estable
-                        ?? "Carga #{$cargaId}";
-                    $incompletas[] = "{$etiqueta} ({$suma}/20 pts)";
-                }
-            }
-
-            if ($incompletas !== []) {
-                throw new DomainException(
-                    'No se puede cerrar el corte porque hay cargas cuya planificación no suma 20 puntos: '
-                    . implode(', ', $incompletas) . '.'
-                );
-            }
-
-            // 2. Calcular y guardar nota_corte = suma(nota * ponderacion / 20) por carga y estudiante
-            $notasCalculadas = 0;
             $ahora = now();
 
-            foreach ($evaluacionesPorCarga as $cargaId => $evaluaciones) {
-                $evalIds = $evaluaciones->pluck('id')->all();
-                $ponderaciones = $evaluaciones->pluck('ponderacion', 'id');
+            $cargasConNotas = CorteNota::where('corte_id', $corte->id)
+                ->distinct('carga_academica_id')
+                ->count('carga_academica_id');
 
-                $calificacionesPorEstudiante = CalificacionEvaluacion::whereIn('evaluacion_id', $evalIds)
-                    ->get()
-                    ->groupBy('inscripcion_id');
+            $notasCongeladas = CorteNota::where('corte_id', $corte->id)
+                ->update(['calculado_at' => $ahora]);
 
-                foreach ($calificacionesPorEstudiante as $inscripcionId => $calificaciones) {
-                    $notaCorte = 0.0;
-
-                    foreach ($calificaciones as $calificacion) {
-                        $ponderacion = (float) ($ponderaciones[$calificacion->evaluacion_id] ?? 0);
-                        $notaCorte += (float) $calificacion->nota * ($ponderacion / 20);
-                    }
-
-                    $notaCorte = round(min(20.0, max(0.0, $notaCorte)), 2);
-
-                    CorteNota::updateOrCreate(
-                        [
-                            'carga_academica_id' => $cargaId,
-                            'corte_id' => $corte->id,
-                            'inscripcion_id' => $inscripcionId,
-                        ],
-                        [
-                            'lapso_id' => $corte->lapso_id,
-                            'nota_corte' => $notaCorte,
-                            'calculado_at' => $ahora,
-                        ]
-                    );
-
-                    $notasCalculadas++;
-                }
-            }
-
-            // 3. Congelar el corte
             $corte->update([
                 'estado' => EstadoCorte::Cerrado,
                 'cerrado_por_id' => $usuario->id,
@@ -137,8 +77,8 @@ class CierreCorteService
             ]);
 
             return [
-                'cargas_procesadas' => $evaluacionesPorCarga->count(),
-                'notas_calculadas' => $notasCalculadas,
+                'cargas_con_notas' => $cargasConNotas,
+                'notas_congeladas' => $notasCongeladas,
             ];
         });
     }
