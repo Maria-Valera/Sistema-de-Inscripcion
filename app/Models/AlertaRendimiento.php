@@ -10,7 +10,8 @@ class AlertaRendimiento extends Model
     protected $table = 'alertas_rendimiento';
 
     protected $fillable = [
-        'evaluacion_id',
+        'carga_academica_id',
+        'corte_id',
         'porcentaje_reprobados',
         'fecha_alerta',
         'atendida',
@@ -25,9 +26,14 @@ class AlertaRendimiento extends Model
         'atendida_at' => 'datetime',
     ];
 
-    public function evaluacion(): BelongsTo
+    public function cargaAcademica(): BelongsTo
     {
-        return $this->belongsTo(Evaluacion::class, 'evaluacion_id');
+        return $this->belongsTo(CargaAcademica::class, 'carga_academica_id');
+    }
+
+    public function corte(): BelongsTo
+    {
+        return $this->belongsTo(Corte::class, 'corte_id');
     }
 
     public function atendidaPor(): BelongsTo

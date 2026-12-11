@@ -16,6 +16,7 @@ return new class extends Migration
             $table->foreignId('inscripcion_id')->constrained('inscripcions')->restrictOnDelete();
             $table->decimal('nota_calculada', 5, 2)->nullable();
             $table->unsignedTinyInteger('nota')->nullable();
+            $table->char('literal', 1)->nullable();
             // Nota: la columna exoneracion_id la agrega José en sus migraciones (2026_11_20_300000+).
             $table->unsignedTinyInteger('inasistencias')->default(0);
             $table->string('observacion', 500)->nullable();

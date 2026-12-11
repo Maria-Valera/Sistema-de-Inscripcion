@@ -17,6 +17,7 @@ class Calificacion extends Model
         'inscripcion_id',
         'nota_calculada',
         'nota',
+        'literal',
         'inasistencias',
         'observacion',
         'cargado_por_id',

@@ -14,10 +14,12 @@ class CalificacionHistorial extends Model
 
     protected $fillable = [
         'calificacion_id',
-        'calificacion_evaluacion_id',
+        'corte_nota_id',
         'accion',
         'nota_anterior',
         'nota_nueva',
+        'literal_anterior',
+        'literal_nueva',
         'motivo',
         'solicitud_correccion_id',
         'user_id',
@@ -37,9 +39,9 @@ class CalificacionHistorial extends Model
         return $this->belongsTo(Calificacion::class, 'calificacion_id');
     }
 
-    public function calificacionEvaluacion(): BelongsTo
+    public function corteNota(): BelongsTo
     {
-        return $this->belongsTo(CalificacionEvaluacion::class, 'calificacion_evaluacion_id');
+        return $this->belongsTo(CorteNota::class, 'corte_nota_id');
     }
 
     public function user(): BelongsTo

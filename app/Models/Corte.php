@@ -67,13 +67,13 @@ class Corte extends Model
         return $this->belongsTo(User::class, 'cerrado_por_id');
     }
 
-    public function evaluaciones(): HasMany
-    {
-        return $this->hasMany(Evaluacion::class, 'corte_id');
-    }
-
     public function corteNotas(): HasMany
     {
         return $this->hasMany(CorteNota::class, 'corte_id');
+    }
+
+    public function alertasRendimiento(): HasMany
+    {
+        return $this->hasMany(AlertaRendimiento::class, 'corte_id');
     }
 }

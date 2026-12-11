@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CorteNota extends Model
 {
@@ -15,11 +16,15 @@ class CorteNota extends Model
         'lapso_id',
         'inscripcion_id',
         'nota_corte',
+        'observacion',
+        'cargado_por_id',
+        'cargado_at',
         'calculado_at',
     ];
 
     protected $casts = [
-        'nota_corte' => 'decimal:2',
+        'nota_corte' => 'integer',
+        'cargado_at' => 'datetime',
         'calculado_at' => 'datetime',
     ];
 
@@ -41,5 +46,16 @@ class CorteNota extends Model
     public function inscripcion(): BelongsTo
     {
         return $this->belongsTo(Inscripcion::class, 'inscripcion_id');
+    }
+
+    public function cargadoPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cargado_por_id');
+    }
+
+    public function historiales(): HasMany
+    {
+        return $this->hasMany(CalificacionHistorial::class, 'corte_nota_id')
+            ->orderByDesc('created_at');
     }
 }

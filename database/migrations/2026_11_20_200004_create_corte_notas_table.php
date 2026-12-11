@@ -15,7 +15,10 @@ return new class extends Migration
             $table->foreignId('corte_id')->constrained('cortes')->restrictOnDelete();
             $table->foreignId('lapso_id')->constrained('lapsos')->restrictOnDelete();
             $table->foreignId('inscripcion_id')->constrained('inscripcions')->restrictOnDelete();
-            $table->decimal('nota_corte', 5, 2);
+            $table->unsignedTinyInteger('nota_corte');
+            $table->string('observacion', 500)->nullable();
+            $table->foreignId('cargado_por_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('cargado_at')->nullable();
             $table->timestamp('calculado_at')->nullable();
             $table->timestamps();
 
@@ -27,7 +30,7 @@ return new class extends Migration
 
         if (DB::getDriverName() !== 'sqlite') {
             DB::statement(
-                'ALTER TABLE corte_notas ADD CONSTRAINT chk_corte_notas_rango CHECK (nota_corte >= 0 AND nota_corte <= 20)'
+                'ALTER TABLE corte_notas ADD CONSTRAINT chk_corte_notas_rango CHECK (nota_corte >= 1 AND nota_corte <= 20)'
             );
         }
     }

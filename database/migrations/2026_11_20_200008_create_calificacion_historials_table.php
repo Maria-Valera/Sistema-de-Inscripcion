@@ -12,10 +12,12 @@ return new class extends Migration
         Schema::create('calificacion_historials', function (Blueprint $table) {
             $table->id();
             $table->foreignId('calificacion_id')->nullable()->constrained('calificacions')->restrictOnDelete();
-            $table->foreignId('calificacion_evaluacion_id')->nullable()->constrained('calificacion_evaluacions')->restrictOnDelete();
+            $table->foreignId('corte_nota_id')->nullable()->constrained('corte_notas')->restrictOnDelete();
             $table->enum('accion', ['creacion', 'modificacion', 'anulacion', 'correccion_aprobada']);
             $table->decimal('nota_anterior', 4, 2)->nullable();
             $table->decimal('nota_nueva', 4, 2)->nullable();
+            $table->char('literal_anterior', 1)->nullable();
+            $table->char('literal_nueva', 1)->nullable();
             $table->string('motivo', 500)->nullable();
             // Sin FK aún: solicitud_correccions la crea José en 2026_11_20_300000+
             $table->unsignedBigInteger('solicitud_correccion_id')->nullable()->index();
@@ -26,7 +28,7 @@ return new class extends Migration
 
         if (DB::getDriverName() !== 'sqlite') {
             DB::statement(
-                'ALTER TABLE calificacion_historials ADD CONSTRAINT chk_calif_hist_origen CHECK ((calificacion_id IS NOT NULL) <> (calificacion_evaluacion_id IS NOT NULL))'
+                'ALTER TABLE calificacion_historials ADD CONSTRAINT chk_calif_hist_origen CHECK ((calificacion_id IS NOT NULL) <> (corte_nota_id IS NOT NULL))'
             );
         }
     }
