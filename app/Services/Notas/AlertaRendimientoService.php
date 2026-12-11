@@ -3,37 +3,42 @@
 namespace App\Services\Notas;
 
 use App\Models\AlertaRendimiento;
-use App\Models\CalificacionEvaluacion;
+use App\Models\CargaAcademica;
 use App\Models\ConfiguracionEvaluacion;
-use App\Models\Evaluacion;
+use App\Models\Corte;
+use App\Models\CorteNota;
 use App\Models\User;
 use DomainException;
 
 class AlertaRendimientoService
 {
     /**
-     * Evalúa el porcentaje de reprobados de una evaluación y crea/actualiza
-     * una única alerta en `alertas_rendimiento` cuando alcanza o supera el umbral del año.
+     * Evalúa el porcentaje de reprobados (< nota_aprobatoria) de una carga académica en un corte
+     * y crea/actualiza una única alerta en `alertas_rendimiento` si alcanza o supera el umbral del año.
      */
-    public function evaluar(Evaluacion $evaluacion): ?AlertaRendimiento
+    public function evaluarCorte(CargaAcademica $carga, Corte $corte): ?AlertaRendimiento
     {
-        $evaluacion->loadMissing('corte.lapso');
-        $anioId = $evaluacion->corte?->lapso?->anio_escolar_id;
+        $corte->loadMissing('lapso');
+        $anioId = $corte->lapso?->anio_escolar_id;
 
         $config = $anioId
             ? ConfiguracionEvaluacion::where('anio_escolar_id', $anioId)->first()
             : null;
 
-        $notaAprobatoria = (float) ($config?->nota_aprobatoria ?? 10);
+        $notaAprobatoria = (int) ($config?->nota_aprobatoria ?? 10);
         $umbral = (float) ($config?->porcentaje_alerta_reprobados ?? 30.00);
 
-        $total = CalificacionEvaluacion::where('evaluacion_id', $evaluacion->id)->count();
+        $total = CorteNota::where('carga_academica_id', $carga->id)
+            ->where('corte_id', $corte->id)
+            ->count();
+
         if ($total === 0) {
             return null;
         }
 
-        $reprobados = CalificacionEvaluacion::where('evaluacion_id', $evaluacion->id)
-            ->where('nota', '<', $notaAprobatoria)
+        $reprobados = CorteNota::where('carga_academica_id', $carga->id)
+            ->where('corte_id', $corte->id)
+            ->where('nota_corte', '<', $notaAprobatoria)
             ->count();
 
         $porcentaje = round(($reprobados / $total) * 100, 2);
@@ -42,9 +47,12 @@ class AlertaRendimientoService
             return null;
         }
 
-        // Regla TM5: una sola alerta por evaluación (unique evaluacion_id)
+        // Regla TM5: una sola alerta por carga académica y corte
         return AlertaRendimiento::updateOrCreate(
-            ['evaluacion_id' => $evaluacion->id],
+            [
+                'carga_academica_id' => $carga->id,
+                'corte_id' => $corte->id,
+            ],
             [
                 'porcentaje_reprobados' => $porcentaje,
                 'fecha_alerta' => now(),
@@ -57,9 +65,9 @@ class AlertaRendimientoService
      */
     public function marcarAtendida(AlertaRendimiento $alerta, User $usuario): AlertaRendimiento
     {
-        $alerta->loadMissing('evaluacion.corte.lapso.anioEscolar');
+        $alerta->loadMissing('corte.lapso.anioEscolar');
 
-        $anio = $alerta->evaluacion?->corte?->lapso?->anioEscolar;
+        $anio = $alerta->corte?->lapso?->anioEscolar;
         if (! $anio || ! in_array($anio->status, ['Activo', 'Extendido'], true)) {
             throw new DomainException('No se pueden atender alertas en un año escolar de solo lectura.');
         }

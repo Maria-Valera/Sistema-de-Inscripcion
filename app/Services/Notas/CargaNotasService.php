@@ -220,12 +220,14 @@ class CargaNotasService
 
             $this->marcarCargaEnCarga($carga->id, $corte->lapso_id);
 
-            // Punto de integración para TM5 (AlertaRendimientoService::evaluarCorte) — se conecta en Bloque R3
+            // TM5: evaluar porcentaje de reprobados (< 10) de esta carga en este corte
+            $alerta = (new AlertaRendimientoService())->evaluarCorte($carga, $corte);
 
             return [
                 'creadas' => $creadas,
                 'modificadas' => $modificadas,
                 'sin_cambios' => $sinCambios,
+                'alerta_generada' => $alerta !== null,
             ];
         });
     }

@@ -248,6 +248,67 @@
             </div>
         </div>
 
+        {{-- Sección 3: Promedios por estudiante (para el boletín, 2 decimales, solo áreas numéricas) --}}
+        <div class="card-modern mt-4">
+            <div class="card-header-modern d-flex align-items-center justify-content-between flex-wrap gap-3">
+                <div class="header-left d-flex align-items-center gap-3">
+                    <div class="header-icon"><i class="fas fa-calculator"></i></div>
+                    <div>
+                        <h3 class="mb-0">Promedios de estudiantes (para boletín)</h3>
+                        <p class="mb-0 text-muted">Calculados solo con áreas numéricas (excluye cualitativas y grupos estables)</p>
+                    </div>
+                </div>
+                <div style="min-width: 260px;">
+                    <input type="search" id="buscarPromedio" class="form-control form-control-sm"
+                        placeholder="Buscar estudiante por nombre o cédula...">
+                </div>
+            </div>
+
+            <div class="card-body-modern">
+                <div class="table-wrapper">
+                    <table class="table-modern">
+                        <thead>
+                            <tr>
+                                <th>Estudiante</th>
+                                <th>Cédula</th>
+                                <th style="text-align: center">Áreas numéricas</th>
+                                <th style="text-align: center">Suma {{ $lapso->nombre }}</th>
+                                <th style="text-align: center">Promedio {{ $lapso->nombre }}</th>
+                                <th style="text-align: center">Promedio General</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($promedios as $fila)
+                                @php
+                                    $p = $fila['inscripcion']->alumno?->persona;
+                                    $est = trim(($p?->primer_apellido ?? '') . ' ' . ($p?->primer_nombre ?? ''));
+                                    $ced = $p?->numero_documento ?? '—';
+                                @endphp
+                                <tr class="fila-promedio" data-texto="{{ strtolower($est . ' ' . $ced) }}">
+                                    <td><strong>{{ $est }}</strong></td>
+                                    <td>{{ $ced }}</td>
+                                    <td style="text-align: center">{{ $fila['lapso']['cantidad_areas'] }}</td>
+                                    <td style="text-align: center">{{ $fila['lapso']['suma'] }}</td>
+                                    <td style="text-align: center"><strong>{{ number_format($fila['lapso']['promedio'], 2, ',', '.') }}</strong></td>
+                                    <td style="text-align: center"><strong>{{ number_format($fila['general']['promedio'], 2, ',', '.') }}</strong></td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="6">
+                                        <div class="empty-state">
+                                            <div class="empty-icon"><i class="fas fa-calculator"></i></div>
+                                            <h4>Sin promedios calculados todavía</h4>
+                                            <p>Aparecerán automáticamente al cerrar el lapso.</p>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
         @can('cierre_lapso.gestionar')
             @if ($puedeCerrarLapso)
                 @include('admin.notas.cierre_lapso.modales.cerrarLapsoModal')
@@ -272,6 +333,7 @@
 
             filtrar('buscarCarga', 'tr.fila-carga');
             filtrar('buscarNotaOficial', 'tr.fila-nota-oficial');
+            filtrar('buscarPromedio', 'tr.fila-promedio');
         });
     </script>
 @stop

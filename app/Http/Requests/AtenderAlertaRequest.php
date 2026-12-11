@@ -24,10 +24,10 @@ class AtenderAlertaRequest extends FormRequest
         $validator->after(function (Validator $validator) {
             /** @var AlertaRendimiento $alerta */
             $alerta = $this->route('alertaRendimiento');
-            $alerta->loadMissing('evaluacion.corte.lapso');
+            $alerta->loadMissing('corte.lapso');
 
             $anioId = AnioEscolarSeleccionado::id();
-            if ($anioId && (int) $alerta->evaluacion?->corte?->lapso?->anio_escolar_id !== $anioId) {
+            if ($anioId && (int) $alerta->corte?->lapso?->anio_escolar_id !== $anioId) {
                 $validator->errors()->add('alerta', 'Esta alerta no corresponde al año escolar seleccionado.');
                 return;
             }

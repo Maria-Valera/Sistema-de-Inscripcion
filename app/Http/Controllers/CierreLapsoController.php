@@ -12,15 +12,16 @@ use App\Models\ConfiguracionEvaluacion;
 use App\Models\Lapso;
 use App\Models\NotaLapso;
 use App\Services\Notas\CierreLapsoService;
+use App\Services\Notas\PromedioEstudianteService;
 use App\Support\AnioEscolarSeleccionado;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
-// TM4. Semáforo de entrega de cargas, cierre oficial de lapso y notas oficiales congeladas.
+// TM4. Semáforo de entrega de cargas, cierre oficial de lapso, notas oficiales y promedios para boletín.
 class CierreLapsoController extends Controller
 {
-    public function index(Lapso $lapso): View
+    public function index(Lapso $lapso, PromedioEstudianteService $promediosService): View
     {
         $anioSeleccionado = AnioEscolarSeleccionado::id();
         if ($anioSeleccionado && (int) $lapso->anio_escolar_id !== $anioSeleccionado) {
@@ -69,6 +70,8 @@ class CierreLapsoController extends Controller
             ->orderBy('area_formacion_id')
             ->get();
 
+        $promedios = $promediosService->resumenPorLapso($lapso);
+
         return view('admin.notas.cierre_lapso.index', compact(
             'lapso',
             'config',
@@ -76,7 +79,8 @@ class CierreLapsoController extends Controller
             'cargaLapsos',
             'cortesCerrados',
             'puedeCerrarLapso',
-            'notasOficiales'
+            'notasOficiales',
+            'promedios'
         ));
     }
 

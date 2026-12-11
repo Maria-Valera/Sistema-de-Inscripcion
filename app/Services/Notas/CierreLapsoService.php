@@ -22,7 +22,8 @@ use Illuminate\Support\Facades\DB;
 class CierreLapsoService
 {
     public function __construct(
-        private readonly RedondeoNotaService $redondeo
+        private readonly RedondeoNotaService $redondeo,
+        private readonly ?CargaNotasService $cargaNotas = null
     ) {}
 
     /**
@@ -215,6 +216,7 @@ class CierreLapsoService
     /**
      * Calcula y guarda `calificacions` a partir de `corte_notas`:
      * nota_calculada = suma(nota_corte) / cantidadCortes; nota = redondeo(nota_calculada).
+     * Si la carga es cualitativa (grupo estable o área literal), conserva sus `calificacions` ya cargadas por lapso.
      */
     private function calcularCalificacionesDeCarga(
         CargaAcademica $carga,
@@ -223,6 +225,13 @@ class CierreLapsoService
         int $cantidadCortes,
         User $usuario
     ): int {
+        $servicioCarga = $this->cargaNotas ?? new CargaNotasService();
+        if ($servicioCarga->esCargaCualitativa($carga)) {
+            return Calificacion::where('carga_academica_id', $carga->id)
+                ->where('lapso_id', $lapso->id)
+                ->count();
+        }
+
         $notasPorEstudiante = CorteNota::where('carga_academica_id', $carga->id)
             ->where('lapso_id', $lapso->id)
             ->get()

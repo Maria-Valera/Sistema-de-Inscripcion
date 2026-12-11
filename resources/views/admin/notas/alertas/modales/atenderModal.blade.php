@@ -11,11 +11,12 @@
             </div>
             <div class="modal-body-create">
                 <p class="mb-2">
-                    ¿Confirmas que el departamento de Evaluación ha revisado y atendido la alerta de
-                    <strong>{{ $alerta->evaluacion?->nombre }}</strong>?
+                    ¿Confirmas que Evaluación ha revisado y atendido la alerta de
+                    <strong>{{ $alerta->cargaAcademica?->areaFormacion?->nombre_area_formacion ?? 'Carga #' . $alerta->carga_academica_id }}</strong>
+                    en <strong>{{ $alerta->corte?->lapso?->nombre }} / {{ $alerta->corte?->nombre }}</strong>?
                 </p>
                 <p class="text-muted small mb-0">
-                    Porcentaje de reprobados registrado: <strong>{{ number_format((float) $alerta->porcentaje_reprobados, 2) }}%</strong>.
+                    Porcentaje de reprobados (&lt; 10): <strong>{{ number_format((float) $alerta->porcentaje_reprobados, 2) }}%</strong>.
                 </p>
             </div>
             <div class="modal-footer-create">

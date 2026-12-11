@@ -24,7 +24,8 @@
                         @if ($anio)
                             Año escolar {{ $anio->inicio_anio_escolar->format('Y') }} - {{ $anio->cierre_anio_escolar->format('Y') }}
                             @if ($config)
-                                · Umbral configurado: <strong>{{ rtrim(rtrim(number_format((float) $config->porcentaje_alerta_reprobados, 2, '.', ''), '0'), '.') }}%</strong> de reprobados
+                                · Umbral configurado: <strong>{{ rtrim(rtrim(number_format((float) $config->porcentaje_alerta_reprobados, 2, '.', ''), '0'), '.') }}%</strong>
+                                de estudiantes con nota &lt; {{ $config->nota_aprobatoria }} en un corte
                             @endif
                         @else
                             No hay un año escolar seleccionado
@@ -52,8 +53,8 @@
                 <div class="header-left d-flex align-items-center gap-3">
                     <div class="header-icon"><i class="fas fa-chart-line"></i></div>
                     <div>
-                        <h3 class="mb-0">Evaluaciones con alto índice de reprobados</h3>
-                        <p class="mb-0 text-muted">Una alerta por evaluación cuando supera el umbral configurado</p>
+                        <h3 class="mb-0">Cortes con alto índice de reprobados</h3>
+                        <p class="mb-0 text-muted">Una alerta por área/sección y corte cuando se alcanza el umbral</p>
                     </div>
                 </div>
                 <div class="d-flex gap-2 flex-wrap">
@@ -63,7 +64,7 @@
                         <option value="atendida">Atendidas</option>
                     </select>
                     <input type="search" id="buscarAlerta" class="form-control form-control-sm" style="min-width: 240px;"
-                        placeholder="Buscar por docente, área o evaluación...">
+                        placeholder="Buscar por docente, área, sección o corte...">
                 </div>
             </div>
 
@@ -72,11 +73,10 @@
                     <table class="table-modern">
                         <thead>
                             <tr>
-                                <th>Evaluación</th>
                                 <th>Área / Sección</th>
                                 <th>Docente</th>
                                 <th style="text-align: center">Lapso / Corte</th>
-                                <th style="text-align: center">% Reprobados</th>
+                                <th style="text-align: center">% Reprobados (&lt; {{ $config?->nota_aprobatoria ?? 10 }})</th>
                                 <th style="text-align: center">Fecha alerta</th>
                                 <th style="text-align: center">Estado</th>
                                 <th style="text-align: center; width: 140px">Acciones</th>
@@ -85,23 +85,20 @@
                         <tbody>
                             @forelse ($alertas as $alerta)
                                 @php
-                                    $eval = $alerta->evaluacion;
-                                    $carga = $eval?->cargaAcademica;
+                                    $carga = $alerta->cargaAcademica;
                                     $area = $carga?->areaFormacion
                                         ? $carga->areaFormacion->nombre_area_formacion . ' · ' . ($carga->gradoSeccion?->grado?->nombre_grado ?? '') . ' ' . ($carga->gradoSeccion?->seccion?->nombre ?? '')
                                         : 'Grupo: ' . ($carga?->grupoEstable?->nombre_grupo_estable ?? '—');
                                     $docente = $carga?->docente?->nombre_completo ?? '—';
+                                    $lapsoCorte = ($alerta->corte?->lapso?->nombre ?? '—') . ' / ' . ($alerta->corte?->nombre ?? '—');
                                     $estadoStr = $alerta->atendida ? 'atendida' : 'pendiente';
                                 @endphp
                                 <tr class="fila-alerta"
                                     data-estado="{{ $estadoStr }}"
-                                    data-texto="{{ strtolower(($eval?->nombre ?? '') . ' ' . $area . ' ' . $docente) }}">
-                                    <td><strong>{{ $eval?->nombre ?? '—' }}</strong></td>
-                                    <td>{{ $area }}</td>
+                                    data-texto="{{ strtolower($area . ' ' . $docente . ' ' . $lapsoCorte) }}">
+                                    <td><strong>{{ $area }}</strong></td>
                                     <td>{{ $docente }}</td>
-                                    <td style="text-align: center">
-                                        {{ $eval?->corte?->lapso?->nombre }} / {{ $eval?->corte?->nombre }}
-                                    </td>
+                                    <td style="text-align: center">{{ $lapsoCorte }}</td>
                                     <td style="text-align: center">
                                         <strong class="text-danger">{{ number_format((float) $alerta->porcentaje_reprobados, 2) }}%</strong>
                                     </td>
@@ -116,14 +113,12 @@
                                     </td>
                                     <td style="text-align: center">
                                         <div class="action-buttons">
-                                            @if ($eval)
-                                                @can('calificaciones.ver')
-                                                    <a href="{{ route('admin.calificaciones.index', $eval) }}"
-                                                        class="action-btn btn-view" title="Ver notas de la evaluación">
-                                                        <i class="fas fa-eye"></i>
-                                                    </a>
-                                                @endcan
-                                            @endif
+                                            @can('calificaciones.ver')
+                                                <a href="{{ route('admin.calificaciones.index', ['carga_id' => $alerta->carga_academica_id, 'corte_id' => $alerta->corte_id]) }}"
+                                                    class="action-btn btn-view" title="Ver notas del corte">
+                                                    <i class="fas fa-eye"></i>
+                                                </a>
+                                            @endcan
                                             @can('alertas_rendimiento.gestionar')
                                                 @if (! $alerta->atendida && \App\Support\AnioEscolarSeleccionado::esActual())
                                                     <button class="action-btn btn-edit" data-bs-toggle="modal"
@@ -137,11 +132,11 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8">
+                                    <td colspan="7">
                                         <div class="empty-state">
                                             <div class="empty-icon"><i class="fas fa-check-circle"></i></div>
                                             <h4>No hay alertas de rendimiento registradas</h4>
-                                            <p>Las alertas aparecerán automáticamente cuando una evaluación alcance el umbral de reprobados.</p>
+                                            <p>Las alertas aparecerán automáticamente cuando un corte alcance el umbral de reprobados.</p>
                                         </div>
                                     </td>
                                 </tr>

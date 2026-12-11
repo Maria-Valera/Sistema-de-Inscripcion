@@ -11,7 +11,7 @@ use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
-// TM5. Alertas de rendimiento (RF-09) para el departamento de Evaluación.
+// TM5. Alertas de rendimiento por carga académica y corte (RF-09).
 class AlertaRendimientoController extends Controller
 {
     public function index(): View
@@ -21,15 +21,15 @@ class AlertaRendimientoController extends Controller
 
         $alertas = $anio
             ? AlertaRendimiento::with([
-                'evaluacion.corte.lapso',
-                'evaluacion.cargaAcademica.docente.persona',
-                'evaluacion.cargaAcademica.areaFormacion',
-                'evaluacion.cargaAcademica.gradoSeccion.grado',
-                'evaluacion.cargaAcademica.gradoSeccion.seccion',
-                'evaluacion.cargaAcademica.grupoEstable',
+                'corte.lapso',
+                'cargaAcademica.docente.persona',
+                'cargaAcademica.areaFormacion',
+                'cargaAcademica.gradoSeccion.grado',
+                'cargaAcademica.gradoSeccion.seccion',
+                'cargaAcademica.grupoEstable',
                 'atendidaPor',
             ])
-                ->whereHas('evaluacion.corte.lapso', fn ($q) => $q->where('anio_escolar_id', $anio->id))
+                ->whereHas('corte.lapso', fn ($q) => $q->where('anio_escolar_id', $anio->id))
                 ->orderBy('atendida')
                 ->orderByDesc('fecha_alerta')
                 ->get()
