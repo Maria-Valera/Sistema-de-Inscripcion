@@ -17,18 +17,17 @@ use App\Models\AnioEscolar;
 use App\Models\CalendarioAcademico;
 use App\Models\CalendarioDia;
 use App\Models\Calificacion;
-use App\Models\CalificacionEvaluacion;
 use App\Models\CalificacionHistorial;
 use App\Models\CargaAcademica;
 use App\Models\CargaLapso;
 use App\Models\ConfiguracionEvaluacion;
 use App\Models\Corte;
 use App\Models\CorteNota;
-use App\Models\Evaluacion;
 use App\Models\Inscripcion;
 use App\Models\Lapso;
 use App\Models\NotaLapso;
 use App\Models\NotaLapsoHistorial;
+use App\Models\NotaMateriaPendiente;
 use App\Models\User;
 use App\Services\Notas\AlertaRendimientoService;
 use Carbon\Carbon;
@@ -139,11 +138,11 @@ class MariaMaestrosSeeder extends Seeder
     }
 
     /**
-     * Siembra los escenarios de prueba TM1, TM2, TM3 y TM5 sobre el año activo:
+     * Siembra los escenarios de prueba del nuevo modelo sobre el año activo:
      * - TM1: Lapso 1 abierto y Corte 1 abierto.
-     * - TM2: 3 evaluaciones (8 + 6 + 6 = 20 pts) en la primera carga activa.
-     * - TM3: Notas de la sección completa + rastro en calificacion_historials.
-     * - TM5: Evaluación 3 con mayoría reprobada -> AlertaRendimiento pendiente.
+     * - TM3: Notas enteras (1..20) cargadas directamente en `corte_notas` + historial en `calificacion_historials`.
+     * - TM5: Segunda carga del Corte 1 con mayoría reprobada (< 10) -> AlertaRendimiento pendiente.
+     * - Materia pendiente: 4 momentos (5, 7, 1, 1) sembrados tal cual en `nota_materia_pendientes`.
      */
     private function sembrarDatosTransacciones(AnioEscolar $anio, CalendarioAcademico $calendario): void
     {
@@ -159,7 +158,7 @@ class MariaMaestrosSeeder extends Seeder
             return;
         }
 
-        // TM1: Lapso 1 abierto y 1er corte abierto
+        // TM1: Lapso 1 abierto y Corte 1 abierto
         $lapso1->update(['estado' => EstadoLapso::Abierto]);
         $corte1->update([
             'estado' => EstadoCorte::Abierto,
@@ -167,19 +166,21 @@ class MariaMaestrosSeeder extends Seeder
             'abierto_at' => now(),
         ]);
 
-        // Buscar la primera carga activa tipo 'area' del año activo
-        $carga = CargaAcademica::with('gradoSeccion')
+        $cargas = CargaAcademica::with('gradoSeccion')
             ->where('calendario_academico_id', $calendario->id)
             ->where('tipo', TipoAsignacionNota::Area->value)
             ->where('activa', true)
-            ->first();
+            ->whereNotNull('grado_seccion_id')
+            ->take(2)
+            ->get();
 
-        if (! $carga || ! $carga->gradoSeccion) {
+        if ($cargas->isEmpty()) {
             return;
         }
 
-        $gradoId = $carga->gradoSeccion->grado_id;
-        $seccionId = $carga->gradoSeccion->seccion_id;
+        $cargaPrincipal = $cargas->first();
+        $gradoId = $cargaPrincipal->gradoSeccion->grado_id;
+        $seccionId = $cargaPrincipal->gradoSeccion->seccion_id;
 
         // Asegurar estudiantes inscritos activos en esa sección en el año activo
         $inscripciones = Inscripcion::where('anio_escolar_id', $anio->id)
@@ -211,68 +212,90 @@ class MariaMaestrosSeeder extends Seeder
             return;
         }
 
-        // Semáforo de carga en el Lapso 1
+        $alertaService = new AlertaRendimientoService();
+
+        // TM3: Notas enteras aprobatorias en la 1.ª carga del Corte 1
         CargaLapso::updateOrCreate(
-            ['carga_academica_id' => $carga->id, 'lapso_id' => $lapso1->id],
+            ['carga_academica_id' => $cargaPrincipal->id, 'lapso_id' => $lapso1->id],
             ['estado' => EstadoCarga::EnCarga]
         );
 
-        // TM2: 3 evaluaciones (8 + 6 + 6 = 20 puntos)
-        $fechaBase = ($corte1->fecha_inicio ?? $lapso1->fecha_inicio)->copy();
-        $definiciones = [
-            ['nombre' => 'Evaluación diagnóstica', 'ponderacion' => 8.00, 'dias' => 3, 'notas' => [18, 16, 15, 14, 17]],
-            ['nombre' => 'Taller práctico',        'ponderacion' => 6.00, 'dias' => 8, 'notas' => [17, 15, 14, 12, 16]],
-            // TM5: mayoría reprobada (< 10) para disparar AlertaRendimiento
-            ['nombre' => 'Prueba escrita',         'ponderacion' => 6.00, 'dias' => 14, 'notas' => [7, 8, 6, 9, 14]],
-        ];
+        $notasAprobadas = [15, 14, 18, 13, 12];
+        foreach ($inscripciones->values() as $idx => $inscripcion) {
+            $notaVal = $notasAprobadas[$idx % count($notasAprobadas)];
 
-        $alertaService = new AlertaRendimientoService();
-
-        foreach ($definiciones as $def) {
-            $fechaEval = $fechaBase->copy()->addDays($def['dias']);
-            if ($corte1->fecha_fin && $fechaEval->gt($corte1->fecha_fin)) {
-                $fechaEval = $corte1->fecha_fin->copy();
-            }
-
-            $eval = Evaluacion::updateOrCreate(
+            $corteNota = CorteNota::updateOrCreate(
                 [
-                    'carga_academica_id' => $carga->id,
+                    'carga_academica_id' => $cargaPrincipal->id,
                     'corte_id' => $corte1->id,
-                    'nombre' => $def['nombre'],
+                    'inscripcion_id' => $inscripcion->id,
                 ],
                 [
-                    'descripcion' => 'Evaluación sembrada de prueba (TM2/TM3/TM5).',
-                    'fecha_evaluacion' => $fechaEval->toDateString(),
-                    'ponderacion' => $def['ponderacion'],
-                    'activa' => true,
-                    'creado_por_id' => $usuario->id,
+                    'lapso_id' => $lapso1->id,
+                    'nota_corte' => $notaVal,
+                    'observacion' => 'Nota definitiva de corte (seeder).',
+                    'cargado_por_id' => $usuario->id,
+                    'cargado_at' => now(),
                 ]
             );
 
-            // TM3: Notas de la sección completa + rastro en calificacion_historials
-            foreach ($inscripciones->values() as $idx => $inscripcion) {
-                $notaValor = $def['notas'][$idx % count($def['notas'])];
+            if (! CalificacionHistorial::where('corte_nota_id', $corteNota->id)->exists()) {
+                CalificacionHistorial::create([
+                    'corte_nota_id' => $corteNota->id,
+                    'accion' => AccionHistorial::Creacion,
+                    'nota_anterior' => null,
+                    'nota_nueva' => $notaVal,
+                    'motivo' => 'Carga inicial de corte (seeder)',
+                    'user_id' => $usuario->id,
+                    'ip_address' => '127.0.0.1',
+                    'created_at' => now(),
+                ]);
+            }
+        }
 
-                $calif = CalificacionEvaluacion::updateOrCreate(
+        // TM5: Carga con mayoría reprobada (< 10) en Corte 1 para generar AlertaRendimiento pendiente
+        $cargaAlerta = $cargas->count() > 1 ? $cargas->get(1) : $cargaPrincipal;
+        if ($cargaAlerta->id !== $cargaPrincipal->id) {
+            $secAlerta = $cargaAlerta->gradoSeccion->seccion_id;
+            $inscsAlerta = Inscripcion::where('anio_escolar_id', $anio->id)
+                ->where('seccion_id', $secAlerta)
+                ->whereIn('status', ['Activo', '1', 1])
+                ->get();
+
+            if ($inscsAlerta->isEmpty()) {
+                $inscsAlerta = $inscripciones;
+            }
+
+            CargaLapso::updateOrCreate(
+                ['carga_academica_id' => $cargaAlerta->id, 'lapso_id' => $lapso1->id],
+                ['estado' => EstadoCarga::EnCarga]
+            );
+
+            $notasBajas = [7, 8, 9, 6, 14];
+            foreach ($inscsAlerta->values() as $idx => $inscripcion) {
+                $notaVal = $notasBajas[$idx % count($notasBajas)];
+                $cn = CorteNota::updateOrCreate(
                     [
-                        'evaluacion_id' => $eval->id,
+                        'carga_academica_id' => $cargaAlerta->id,
+                        'corte_id' => $corte1->id,
                         'inscripcion_id' => $inscripcion->id,
                     ],
                     [
-                        'nota' => $notaValor,
-                        'observacion' => 'Nota sembrada de prueba.',
+                        'lapso_id' => $lapso1->id,
+                        'nota_corte' => $notaVal,
+                        'observacion' => 'Nota de prueba alerta TM5.',
                         'cargado_por_id' => $usuario->id,
                         'cargado_at' => now(),
                     ]
                 );
 
-                if (! CalificacionHistorial::where('calificacion_evaluacion_id', $calif->id)->exists()) {
+                if (! CalificacionHistorial::where('corte_nota_id', $cn->id)->exists()) {
                     CalificacionHistorial::create([
-                        'calificacion_evaluacion_id' => $calif->id,
+                        'corte_nota_id' => $cn->id,
                         'accion' => AccionHistorial::Creacion,
                         'nota_anterior' => null,
-                        'nota_nueva' => $notaValor,
-                        'motivo' => 'Carga inicial de prueba (seeder)',
+                        'nota_nueva' => $notaVal,
+                        'motivo' => 'Carga inicial de corte (seeder TM5)',
                         'user_id' => $usuario->id,
                         'ip_address' => '127.0.0.1',
                         'created_at' => now(),
@@ -280,14 +303,34 @@ class MariaMaestrosSeeder extends Seeder
                 }
             }
 
-            // TM5: Evaluar umbral de reprobados automáticamente
-            $alertaService->evaluar($eval);
+            $alertaService->evaluarCorte($cargaAlerta, $corte1);
+        }
+
+        // Materia pendiente (4 momentos sin promediar ni sumar: 5, 7, 1, 1)
+        if ($cargaPrincipal->area_formacion_id) {
+            $estudiantePendiente = $inscripciones->first();
+            foreach ([1 => 5, 2 => 7, 3 => 1, 4 => 1] as $momento => $nota) {
+                NotaMateriaPendiente::updateOrCreate(
+                    [
+                        'inscripcion_id' => $estudiantePendiente->id,
+                        'area_formacion_id' => $cargaPrincipal->area_formacion_id,
+                        'momento' => $momento,
+                    ],
+                    [
+                        'carga_academica_id' => $cargaPrincipal->id,
+                        'nota' => $nota,
+                        'observacion' => 'Momento sembrado de prueba (no se promedia).',
+                        'cargado_por_id' => $usuario->id,
+                        'cargado_at' => now(),
+                    ]
+                );
+            }
         }
     }
 
     /**
-     * TM4: Siembra un lapso cerrado de una sección en el año anterior (solo lectura)
-     * con corte_notas (18, 16, 20, 14 -> 68/4 = 17), calificacions, nota_lapsos y nota_lapso_historials.
+     * TM4: Siembra un lapso cerrado en el año anterior (solo lectura)
+     * con el ejemplo exacto: cortes (13, 14, 10, 11) -> 48 / 4 = 12 (Aprobada).
      */
     private function sembrarLapsoCerradoAnterior(AnioEscolar $anioActivo): void
     {
@@ -358,7 +401,6 @@ class MariaMaestrosSeeder extends Seeder
             ));
         }
 
-        // Usar una carga de referencia del año activo para clonar una carga cerrada en el año anterior
         $cargaRef = CargaAcademica::where('tipo', TipoAsignacionNota::Area->value)
             ->where('activa', true)
             ->whereNotNull('area_formacion_id')
@@ -398,8 +440,8 @@ class MariaMaestrosSeeder extends Seeder
             ->take(3)
             ->get();
 
-        // Ejemplo exacto del documento (pág. 7): 18 + 16 + 20 + 14 = 68; 68 / 4 = 17
-        $notasPorCorte = [18.00, 16.00, 20.00, 14.00];
+        // Ejemplo exacto: 13 + 14 + 10 + 11 = 48; 48 / 4 = 12
+        $notasPorCorte = [13, 14, 10, 11];
 
         foreach ($inscripciones as $inscripcion) {
             foreach ($cortes->values() as $idx => $corte) {
@@ -412,6 +454,8 @@ class MariaMaestrosSeeder extends Seeder
                     [
                         'lapso_id' => $lapso->id,
                         'nota_corte' => $notasPorCorte[$idx],
+                        'cargado_por_id' => $usuario->id,
+                        'cargado_at' => now(),
                         'calculado_at' => now(),
                     ]
                 );
@@ -424,8 +468,8 @@ class MariaMaestrosSeeder extends Seeder
                     'inscripcion_id' => $inscripcion->id,
                 ],
                 [
-                    'nota_calculada' => 17.00,
-                    'nota' => 17,
+                    'nota_calculada' => 12.00,
+                    'nota' => 12,
                     'inasistencias' => 0,
                     'cargado_por_id' => $usuario->id,
                     'cargado_at' => now(),
@@ -441,8 +485,8 @@ class MariaMaestrosSeeder extends Seeder
                 [
                     'calificacion_id' => $calif->id,
                     'inasistencias' => 0,
-                    'nota_lapso' => 17,
-                    'nota_definitiva' => 17,
+                    'nota_lapso' => 12,
+                    'nota_definitiva' => 12,
                     'aprobada' => true,
                     'origen' => OrigenNotaLapso::Docente,
                     'estado' => EstadoNotaLapso::Definitiva,
@@ -455,7 +499,7 @@ class MariaMaestrosSeeder extends Seeder
                 NotaLapsoHistorial::create([
                     'nota_lapso_id' => $notaLapso->id,
                     'nota_anterior' => null,
-                    'nota_nueva' => 17,
+                    'nota_nueva' => 12,
                     'origen_nuevo' => OrigenNotaLapso::Docente,
                     'motivo' => 'Cierre oficial de lapso (seeder TM4)',
                     'user_id' => $usuario->id,
