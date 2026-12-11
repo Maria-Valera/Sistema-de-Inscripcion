@@ -30,3 +30,9 @@ Breadcrumbs::for('admin.alertas_rendimiento.index', function (Trail $trail) {
     $trail->parent('home');
     $trail->push('Alertas de Rendimiento', route('admin.alertas_rendimiento.index'));
 });
+
+
+Breadcrumbs::for('admin.materia_pendiente.index', function (Trail $trail) {
+    $trail->parent('home');
+    $trail->push('Materia Pendiente (4 Momentos)', route('admin.materia_pendiente.index'));
+});

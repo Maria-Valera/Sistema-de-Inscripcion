@@ -13,6 +13,7 @@ return [
         'calificaciones' => '*',
         'cierre_lapso' => '*',
         'alertas_rendimiento' => '*',
+        'materia_pendiente' => '*',
     ],
     'Subdirectora' => [
         'calendario_academico' => '*',
@@ -23,9 +24,11 @@ return [
         'calificaciones' => '*',
         'cierre_lapso' => '*',
         'alertas_rendimiento' => '*',
+        'materia_pendiente' => '*',
     ],
     'Docente' => [
         'calificaciones' => '*',
         'cierre_lapso' => ['ver'],
+        'materia_pendiente' => '*',
     ],
 ];

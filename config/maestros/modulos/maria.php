@@ -91,4 +91,15 @@ return [
             'alertas_rendimiento.gestionar',
         ],
     ],
+
+    'materia_pendiente' => [
+        'nombre' => 'Materia Pendiente (4 Momentos)',
+        'icono' => 'fas fa-book-medical',
+        'ruta' => 'admin.materia_pendiente.index',
+        'grupo' => 'notas',
+        'permisos' => [
+            'materia_pendiente.ver',
+            'materia_pendiente.gestionar',
+        ],
+    ],
 ];

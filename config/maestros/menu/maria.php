@@ -36,6 +36,13 @@ return [
             'can' => 'calificaciones.ver',
         ],
         [
+            'text' => 'Materia Pendiente',
+            'url' => 'admin/materia_pendiente',
+            'icon' => 'fas fa-fw fa-book-medical',
+            'active' => ['admin/materia_pendiente*'],
+            'can' => 'materia_pendiente.ver',
+        ],
+        [
             'text' => 'Alertas de Rendimiento',
             'url' => 'admin/alertas_rendimiento',
             'icon' => 'fas fa-fw fa-exclamation-triangle',

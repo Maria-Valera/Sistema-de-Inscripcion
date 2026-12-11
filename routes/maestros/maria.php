@@ -11,6 +11,7 @@ use App\Http\Controllers\CierreLapsoController;
 use App\Http\Controllers\ConfiguracionEvaluacionController;
 use App\Http\Controllers\CorteController;
 use App\Http\Controllers\LapsoController;
+use App\Http\Controllers\NotaMateriaPendienteController;
 use App\Http\Controllers\TituloSerialController;
 use Illuminate\Support\Facades\Route;
 
@@ -120,3 +121,13 @@ Route::get('alertas_rendimiento', [AlertaRendimientoController::class, 'index'])
 
 Route::post('alertas_rendimiento/{alertaRendimiento}/atender', [AlertaRendimientoController::class, 'atender'])
     ->middleware('permission:alertas_rendimiento.gestionar')->name('alertas_rendimiento.atender');
+
+
+// ===== Materia pendiente: carga de notas de los 4 momentos =====
+Route::get('materia_pendiente', [NotaMateriaPendienteController::class, 'index'])
+    ->middleware('permission:materia_pendiente.ver')->name('materia_pendiente.index');
+
+Route::middleware(['permission:materia_pendiente.gestionar'])->group(function () {
+    Route::post('materia_pendiente', [NotaMateriaPendienteController::class, 'guardar'])->name('materia_pendiente.guardar');
+    Route::delete('materia_pendiente/{notaMateriaPendiente}', [NotaMateriaPendienteController::class, 'destroy'])->name('materia_pendiente.destroy');
+});
