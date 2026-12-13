@@ -3,8 +3,10 @@
     $usarOld = old('_modal') === $idModal;
     $inscSel = $usarOld ? old('inscripcion_id') : ($fila['inscripcion']->id ?? '');
     $areaSel = $usarOld ? old('area_formacion_id') : ($fila['area']->id ?? '');
+    $gradoOrigenSel = $usarOld ? old('grado_origen_id') : ($fila['grado_origen']?->id ?? '');
     $obsVal = $usarOld ? old('observacion') : ($fila['observacion'] ?? '');
     $esEdicion = isset($fila);
+    $momentoAprob = $fila['momento_aprobacion'] ?? null;
 @endphp
 
 <div class="modal fade" id="{{ $idModal }}" tabindex="-1" aria-labelledby="{{ $idModal }}Label" aria-hidden="true">
@@ -15,7 +17,7 @@
                     <i class="fas {{ $esEdicion ? 'fa-pen' : 'fa-plus' }}"></i>
                 </div>
                 <h5 class="{{ $esEdicion ? 'modal-title-edit' : 'modal-title-create' }}" id="{{ $idModal }}Label">
-                    {{ $esEdicion ? 'Editar momentos de materia pendiente' : 'Cargar notas de materia pendiente' }}
+                    {{ $esEdicion ? 'Momentos de materia pendiente' : 'Cargar notas de materia pendiente' }}
                 </h5>
                 <button type="button" class="btn-close-modal" data-bs-dismiss="modal" aria-label="Cerrar">
                     <i class="fas fa-times"></i>
@@ -27,7 +29,7 @@
                     <input type="hidden" name="_modal" value="{{ $idModal }}">
 
                     <div class="row">
-                        <div class="col-md-6 form-group-modern">
+                        <div class="col-md-5 form-group-modern">
                             <label for="{{ $idModal }}_inscripcion_id" class="form-label-modern">Estudiante</label>
                             @if ($esEdicion)
                                 <input type="hidden" name="inscripcion_id" value="{{ $fila['inscripcion']->id }}">
@@ -51,8 +53,8 @@
                             @endif
                         </div>
 
-                        <div class="col-md-6 form-group-modern">
-                            <label for="{{ $idModal }}_area_formacion_id" class="form-label-modern">Área de formación pendiente</label>
+                        <div class="col-md-4 form-group-modern">
+                            <label for="{{ $idModal }}_area_formacion_id" class="form-label-modern">Área pendiente</label>
                             @if ($esEdicion)
                                 <input type="hidden" name="area_formacion_id" value="{{ $fila['area']->id }}">
                                 <input type="text" class="form-control-modern" disabled value="{{ $fila['area']->nombre_area_formacion }}">
@@ -70,29 +72,63 @@
                                 <small class="mensaje-error">{{ $errors->first('area_formacion_id') }}</small>
                             @endif
                         </div>
+
+                        <div class="col-md-3 form-group-modern">
+                            <label for="{{ $idModal }}_grado_origen_id" class="form-label-modern">Año de origen</label>
+                            <select class="form-control-modern" id="{{ $idModal }}_grado_origen_id" name="grado_origen_id">
+                                <option value="">Automático (año ant.)</option>
+                                @foreach ($grados as $g)
+                                    <option value="{{ $g->id }}" @selected((string) $gradoOrigenSel === (string) $g->id)>
+                                        {{ $g->nombre_grado }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            @if ($usarOld && $errors->first('grado_origen_id'))
+                                <small class="mensaje-error">{{ $errors->first('grado_origen_id') }}</small>
+                            @endif
+                        </div>
                     </div>
 
-                    <div class="alert alert-light border small py-2 mb-3">
-                        <i class="fas fa-info-circle text-primary me-1"></i>
-                        Ingresa las notas definitivas enteras ({{ $notaMin }}–{{ $notaMax }}) de los momentos evaluados.
-                        <strong>No se suman ni promedian</strong>: se reflejan tal cual en el boletín.
-                    </div>
+                    @if ($momentoAprob !== null)
+                        <div class="alert alert-success small py-2 mb-3">
+                            <i class="fas fa-award me-1"></i>
+                            El estudiante <strong>aprobó en el {{ $momentoAprob }}° momento</strong>. Los momentos posteriores quedan marcados con <strong>*</strong> y no requieren carga.
+                        </div>
+                    @endif
 
                     <div class="row">
                         @for ($m = 1; $m <= $maxMomentos; $m++)
                             @php
+                                $infoM = $calendarioMomentos[$m];
+                                $esAsterisco = $momentoAprob !== null && $m > $momentoAprob;
+                                $habilitado = $infoM['habilitado'] && ! $esAsterisco;
                                 $notaM = $usarOld
                                     ? old("momentos.{$m}")
                                     : ($fila['momentos'][$m]?->nota ?? '');
                             @endphp
-                            <div class="col-md-3 form-group-modern">
-                                <label for="{{ $idModal }}_m{{ $m }}" class="form-label-modern">{{ $m }}° Momento</label>
-                                <input type="number" class="form-control-modern text-center fw-bold"
-                                    id="{{ $idModal }}_m{{ $m }}"
-                                    name="momentos[{{ $m }}]"
-                                    min="{{ $notaMin }}" max="{{ $notaMax }}" step="1"
-                                    placeholder="—"
-                                    value="{{ $notaM }}">
+                            <div class="col-md-3 col-6 form-group-modern">
+                                <label for="{{ $idModal }}_m{{ $m }}" class="form-label-modern">
+                                    {{ $m }}° Mom.
+                                    <span class="badge {{ $habilitado ? 'bg-success' : 'bg-secondary' }}" style="font-size: 0.7rem;">
+                                        {{ $infoM['abreviado'] }}
+                                    </span>
+                                </label>
+                                @if ($esAsterisco)
+                                    <input type="text" class="form-control-modern text-center fw-bold" value="*" disabled
+                                        title="Exento: materia ya aprobada">
+                                    <small class="text-success" style="font-size: 0.72rem;">Aprobada (*)</small>
+                                @else
+                                    <input type="number" class="form-control-modern text-center fw-bold"
+                                        id="{{ $idModal }}_m{{ $m }}"
+                                        name="momentos[{{ $m }}]"
+                                        min="{{ $notaMin }}" max="{{ $notaMax }}" step="1"
+                                        placeholder="—"
+                                        value="{{ $notaM }}"
+                                        @disabled(! $habilitado)>
+                                    @if (! $habilitado)
+                                        <small class="text-muted" style="font-size: 0.72rem;">Solo en {{ $infoM['nombre'] }}</small>
+                                    @endif
+                                @endif
                                 @if ($usarOld && $errors->first("momentos.{$m}"))
                                     <small class="mensaje-error">{{ $errors->first("momentos.{$m}") }}</small>
                                 @endif
@@ -113,7 +149,8 @@
                     <div class="{{ $esEdicion ? 'modal-footer-edit' : 'modal-footer-create' }}">
                         <div class="footer-buttons">
                             <button type="button" class="btn-modal-cancel" data-bs-dismiss="modal">Cancelar</button>
-                            <button type="submit" class="{{ $esEdicion ? 'btn-modal-edit' : 'btn-modal-create' }}">
+                            <button type="submit" class="{{ $esEdicion ? 'btn-modal-edit' : 'btn-modal-create' }}"
+                                @disabled(! $hayMomentoHabilitado)>
                                 {{ $esEdicion ? 'Guardar cambios' : 'Guardar momentos' }}
                             </button>
                         </div>

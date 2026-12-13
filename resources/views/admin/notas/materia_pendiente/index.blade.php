@@ -11,7 +11,11 @@
         .nota-pill { display: inline-block; min-width: 38px; padding: 0.2rem 0.5rem; border-radius: 8px; font-weight: 700; font-size: 0.88rem; }
         .nota-ok { background: #d1fae5; color: #065f46; }
         .nota-baja { background: #fee2e2; color: #991b1b; }
+        .nota-asterisco { background: #e2e8f0; color: #334155; font-size: 1rem; }
         .nota-vacia { color: #94a3b8; }
+        .calendario-momentos { display: flex; flex-wrap: wrap; gap: 0.65rem; margin-bottom: 1rem; }
+        .chip-momento { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.75rem; border-radius: 10px; font-size: 0.83rem; font-weight: 600; border: 1px solid #cbd5e1; background: #f8fafc; color: #475569; }
+        .chip-momento.activo { background: #ecfdf5; border-color: #34d399; color: #065f46; }
     </style>
 @stop
 
@@ -21,11 +25,11 @@
             <div class="header-title">
                 <div class="icon-wrapper"><i class="fas fa-book-medical"></i></div>
                 <div>
-                    <h1 class="title-main">Materia Pendiente ({{ $maxMomentos }} Momentos)</h1>
+                    <h1 class="title-main">Materia Pendiente ({{ $maxMomentos }} Momentos Pedagógicos)</h1>
                     <p class="title-subtitle">
                         @if ($anio)
                             Año escolar {{ $anio->inicio_anio_escolar->format('Y') }} - {{ $anio->cierre_anio_escolar->format('Y') }}
-                            · Máximo {{ $maxAreasPendientes }} áreas pendientes por estudiante · Las notas se muestran tal cual en el boletín
+                            · Máximo {{ $maxAreasPendientes }} áreas pendientes · Notas definitivas tal cual para el boletín
                         @else
                             No hay un año escolar seleccionado
                         @endif
@@ -48,10 +52,46 @@
         @include('partials.alerta-modo-consulta')
         @include('admin.lapsos._mensajes')
 
+        {{-- Alerta especial cuando el estudiante aprueba (promovida + *) o reprueba definitivamente (repite el año) --}}
+        @if (session('alerta_mp_mensaje'))
+            <div class="alert alert-{{ session('alerta_mp_tipo', 'info') }} alert-dismissible fade show shadow-sm" role="alert">
+                <i class="fas {{ session('alerta_mp_tipo') === 'danger' ? 'fa-exclamation-triangle' : 'fa-award' }} me-2"></i>
+                <strong>{{ session('alerta_mp_mensaje') }}</strong>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+            </div>
+        @endif
+
+        {{-- Estado de habilitación automática mensual de los 4 momentos --}}
+        <div class="calendario-momentos">
+            <span class="align-self-center small text-muted me-1">
+                <i class="far fa-calendar-alt me-1"></i> Mes actual: <strong>{{ $mesActualNombre }}</strong>
+            </span>
+            @foreach ($calendarioMomentos as $numM => $infoM)
+                <span class="chip-momento {{ $infoM['habilitado'] ? 'activo' : '' }}">
+                    <i class="fas {{ $infoM['habilitado'] ? 'fa-unlock' : 'fa-lock' }}"></i>
+                    {{ $numM }}° Momento: {{ $infoM['nombre'] }}
+                    @if ($infoM['habilitado'])
+                        <span class="badge bg-success ms-1">Habilitado</span>
+                    @endif
+                </span>
+            @endforeach
+        </div>
+
+        @if (! $hayMomentoHabilitado && $anio && \App\Support\AnioEscolarSeleccionado::esActual())
+            <div class="alert alert-warning">
+                <i class="fas fa-calendar-times me-1"></i>
+                Durante <strong>{{ $mesActualNombre }}</strong> no hay ningún momento pedagógico habilitado según la configuración actual.
+                @can('configuracion_evaluacion.ver')
+                    Puedes ajustar los meses en <a href="{{ route('admin.configuracion_evaluacion.index') }}" class="alert-link">Configuración de evaluación</a>.
+                @endcan
+            </div>
+        @endif
+
         <div class="alert alert-info">
             <i class="fas fa-info-circle me-1"></i>
-            Las notas de los <strong>{{ $maxMomentos }} momentos</strong> de materia pendiente
-            <strong>no se suman ni se promedian</strong>: se cargan de forma definitiva ({{ $notaMin }}–{{ $notaMax }}) y se reflejan tal cual en el boletín.
+            Las notas de los <strong>{{ $maxMomentos }} momentos</strong> <strong>no se suman ni se promedian</strong>.
+            Si el estudiante aprueba (&ge; {{ $notaAprobatoria }}) en una oportunidad, la materia queda <strong>promovida</strong> y los momentos restantes se marcan con <strong>*</strong> en el boletín.
+            Si reprueba las {{ $maxMomentos }} oportunidades, pierde el año y repite con todas las materias.
         </div>
 
         <div class="card-modern">
@@ -75,12 +115,16 @@
                         <thead>
                             <tr>
                                 <th>Estudiante</th>
-                                <th>Cédula</th>
-                                <th>Área Pendiente</th>
+                                <th>Cursa actualmente</th>
+                                <th>Área Pendiente (Año origen)</th>
                                 @for ($m = 1; $m <= $maxMomentos; $m++)
-                                    <th style="text-align: center">{{ $m }}° Mom.</th>
+                                    <th style="text-align: center">
+                                        {{ $m }}° Mom.<br>
+                                        <small class="text-muted fw-normal">({{ $calendarioMomentos[$m]['abreviado'] }})</small>
+                                    </th>
                                 @endfor
-                                <th style="text-align: center; width: 110px">Acciones</th>
+                                <th style="text-align: center">Situación</th>
+                                <th style="text-align: center; width: 100px">Acciones</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -90,15 +134,28 @@
                                     $est = trim(($p?->primer_apellido ?? '') . ' ' . ($p?->primer_nombre ?? ''));
                                     $ced = $p?->numero_documento ?? '—';
                                     $areaNom = $fila['area']?->nombre_area_formacion ?? '—';
+                                    $cursa = trim(($fila['inscripcion']?->grado?->nombre_grado ?? '') . ' ' . ($fila['inscripcion']?->seccion?->nombre ?? ''));
+                                    $gradoOrigen = $fila['grado_origen']?->nombre_grado;
+                                    $momentoAprob = $fila['momento_aprobacion'];
                                 @endphp
-                                <tr class="fila-pendiente" data-texto="{{ strtolower($est . ' ' . $ced . ' ' . $areaNom) }}">
-                                    <td><strong>{{ $est }}</strong></td>
-                                    <td>{{ $ced }}</td>
-                                    <td>{{ $areaNom }}</td>
+                                <tr class="fila-pendiente" data-texto="{{ strtolower($est . ' ' . $ced . ' ' . $areaNom . ' ' . $cursa) }}">
+                                    <td>
+                                        <strong>{{ $est }}</strong><br>
+                                        <small class="text-muted">{{ $ced }}</small>
+                                    </td>
+                                    <td>{{ $cursa ?: '—' }}</td>
+                                    <td>
+                                        <strong>{{ $areaNom }}</strong>
+                                        @if ($gradoOrigen)
+                                            <br><small class="text-muted">Pendiente de {{ $gradoOrigen }}</small>
+                                        @endif
+                                    </td>
                                     @for ($m = 1; $m <= $maxMomentos; $m++)
                                         @php $reg = $fila['momentos'][$m] ?? null; @endphp
                                         <td style="text-align: center">
-                                            @if ($reg)
+                                            @if ($momentoAprob !== null && $m > $momentoAprob)
+                                                <span class="nota-pill nota-asterisco" title="Aprobada en {{ $momentoAprob }}° momento (se imprime * en boletín)">*</span>
+                                            @elseif ($reg)
                                                 <span class="nota-pill {{ $reg->nota >= $notaAprobatoria ? 'nota-ok' : 'nota-baja' }}">
                                                     {{ str_pad((string) $reg->nota, 2, '0', STR_PAD_LEFT) }}
                                                 </span>
@@ -108,10 +165,19 @@
                                         </td>
                                     @endfor
                                     <td style="text-align: center">
+                                        @if ($fila['estado'] === \App\Models\NotaMateriaPendiente::ESTADO_APROBADA)
+                                            <span class="badge bg-success">Promovida</span>
+                                        @elseif ($fila['estado'] === \App\Models\NotaMateriaPendiente::ESTADO_REPROBADA)
+                                            <span class="badge bg-danger" title="Pierde el año y repite con todas las materias">Reprobada (Repite año)</span>
+                                        @else
+                                            <span class="badge bg-warning text-dark">En curso</span>
+                                        @endif
+                                    </td>
+                                    <td style="text-align: center">
                                         @can('materia_pendiente.gestionar')
                                             @if (\App\Support\AnioEscolarSeleccionado::esActual())
                                                 <button class="action-btn btn-edit" data-bs-toggle="modal"
-                                                    data-bs-target="#editarPendiente{{ $idx }}" title="Editar momentos">
+                                                    data-bs-target="#editarPendiente{{ $idx }}" title="Cargar / editar momentos">
                                                     <i class="fas fa-pen"></i>
                                                 </button>
                                             @endif
@@ -120,11 +186,11 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="{{ 4 + $maxMomentos }}">
+                                    <td colspan="{{ 5 + $maxMomentos }}">
                                         <div class="empty-state">
                                             <div class="empty-icon"><i class="fas fa-book-medical"></i></div>
                                             <h4>No hay notas de materia pendiente cargadas</h4>
-                                            <p>Usa el botón "Cargar momentos" para registrar las notas de un estudiante.</p>
+                                            <p>Usa el botón "Cargar momentos" durante el mes habilitado para registrar las notas de un estudiante.</p>
                                         </div>
                                     </td>
                                 </tr>
@@ -175,9 +241,11 @@
                     if (area && area.tagName === 'SELECT' && !area.value) e.area_formacion_id = 'Debes seleccionar el área pendiente.';
 
                     let algunoLleno = false;
+                    let primerHabilitado = null;
                     for (let m = 1; m <= maxMomentos; m++) {
                         const campo = f.querySelector(`[name="momentos[${m}]"]`);
-                        if (!campo) continue;
+                        if (!campo || campo.disabled) continue;
+                        if (!primerHabilitado) primerHabilitado = `momentos[${m}]`;
                         const raw = campo.value.trim();
                         if (raw === '') continue;
                         algunoLleno = true;
@@ -188,8 +256,8 @@
                         }
                     }
 
-                    if (!algunoLleno) {
-                        e['momentos[1]'] = 'Ingresa al menos la nota de un momento.';
+                    if (!algunoLleno && primerHabilitado) {
+                        e[primerHabilitado] = 'Ingresa al menos la nota de un momento habilitado.';
                     }
 
                     return e;
