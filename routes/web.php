@@ -493,6 +493,15 @@ Route::middleware(['auth', 'verified', 'forzar.cambio.password'])->prefix('admin
 Route::middleware(['auth', 'verified', 'forzar.cambio.password', 'role:Representante'])->prefix('portal-representante')->name('portal-representante.')->group(function () {
     Route::get('/', [\App\Http\Controllers\PortalRepresentanteController::class, 'index'])->name('index');
 
+    Route::prefix('mis-representados')->name('representados.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\PortalRepresentanteController::class, 'representadosIndex'])
+            ->name('index');
+        Route::get('/{alumno}/ficha-pdf', [\App\Http\Controllers\PortalRepresentanteController::class, 'representadoFichaPdf'])
+            ->name('ficha-pdf');
+        Route::get('/{alumno}/horario-pdf', [\App\Http\Controllers\PortalRepresentanteController::class, 'representadoHorarioPdf'])
+            ->name('horario-pdf');
+    });
+
     Route::prefix('prosecucion')->name('prosecucion.')->group(function () {
         Route::get('/', [\App\Http\Controllers\PortalRepresentanteController::class, 'prosecucionIndex'])
             ->middleware('permission:portal_prosecucion.ver_planilla')

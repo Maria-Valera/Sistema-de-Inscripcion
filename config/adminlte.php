@@ -595,24 +595,38 @@ return [
         ],
 
         // ============================================================
-        //  PORTAL DEL REPRESENTANTE / PERSONAL (Oculto en menú)
+        //  PORTAL DEL REPRESENTANTE
         // ============================================================
-        /*
-        ['header' => 'PORTAL DEL REPRESENTANTE'],
+        ['header' => 'PORTAL DEL REPRESENTANTE', 'can' => 'portal-representante-menu'],
 
         [
-            'text' => 'Mi Carnet',
-            'url'  => 'portal-representante/carnet',
-            'icon' => 'fas fa-id-card',
-            'can'  => ['portal_carnets.ver_estudiante', 'portal_carnets.ver_docente'],
+            'text'   => 'Mis Representados',
+            'url'    => 'portal-representante/mis-representados',
+            'icon'   => 'fas fa-users',
+            'active' => ['portal-representante/mis-representados*'],
+            'can'    => 'portal-representante-menu',
         ],
         [
-            'text' => 'Inscripción por Prosecución',
-            'url'  => 'portal-representante/prosecucion',
-            'icon' => 'fas fa-graduation-cap',
-            'can'  => ['portal_prosecucion.registrar', 'portal_prosecucion.ver_planilla'],
+            'text'   => 'Inscripción por Prosecución',
+            'url'    => 'portal-representante/prosecucion',
+            'icon'   => 'fas fa-sync-alt',
+            'active' => ['portal-representante/prosecucion*'],
+            'can'    => ['portal_prosecucion.registrar', 'portal_prosecucion.ver_planilla'],
         ],
-        */
+        [
+            'text'   => 'Grupos Estables',
+            'url'    => 'portal-representante/grupos-estables',
+            'icon'   => 'fas fa-futbol',
+            'active' => ['portal-representante/grupos-estables*'],
+            'can'    => ['portal_prosecucion.registrar', 'portal_prosecucion.ver_planilla'],
+        ],
+        [
+            'text'   => 'Mi Carnet',
+            'url'    => 'portal-representante/carnet',
+            'icon'   => 'fas fa-id-card',
+            'active' => ['portal-representante/carnet*'],
+            'can'    => ['portal_carnets.ver_estudiante'],
+        ],
 
         // ============================================================
         //  ADMINISTRACIÓN Y SEGURIDAD
