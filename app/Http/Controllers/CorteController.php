@@ -9,6 +9,7 @@ use App\Models\ConfiguracionEvaluacion;
 use App\Models\Corte;
 use App\Models\Lapso;
 use App\Services\Notas\CierreCorteService;
+use App\Services\Notas\SincronizacionCronogramaService;
 use Carbon\Carbon;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
@@ -17,9 +18,12 @@ use Illuminate\View\View;
 // M5 + TM1. Cortes de un lapso: gestión, apertura y cierre con cálculo de corte_notas.
 class CorteController extends Controller
 {
-    public function index(Lapso $lapso): View
+    public function index(Lapso $lapso, SincronizacionCronogramaService $sync): View
     {
         $lapso->load('anioEscolar');
+        $sync->sincronizar($lapso->anioEscolar, auth()->user());
+        $lapso->refresh();
+
         $config = ConfiguracionEvaluacion::where('anio_escolar_id', $lapso->anio_escolar_id)->first();
         $cortes = $lapso->cortes()
             ->with(['abiertoPor', 'cerradoPor'])
@@ -83,12 +87,15 @@ class CorteController extends Controller
     {
         try {
             $resumen = $service->cerrar($corte, auth()->user());
+            $extra = $resumen['siguiente_corte_abierto']
+                ? " Se abrió automáticamente {$resumen['siguiente_corte_abierto']}."
+                : '';
 
             return redirect()
                 ->route('admin.cortes.index', $lapso)
                 ->with(
                     'success',
-                    "{$corte->nombre} cerrado correctamente. Se congelaron {$resumen['notas_congeladas']} notas de corte en {$resumen['cargas_con_notas']} cargas."
+                    "{$corte->nombre} cerrado correctamente. Se congelaron {$resumen['notas_congeladas']} notas de corte en {$resumen['cargas_con_notas']} cargas.{$extra}"
                 );
         } catch (DomainException $e) {
             return redirect()

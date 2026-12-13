@@ -13,6 +13,7 @@ use App\Models\Lapso;
 use App\Models\NotaLapso;
 use App\Services\Notas\CierreLapsoService;
 use App\Services\Notas\PromedioEstudianteService;
+use App\Services\Notas\SincronizacionCronogramaService;
 use App\Support\AnioEscolarSeleccionado;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
@@ -21,14 +22,19 @@ use Illuminate\View\View;
 // TM4. Semáforo de entrega de cargas, cierre oficial de lapso, notas oficiales y promedios para boletín.
 class CierreLapsoController extends Controller
 {
-    public function index(Lapso $lapso, PromedioEstudianteService $promediosService): View
-    {
+    public function index(
+        Lapso $lapso,
+        PromedioEstudianteService $promediosService,
+        SincronizacionCronogramaService $sync
+    ): View {
         $anioSeleccionado = AnioEscolarSeleccionado::id();
         if ($anioSeleccionado && (int) $lapso->anio_escolar_id !== $anioSeleccionado) {
             abort(404, 'El lapso no corresponde al año escolar seleccionado.');
         }
 
-        $lapso->load(['anioEscolar', 'cortes', 'cerradoPor']);
+        $lapso->load('anioEscolar');
+        $sync->sincronizar($lapso->anioEscolar, auth()->user());
+        $lapso->refresh()->load(['anioEscolar', 'cortes', 'cerradoPor']);
         $config = ConfiguracionEvaluacion::where('anio_escolar_id', $lapso->anio_escolar_id)->first();
         $user = auth()->user();
 

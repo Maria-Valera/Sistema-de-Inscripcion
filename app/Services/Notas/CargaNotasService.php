@@ -37,7 +37,7 @@ class CargaNotasService
             return true;
         }
 
-        $carga->loadMissing('gradoSeccion');
+        $carga->loadMissing('gradoSeccion.seccion');
         if (! $carga->area_formacion_id || ! $carga->gradoSeccion?->grado_id) {
             return false;
         }
@@ -47,11 +47,26 @@ class CargaNotasService
             return false;
         }
 
-        $escala = GradoAreaFormacion::where('grado_id', $carga->gradoSeccion->grado_id)
-            ->where('area_formacion_id', $carga->area_formacion_id)
-            ->value($columnaEscala);
+        $gradoId = $carga->gradoSeccion->grado_id;
+        $pensumId = $carga->gradoSeccion->seccion?->pensum_id;
 
-        return strtolower((string) $escala) === 'literal';
+        // 1. Priorizar la fila de la malla que corresponde al pensum de la sección
+        if ($pensumId && Schema::hasColumn('grado_area_formacions', 'pensum_id')) {
+            $escalaPensum = GradoAreaFormacion::where('grado_id', $gradoId)
+                ->where('area_formacion_id', $carga->area_formacion_id)
+                ->where('pensum_id', $pensumId)
+                ->value($columnaEscala);
+
+            if ($escalaPensum !== null) {
+                return strtolower((string) $escalaPensum) === 'literal';
+            }
+        }
+
+        // 2. Evitar que una fila antigua con pensum_id NULL (numerica) opaque una fila literal (ej. Orientación y Convivencia)
+        return GradoAreaFormacion::where('grado_id', $gradoId)
+            ->where('area_formacion_id', $carga->area_formacion_id)
+            ->whereRaw("LOWER({$columnaEscala}) = 'literal'")
+            ->exists();
     }
 
     /**
@@ -84,16 +99,23 @@ class CargaNotasService
         }
 
         if ($carga->tipo === TipoAsignacionNota::GrupoEstable) {
-            if (! Schema::hasTable('asignacion_nota_miembros')) {
-                return collect();
+            $inscripcionIds = collect();
+
+            if (Schema::hasTable('asignacion_nota_miembros')) {
+                $inscripcionIds = DB::table('asignacion_nota_miembros')
+                    ->where('carga_academica_id', $carga->id)
+                    ->whereNull('fecha_retiro')
+                    ->pluck('inscripcion_id');
             }
 
-            $inscripcionIds = DB::table('asignacion_nota_miembros')
-                ->where('carga_academica_id', $carga->id)
-                ->whereNull('fecha_retiro')
-                ->pluck('inscripcion_id');
-
-            $query->whereIn('id', $inscripcionIds);
+            if ($inscripcionIds->isNotEmpty()) {
+                $query->whereIn('id', $inscripcionIds);
+            } elseif ($carga->gradoSeccion?->seccion_id) {
+                // Fallback si el grupo estable está vinculado a una sección mientras se integra TS1
+                $query->where('seccion_id', $carga->gradoSeccion->seccion_id);
+            }
+            // Si aún no existe la tabla asignacion_nota_miembros ni grado_seccion_id,
+            // lista las inscripciones activas del año escolar para permitir la carga cualitativa del grupo estable.
         } else {
             $seccionId = $carga->gradoSeccion?->seccion_id;
             if (! $seccionId) {

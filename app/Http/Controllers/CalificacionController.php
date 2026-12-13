@@ -14,6 +14,7 @@ use App\Models\CorteNota;
 use App\Models\EscalaLiteral;
 use App\Models\Lapso;
 use App\Services\Notas\CargaNotasService;
+use App\Services\Notas\SincronizacionCronogramaService;
 use App\Support\AnioEscolarSeleccionado;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
@@ -23,10 +24,15 @@ use Illuminate\View\View;
 // TM3 redefinido: carga directa de notas enteras por corte (numéricas) o letras por lapso (cualitativas).
 class CalificacionController extends Controller
 {
-    public function index(Request $request, CargaNotasService $service): View
-    {
+    public function index(
+        Request $request,
+        CargaNotasService $service,
+        SincronizacionCronogramaService $sync
+    ): View {
         $anio = AnioEscolarSeleccionado::modelo();
         $user = auth()->user();
+
+        $sync->sincronizar($anio, $user);
 
         $config = $anio ? ConfiguracionEvaluacion::where('anio_escolar_id', $anio->id)->first() : null;
         $notaMin = (int) ($config?->nota_minima ?? 1);
@@ -37,9 +43,15 @@ class CalificacionController extends Controller
             ? EscalaLiteral::delAnio($anio->id)->orderBy('letra')->get()
             : collect();
 
+        // Mostrar únicamente lapsos y cortes Abiertos o Cerrados (nunca Planificados)
         $lapsos = $anio
             ? Lapso::where('anio_escolar_id', $anio->id)
-                ->with(['cortes' => fn ($q) => $q->orderBy('numero')])
+                ->whereIn('estado', [EstadoLapso::Abierto->value, EstadoLapso::Cerrado->value])
+                ->with([
+                    'cortes' => fn ($q) => $q
+                        ->whereIn('estado', [EstadoCorte::Abierto->value, EstadoCorte::Cerrado->value])
+                        ->orderBy('numero'),
+                ])
                 ->orderBy('numero')
                 ->get()
             : collect();
@@ -57,6 +69,7 @@ class CalificacionController extends Controller
                 ->where('activa', true)
                 ->whereHas('calendarioAcademico', fn ($q) => $q->where('anio_escolar_id', $anio->id))
                 ->when($user->esSoloDocente(), fn ($q) => $q->where('docente_id', $user->docente?->id ?? -1))
+                ->orderBy('tipo')
                 ->orderBy('id')
                 ->get()
             : collect();
@@ -66,14 +79,15 @@ class CalificacionController extends Controller
 
         $esCualitativa = $cargaSeleccionada ? $service->esCargaCualitativa($cargaSeleccionada) : false;
 
+        // Autoseleccionar por defecto el lapso Abierto (o el último Cerrado si es solo consulta)
         $lapsoSeleccionado = $lapsos->firstWhere('id', (int) $request->query('lapso_id'))
             ?? $lapsos->first(fn ($l) => $l->estado === EstadoLapso::Abierto)
-            ?? $lapsos->first();
+            ?? $lapsos->last();
 
+        // Autoseleccionar por defecto el corte Abierto (o el último Cerrado del lapso si no hay abierto)
         $corteSeleccionado = $cortes->firstWhere('id', (int) $request->query('corte_id'))
-            ?? ($lapsoSeleccionado
-                ? ($lapsoSeleccionado->cortes->first(fn ($c) => $c->estado === EstadoCorte::Abierto) ?? $lapsoSeleccionado->cortes->first())
-                : null);
+            ?? $cortes->first(fn ($c) => $c->estado === EstadoCorte::Abierto)
+            ?? ($lapsoSeleccionado ? $lapsoSeleccionado->cortes->last() : $cortes->last());
 
         if ($corteSeleccionado && ! $esCualitativa) {
             $lapsoSeleccionado = $corteSeleccionado->lapso;

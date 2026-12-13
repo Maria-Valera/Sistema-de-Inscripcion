@@ -45,7 +45,7 @@ class CierreCorteService
     /**
      * Cierra un corte abierto y congela las notas definitivas cargadas por los docentes en `corte_notas`.
      *
-     * @return array{cargas_con_notas: int, notas_congeladas: int}
+     * @return array{cargas_con_notas: int, notas_congeladas: int, siguiente_corte_abierto: ?string}
      */
     public function cerrar(Corte $corte, User $usuario): array
     {
@@ -76,9 +76,25 @@ class CierreCorteService
                 'cerrado_at' => $ahora,
             ]);
 
+            // Abrir automáticamente el siguiente corte planificado del mismo lapso
+            $siguiente = Corte::where('lapso_id', $corte->lapso_id)
+                ->where('numero', '>', $corte->numero)
+                ->where('estado', EstadoCorte::Planificado->value)
+                ->orderBy('numero')
+                ->first();
+
+            if ($siguiente) {
+                $siguiente->update([
+                    'estado' => EstadoCorte::Abierto,
+                    'abierto_por_id' => $usuario->id,
+                    'abierto_at' => $ahora,
+                ]);
+            }
+
             return [
                 'cargas_con_notas' => $cargasConNotas,
                 'notas_congeladas' => $notasCongeladas,
+                'siguiente_corte_abierto' => $siguiente?->nombre,
             ];
         });
     }

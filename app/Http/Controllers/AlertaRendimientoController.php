@@ -6,6 +6,7 @@ use App\Http\Requests\AtenderAlertaRequest;
 use App\Models\AlertaRendimiento;
 use App\Models\ConfiguracionEvaluacion;
 use App\Services\Notas\AlertaRendimientoService;
+use App\Services\Notas\SincronizacionCronogramaService;
 use App\Support\AnioEscolarSeleccionado;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
@@ -14,9 +15,10 @@ use Illuminate\View\View;
 // TM5. Alertas de rendimiento por carga académica y corte (RF-09).
 class AlertaRendimientoController extends Controller
 {
-    public function index(): View
+    public function index(SincronizacionCronogramaService $sync): View
     {
         $anio = AnioEscolarSeleccionado::modelo();
+        $sync->sincronizar($anio, auth()->user());
         $config = $anio ? ConfiguracionEvaluacion::where('anio_escolar_id', $anio->id)->first() : null;
 
         $alertas = $anio

@@ -48,10 +48,10 @@
                 <i class="fas fa-info-circle me-1"></i>
                 No hay cargas académicas activas disponibles para tu usuario en el año escolar seleccionado.
             </div>
-        @elseif ($lapsos->isEmpty())
+        @elseif ($lapsos->isEmpty() || (! $esCualitativa && $cortes->isEmpty()))
             <div class="alert alert-warning">
                 <i class="fas fa-exclamation-triangle me-1"></i>
-                No hay lapsos ni cortes configurados para este año escolar.
+                No hay lapsos ni cortes <strong>abiertos o cerrados</strong> disponibles todavía para este año escolar (los planificados se habilitarán automáticamente en su fecha de inicio).
             </div>
         @else
             {{-- Selectores de Carga y Corte/Lapso --}}
@@ -59,13 +59,16 @@
                 <div class="card-body-modern">
                     <form method="GET" action="{{ route('admin.calificaciones.index') }}" class="row g-3 align-items-end">
                         <div class="col-md-5">
-                            <label for="filtro_carga" class="form-label-modern">Carga académica</label>
+                            <label for="filtro_carga" class="form-label-modern">
+                                {{ auth()->user()->esSoloDocente() ? 'Mis áreas de formación y grupos estables' : 'Carga académica (área o grupo estable)' }}
+                            </label>
                             <select id="filtro_carga" name="carga_id" class="form-control-modern" onchange="this.form.submit()">
                                 @foreach ($cargas as $carga)
                                     @php
-                                        $etiqueta = $carga->areaFormacion
-                                            ? $carga->areaFormacion->nombre_area_formacion . ' · ' . ($carga->gradoSeccion?->grado?->nombre_grado ?? '') . ' ' . ($carga->gradoSeccion?->seccion?->nombre ?? '')
-                                            : 'Grupo estable: ' . ($carga->grupoEstable?->nombre_grupo_estable ?? 'Sin nombre');
+                                        $esGrupo = $carga->tipo === \App\Enums\TipoAsignacionNota::GrupoEstable;
+                                        $etiqueta = $esGrupo
+                                            ? '[Grupo Estable] ' . ($carga->grupoEstable?->nombre_grupo_estable ?? 'Sin nombre')
+                                            : ($carga->areaFormacion?->nombre_area_formacion ?? 'Área') . ' · ' . ($carga->gradoSeccion?->grado?->nombre_grado ?? '') . ' ' . ($carga->gradoSeccion?->seccion?->nombre ?? '');
                                     @endphp
                                     <option value="{{ $carga->id }}" @selected($cargaSeleccionada?->id === $carga->id)>
                                         {{ $etiqueta }} — {{ $carga->docente?->nombre_completo }}
@@ -80,18 +83,18 @@
                                 <select id="filtro_lapso" name="lapso_id" class="form-control-modern" onchange="this.form.submit()">
                                     @foreach ($lapsos as $lapso)
                                         <option value="{{ $lapso->id }}" @selected($lapsoSeleccionado?->id === $lapso->id)>
-                                            {{ $lapso->nombre }} ({{ $lapso->estado->label() }})
+                                            Lapso {{ $lapso->numero }} — {{ $lapso->nombre }} ({{ $lapso->estado->label() }})
                                         </option>
                                     @endforeach
                                 </select>
                             </div>
                         @else
                             <div class="col-md-5">
-                                <label for="filtro_corte" class="form-label-modern">Lapso y Corte</label>
+                                <label for="filtro_corte" class="form-label-modern">Lapso y Corte (abiertos y cerrados)</label>
                                 <select id="filtro_corte" name="corte_id" class="form-control-modern" onchange="this.form.submit()">
                                     @foreach ($cortes as $corte)
                                         <option value="{{ $corte->id }}" @selected($corteSeleccionado?->id === $corte->id)>
-                                            {{ $corte->lapso->nombre }} · {{ $corte->nombre }} ({{ $corte->estado->label() }})
+                                            Lapso {{ $corte->lapso->numero }} · Corte {{ $corte->numero }} ({{ $corte->estado->label() }})
                                         </option>
                                     @endforeach
                                 </select>
@@ -106,6 +109,35 @@
                     </form>
                 </div>
             </div>
+
+            {{-- Indicador destacado de ubicación actual (Lapso y Corte) --}}
+            @if ($lapsoSeleccionado)
+                <div class="alert alert-primary d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div>
+                        <i class="fas fa-calendar-check me-1"></i>
+                        <strong>Ubicación actual:</strong>
+                        <span class="badge bg-primary ms-1">Lapso {{ $lapsoSeleccionado->numero }}</span>
+                        @if (! $esCualitativa && $corteSeleccionado)
+                            <span class="badge bg-info text-dark ms-1">Corte {{ $corteSeleccionado->numero }}</span>
+                            <span class="badge {{ $corteSeleccionado->estado === \App\Enums\EstadoCorte::Abierto ? 'bg-success' : 'bg-secondary' }} ms-1">
+                                {{ $corteSeleccionado->estado->label() }}
+                            </span>
+                        @else
+                            <span class="badge bg-info text-dark ms-1">Escala cualitativa (A–E por lapso)</span>
+                            <span class="badge {{ $lapsoSeleccionado->estado === \App\Enums\EstadoLapso::Abierto ? 'bg-success' : 'bg-secondary' }} ms-1">
+                                {{ $lapsoSeleccionado->estado->label() }}
+                            </span>
+                        @endif
+                    </div>
+                    <small class="text-muted">
+                        @if (! $esCualitativa && $corteSeleccionado?->fecha_limite_carga)
+                            Fecha límite del corte: <strong>{{ $corteSeleccionado->fecha_limite_carga->format('d/m/Y') }}</strong>
+                        @elseif ($lapsoSeleccionado->fecha_limite_carga)
+                            Fecha límite del lapso: <strong>{{ $lapsoSeleccionado->fecha_limite_carga->format('d/m/Y') }}</strong>
+                        @endif
+                    </small>
+                </div>
+            @endif
 
             @if ($escalas->isNotEmpty())
                 <div class="escala-chips">

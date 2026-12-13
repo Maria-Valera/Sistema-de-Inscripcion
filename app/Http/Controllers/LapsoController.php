@@ -7,6 +7,7 @@ use App\Http\Requests\LapsoRequest;
 use App\Models\CalendarioAcademico;
 use App\Models\ConfiguracionEvaluacion;
 use App\Models\Lapso;
+use App\Services\Notas\SincronizacionCronogramaService;
 use App\Support\AnioEscolarSeleccionado;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -15,9 +16,10 @@ use Illuminate\View\View;
 // M4. Lapsos del año escolar seleccionado (los cortes de cada lapso están en CorteController).
 class LapsoController extends Controller
 {
-    public function index(): View
+    public function index(SincronizacionCronogramaService $sync): View
     {
         $anio = AnioEscolarSeleccionado::modelo();
+        $sync->sincronizar($anio, auth()->user());
         $config = $anio ? ConfiguracionEvaluacion::where('anio_escolar_id', $anio->id)->first() : null;
 
         $lapsos = $anio
