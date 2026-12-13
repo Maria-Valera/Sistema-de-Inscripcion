@@ -16,6 +16,7 @@ class DocenteIndisponibilidad extends Model
     protected $fillable = [
         'docente_id',
         'anio_escolar_id',
+        'calendario_academico_id',
         'dia',
         'bloque',
         'tipo',
@@ -36,5 +37,25 @@ class DocenteIndisponibilidad extends Model
     public function anioEscolar(): BelongsTo
     {
         return $this->belongsTo(AnioEscolar::class, 'anio_escolar_id');
+    }
+
+    public function calendarioAcademico(): BelongsTo
+    {
+        return $this->belongsTo(CalendarioAcademico::class, 'calendario_academico_id');
+    }
+
+    public function scopePendientes($query)
+    {
+        return $query->where('estado', 'pendiente');
+    }
+
+    public function scopeAprobadas($query)
+    {
+        return $query->where('estado', 'aprobada');
+    }
+
+    public function scopeRechazadas($query)
+    {
+        return $query->where('estado', 'rechazada');
     }
 }

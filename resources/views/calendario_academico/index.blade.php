@@ -255,6 +255,9 @@
                     @include('calendario_academico.modales.editModal')
                     @include('calendario_academico.modales.deleteModal')
                 @endforeach
+                @if ($anioActivo && $anioActivo->calendarioAcademico)
+                    @include('calendario_academico.modales.hitos_sistema', ['calendario' => $anioActivo->calendarioAcademico])
+                @endif
             @endcan
 
             {{-- Pie de tarjeta --}}
@@ -267,3 +270,20 @@
         </div>
     </div>
 @stop
+
+@if (request()->has('config_hitos') && $anioActivo && $anioActivo->calendarioAcademico)
+    @section('js')
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const modalEl = document.getElementById('modalHitosSistema');
+                if (modalEl) {
+                    if (window.bootstrap && window.bootstrap.Modal) {
+                        new window.bootstrap.Modal(modalEl).show();
+                    } else if (window.$) {
+                        $(modalEl).modal('show');
+                    }
+                }
+            });
+        </script>
+    @stop
+@endif

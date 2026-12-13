@@ -11,6 +11,7 @@ return [
         'carga_academica' => '*',
         'inscripciones_listas' => '*',
         'secciones' => '*',
+        'solicitudes_disponibilidad' => '*',
     ],
     'Subdirectora' => [
         'anio_escolar' => '*',
@@ -18,11 +19,13 @@ return [
         'carga_academica' => '*',
         'inscripciones_listas' => '*',
         'secciones' => '*',
+        'solicitudes_disponibilidad' => '*',
     ],
     'Docente' => [
         'carga_academica' => ['ver'],
         'inscripciones_listas' => ['ver'],
         'secciones' => ['ver'],
         'mis_grupos' => ['ver'],
+        'mi_disponibilidad' => ['ver'],
     ],
 ];

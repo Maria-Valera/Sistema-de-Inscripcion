@@ -73,4 +73,23 @@ return [
             'mis_grupos.ver',
         ],
     ],
+    'mi_disponibilidad' => [
+        'nombre' => 'Mi Disponibilidad',
+        'icono' => 'fas fa-calendar-times',
+        'ruta' => 'admin.mi-disponibilidad.index',
+        'grupo' => 'calendario',
+        'permisos' => [
+            'mi_disponibilidad.ver',
+        ],
+    ],
+    'solicitudes_disponibilidad' => [
+        'nombre' => 'Solicitudes de Disponibilidad',
+        'icono' => 'fas fa-user-clock',
+        'ruta' => 'admin.solicitudes-disponibilidad.index',
+        'grupo' => 'calendario',
+        'permisos' => [
+            'solicitudes_disponibilidad.ver',
+            'solicitudes_disponibilidad.gestionar',
+        ],
+    ],
 ];

@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\Grado;
 use App\Models\Docente;
 use App\Models\AnioEscolar;
+use App\Models\CalendarioAcademico;
 use App\Models\Inscripcion;
 use App\Models\AreaFormacion;
 
@@ -63,9 +64,20 @@ class HomeController extends Controller
             ? $anioEscolar->inicio_anio_escolar->format('Y') . '-' . $anioEscolar->cierre_anio_escolar->format('Y')
             : 'No definido';
 
+        $infoHitos = $this->infoHitosSistema($anioEscolar);
+        $faltanHitos = $infoHitos['faltanHitos'];
+        $calendarioActivo = $infoHitos['calendarioActivo'];
 
-
-        return view('home', compact('totalUsuarios', 'totalGrados', 'totalDocentes', 'totalNuevoIngreso', 'totalProsecucion', 'anioEscolarActivo'));
+        return view('home', compact(
+            'totalUsuarios',
+            'totalGrados',
+            'totalDocentes',
+            'totalNuevoIngreso',
+            'totalProsecucion',
+            'anioEscolarActivo',
+            'faltanHitos',
+            'calendarioActivo'
+        ));
     }
 
     public function subdirectora()
@@ -103,7 +115,24 @@ class HomeController extends Controller
             ? $anioEscolar->inicio_anio_escolar->format('Y') . '-' . $anioEscolar->cierre_anio_escolar->format('Y')
             : 'No definido';
 
-        return view('dashboard.subdirectora.index', compact('totalUsuarios', 'totalGrados', 'totalDocentes', 'totalNuevoIngreso', 'totalProsecucion', 'anioEscolarActivo'));
+        $ventanaDisponibilidad = $this->ventanaDisponibilidad($anioEscolar);
+        $ventanasGrupos = $this->ventanasGruposEstables($anioEscolar);
+        $infoHitos = $this->infoHitosSistema($anioEscolar);
+        $faltanHitos = $infoHitos['faltanHitos'];
+        $calendarioActivo = $infoHitos['calendarioActivo'];
+
+        return view('dashboard.subdirectora.index', compact(
+            'totalUsuarios',
+            'totalGrados',
+            'totalDocentes',
+            'totalNuevoIngreso',
+            'totalProsecucion',
+            'anioEscolarActivo',
+            'ventanaDisponibilidad',
+            'ventanasGrupos',
+            'faltanHitos',
+            'calendarioActivo'
+        ));
     }
 
 
@@ -125,6 +154,73 @@ public function docente()
         ? $anioEscolar->inicio_anio_escolar->format('Y') . '-' . $anioEscolar->cierre_anio_escolar->format('Y')
         : 'No definido';
 
-    return view('dashboard.docente.index', compact('totalGrados', 'totalAreasFormacion', 'anioEscolarActivo'));
+    $ventanaDisponibilidad = $this->ventanaDisponibilidad($anioEscolar);
+    $ventanasGrupos = $this->ventanasGruposEstables($anioEscolar);
+
+    return view('dashboard.docente.index', compact('totalGrados', 'totalAreasFormacion', 'anioEscolarActivo', 'ventanaDisponibilidad', 'ventanasGrupos'));
 }
+
+    private function ventanasGruposEstables(?AnioEscolar $anioEscolar): array
+    {
+        $calendario = $anioEscolar
+            ? CalendarioAcademico::where('anio_escolar_id', $anioEscolar->id)->first()
+            : null;
+
+        if (! $calendario) {
+            return [
+                'oferta' => [
+                    'estado' => 'sin_configurar',
+                    'permite_accion' => false,
+                    'mensaje' => 'El período para ofertar grupos estables aún no ha sido configurado.',
+                ],
+                'inscripcion' => [
+                    'estado' => 'sin_configurar',
+                    'permite_accion' => false,
+                    'mensaje' => 'El período para inscribir en grupos estables aún no ha sido configurado.',
+                ],
+            ];
+        }
+
+        return [
+            'oferta' => $calendario->estadoOfertaGrupos(),
+            'inscripcion' => $calendario->estadoInscripcionGrupos(),
+        ];
+    }
+
+    private function ventanaDisponibilidad(?AnioEscolar $anioEscolar): array
+    {
+        $calendario = $anioEscolar
+            ? CalendarioAcademico::where('anio_escolar_id', $anioEscolar->id)->first()
+            : null;
+
+        if (! $calendario) {
+            return [
+                'estado' => 'sin_configurar',
+                'permite_solicitudes' => false,
+                'mensaje' => 'El período para solicitar disponibilidad aún no ha sido configurado.',
+            ];
+        }
+
+        return $calendario->estadoVentanaDisponibilidad();
+    }
+
+    private function infoHitosSistema(?AnioEscolar $anioEscolar): array
+    {
+        $calendario = $anioEscolar
+            ? CalendarioAcademico::where('anio_escolar_id', $anioEscolar->id)->first()
+            : null;
+
+        $faltanHitos = ! $calendario
+            || ! $calendario->fecha_apertura_disponibilidad
+            || ! $calendario->fecha_cierre_disponibilidad
+            || ! $calendario->fecha_apertura_oferta_grupos
+            || ! $calendario->fecha_cierre_oferta_grupos
+            || ! $calendario->fecha_apertura_inscripcion_grupos
+            || ! $calendario->fecha_cierre_inscripcion_grupos;
+
+        return [
+            'faltanHitos' => $faltanHitos,
+            'calendarioActivo' => $calendario,
+        ];
+    }
 }

@@ -932,40 +932,42 @@
 
 
         <!-- Parámetros seleccionados desde el modal (ocultos para mantener compatibilidad con la cuadrícula JS) -->
-        <select class="d-none" id="nivelAcademico" aria-hidden="true">
-            <option value="">Seleccione un nivel académico</option>
-            @foreach($grados as $grado)
-                <option value="{{ $grado->id }}" {{ (string)($nivelId ?? $editGradoId ?? '') === (string)$grado->id ? 'selected' : '' }}>
-                    {{ $grado->numero_grado }}° Grado
-                </option>
-            @endforeach
-        </select>
-        <select class="d-none" id="areaFormacion" aria-hidden="true">
-            <option value="">Seleccione un área de formación</option>
-            @if(!empty($areaSeleccionada))
-                <option value="{{ $areaSeleccionada->id }}" selected>{{ $areaSeleccionada->nombre_area_formacion }}</option>
-            @endif
-        </select>
+        <div class="d-none" style="display: none !important;" aria-hidden="true">
+            <select class="d-none" id="nivelAcademico" aria-hidden="true">
+                <option value="">Seleccione un nivel académico</option>
+                @foreach($grados as $grado)
+                    <option value="{{ $grado->id }}" {{ (string)($nivelId ?? $editGradoId ?? '') === (string)$grado->id ? 'selected' : '' }}>
+                        {{ $grado->numero_grado }}° Grado
+                    </option>
+                @endforeach
+            </select>
+            <select class="d-none" id="areaFormacion" aria-hidden="true">
+                <option value="">Seleccione un área de formación</option>
+                @if(!empty($areaSeleccionada))
+                    <option value="{{ $areaSeleccionada->id }}" selected>{{ $areaSeleccionada->nombre_area_formacion }}</option>
+                @endif
+            </select>
 
-        <!-- Selectores ocultos para compatibilidad interna de la cuadrícula JS -->
-        <select class="d-none" id="seccion" aria-hidden="true">
-            <option value="">Todas las secciones</option>
-            @foreach($secciones as $seccion)
-                <option value="{{ $seccion->id }}">
-                    {{ $seccion->nombre }}
-                </option>
-            @endforeach
-        </select>
-        <select class="d-none" id="aula" aria-hidden="true">
-            <option value="">Todas las aulas</option>
-            @foreach($aulas as $aula)
-                <option value="{{ is_array($aula) ? $aula['id_aula'] : $aula->id_aula }}"
-                        data-seccion="{{ is_array($aula) ? $aula['seccion_id'] : null }}"
-                        data-tipo="{{ is_array($aula) ? $aula['tipo_aula'] : $aula->tipo_aula }}">
-                    {{ is_array($aula) ? $aula['nombre_aula'] : $aula->nombre_aula }}
-                </option>
-            @endforeach
-        </select>
+            <!-- Selectores ocultos para compatibilidad interna de la cuadrícula JS -->
+            <select class="d-none" id="seccion" aria-hidden="true">
+                <option value="">Todas las secciones</option>
+                @foreach($secciones as $seccion)
+                    <option value="{{ $seccion->id }}">
+                        {{ $seccion->nombre }}
+                    </option>
+                @endforeach
+            </select>
+            <select class="d-none" id="aula" aria-hidden="true">
+                <option value="">Todas las aulas</option>
+                @foreach($aulas as $aula)
+                    <option value="{{ is_array($aula) ? $aula['id_aula'] : $aula->id_aula }}"
+                            data-seccion="{{ is_array($aula) ? $aula['seccion_id'] : null }}"
+                            data-tipo="{{ is_array($aula) ? $aula['tipo_aula'] : $aula->tipo_aula }}">
+                        {{ is_array($aula) ? $aula['nombre_aula'] : $aula->nombre_aula }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
 
         <!-- Vista del calendario (visible directamente) -->
         <div class="row" id="vistaCalendario">
@@ -1713,27 +1715,6 @@
             document.getElementById('modalConflicto').addEventListener('click', function(e) {
                 if (e.target === this) {
                     cerrarModalConflicto();
-                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
-                    const panel = document.getElementById('createHorarioFilterPanel');
-                    if (panel) {
-                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
-                        const panelAula = panel.querySelector('[name="aula_id"]');
-                        const hiddenSeccion = document.getElementById('seccion');
-                        const hiddenAula = document.getElementById('aula');
-
-                        if (panelSeccion && hiddenSeccion) {
-                            panelSeccion.addEventListener('change', function() {
-                                hiddenSeccion.value = this.value;
-                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                        if (panelAula && hiddenAula) {
-                            panelAula.addEventListener('change', function() {
-                                hiddenAula.value = this.value;
-                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                    }
                 }
             });
 
@@ -1825,27 +1806,6 @@
                     }
                 } else {
                     cerrarPopup();
-                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
-                    const panel = document.getElementById('createHorarioFilterPanel');
-                    if (panel) {
-                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
-                        const panelAula = panel.querySelector('[name="aula_id"]');
-                        const hiddenSeccion = document.getElementById('seccion');
-                        const hiddenAula = document.getElementById('aula');
-
-                        if (panelSeccion && hiddenSeccion) {
-                            panelSeccion.addEventListener('change', function() {
-                                hiddenSeccion.value = this.value;
-                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                        if (panelAula && hiddenAula) {
-                            panelAula.addEventListener('change', function() {
-                                hiddenAula.value = this.value;
-                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                    }
                 }
             });
 
@@ -1853,27 +1813,6 @@
             document.addEventListener('change', function(e) {
                 if (e.target.closest('.adm-full .pildora-selector')) {
                     setTimeout(cerrarPopup, 120);
-                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
-                    const panel = document.getElementById('createHorarioFilterPanel');
-                    if (panel) {
-                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
-                        const panelAula = panel.querySelector('[name="aula_id"]');
-                        const hiddenSeccion = document.getElementById('seccion');
-                        const hiddenAula = document.getElementById('aula');
-
-                        if (panelSeccion && hiddenSeccion) {
-                            panelSeccion.addEventListener('change', function() {
-                                hiddenSeccion.value = this.value;
-                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                        if (panelAula && hiddenAula) {
-                            panelAula.addEventListener('change', function() {
-                                hiddenAula.value = this.value;
-                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                    }
                 }
             });
 
@@ -1881,27 +1820,6 @@
             document.addEventListener('keydown', function(e) {
                 if (e.key === 'Escape') {
                     cerrarPopup();
-                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
-                    const panel = document.getElementById('createHorarioFilterPanel');
-                    if (panel) {
-                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
-                        const panelAula = panel.querySelector('[name="aula_id"]');
-                        const hiddenSeccion = document.getElementById('seccion');
-                        const hiddenAula = document.getElementById('aula');
-
-                        if (panelSeccion && hiddenSeccion) {
-                            panelSeccion.addEventListener('change', function() {
-                                hiddenSeccion.value = this.value;
-                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                        if (panelAula && hiddenAula) {
-                            panelAula.addEventListener('change', function() {
-                                hiddenAula.value = this.value;
-                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                    }
                 }
             });
             // Función para validar ambos campos (compatibilidad interna)
@@ -2932,27 +2850,6 @@
                     });
                     // Recargar datos con el nuevo filtro
                     cargarDatosAPI();
-                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
-                    const panel = document.getElementById('createHorarioFilterPanel');
-                    if (panel) {
-                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
-                        const panelAula = panel.querySelector('[name="aula_id"]');
-                        const hiddenSeccion = document.getElementById('seccion');
-                        const hiddenAula = document.getElementById('aula');
-
-                        if (panelSeccion && hiddenSeccion) {
-                            panelSeccion.addEventListener('change', function() {
-                                hiddenSeccion.value = this.value;
-                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                        if (panelAula && hiddenAula) {
-                            panelAula.addEventListener('change', function() {
-                                hiddenAula.value = this.value;
-                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                    }
                 }
             });
 
@@ -3087,10 +2984,37 @@
                         setTimeout(() => {
                             panelSeccion.value = '';
                             panelAula.value = '';
+                            if (window.jQuery && jQuery.fn.select2) {
+                                jQuery(panelSeccion).val('').trigger('change.select2');
+                                jQuery(panelAula).val('').trigger('change.select2');
+                            }
                             aplicarFiltrosDesdePanel();
                         }, 10);
                     });
                 }
+
+                document.addEventListener('click', function (e) {
+                    const chipRemove = e.target.closest('[data-quick-remove-filter]');
+                    if (!chipRemove || chipRemove.dataset.panelId !== 'createHorarioFilterPanel') return;
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+
+                    const fieldName = chipRemove.dataset.quickRemoveFilter;
+                    if (fieldName === '__all__' || fieldName === 'seccion_id') {
+                        panelSeccion.value = '';
+                        if (window.jQuery && jQuery.fn.select2) {
+                            jQuery(panelSeccion).val('').trigger('change.select2');
+                        }
+                    }
+                    if (fieldName === '__all__' || fieldName === 'aula_id') {
+                        panelAula.value = '';
+                        if (window.jQuery && jQuery.fn.select2) {
+                            jQuery(panelAula).val('').trigger('change.select2');
+                        }
+                    }
+                    aplicarFiltrosDesdePanel();
+                    panelSeccion.dispatchEvent(new Event('change', { bubbles: true }));
+                }, true);
             })();
 
             // Inicializar Drag and Drop
@@ -3699,27 +3623,6 @@
                     btn.innerHTML = originalText;
                     btn.disabled = false;
                     ocultarPantallaCarga();
-                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
-                    const panel = document.getElementById('createHorarioFilterPanel');
-                    if (panel) {
-                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
-                        const panelAula = panel.querySelector('[name="aula_id"]');
-                        const hiddenSeccion = document.getElementById('seccion');
-                        const hiddenAula = document.getElementById('aula');
-
-                        if (panelSeccion && hiddenSeccion) {
-                            panelSeccion.addEventListener('change', function() {
-                                hiddenSeccion.value = this.value;
-                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                        if (panelAula && hiddenAula) {
-                            panelAula.addEventListener('change', function() {
-                                hiddenAula.value = this.value;
-                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                    }
                 }
             });
 
@@ -4016,27 +3919,6 @@
                     btn.classList.remove('loading');
                     btn.disabled = false;
                     ocultarPantallaCarga();
-                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
-                    const panel = document.getElementById('createHorarioFilterPanel');
-                    if (panel) {
-                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
-                        const panelAula = panel.querySelector('[name="aula_id"]');
-                        const hiddenSeccion = document.getElementById('seccion');
-                        const hiddenAula = document.getElementById('aula');
-
-                        if (panelSeccion && hiddenSeccion) {
-                            panelSeccion.addEventListener('change', function() {
-                                hiddenSeccion.value = this.value;
-                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                        if (panelAula && hiddenAula) {
-                            panelAula.addEventListener('change', function() {
-                                hiddenAula.value = this.value;
-                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                    }
                 }
             });
 
@@ -4188,27 +4070,6 @@
                     mostrarNotificacion('Error de conexión al servidor', 'error');
                 } finally {
                     ocultarPantallaCarga();
-                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
-                    const panel = document.getElementById('createHorarioFilterPanel');
-                    if (panel) {
-                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
-                        const panelAula = panel.querySelector('[name="aula_id"]');
-                        const hiddenSeccion = document.getElementById('seccion');
-                        const hiddenAula = document.getElementById('aula');
-
-                        if (panelSeccion && hiddenSeccion) {
-                            panelSeccion.addEventListener('change', function() {
-                                hiddenSeccion.value = this.value;
-                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                        if (panelAula && hiddenAula) {
-                            panelAula.addEventListener('change', function() {
-                                hiddenAula.value = this.value;
-                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                    }
                 }
             });
         });
@@ -4274,27 +4135,6 @@
             document.addEventListener('change', function(e) {
                 if (e.target && e.target.id === 'area_formacion') {
                     actualizarMarcadoresRestricciones(docenteActivoId);
-                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
-                    const panel = document.getElementById('createHorarioFilterPanel');
-                    if (panel) {
-                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
-                        const panelAula = panel.querySelector('[name="aula_id"]');
-                        const hiddenSeccion = document.getElementById('seccion');
-                        const hiddenAula = document.getElementById('aula');
-
-                        if (panelSeccion && hiddenSeccion) {
-                            panelSeccion.addEventListener('change', function() {
-                                hiddenSeccion.value = this.value;
-                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                        if (panelAula && hiddenAula) {
-                            panelAula.addEventListener('change', function() {
-                                hiddenAula.value = this.value;
-                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                    }
                 }
             });
 
@@ -4303,27 +4143,6 @@
                 if (card && card.dataset.id) {
                     docenteActivoId = card.dataset.id;
                     actualizarMarcadoresRestricciones(docenteActivoId);
-                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
-                    const panel = document.getElementById('createHorarioFilterPanel');
-                    if (panel) {
-                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
-                        const panelAula = panel.querySelector('[name="aula_id"]');
-                        const hiddenSeccion = document.getElementById('seccion');
-                        const hiddenAula = document.getElementById('aula');
-
-                        if (panelSeccion && hiddenSeccion) {
-                            panelSeccion.addEventListener('change', function() {
-                                hiddenSeccion.value = this.value;
-                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                        if (panelAula && hiddenAula) {
-                            panelAula.addEventListener('change', function() {
-                                hiddenAula.value = this.value;
-                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                    }
                 }
             });
 
@@ -4332,32 +4151,11 @@
                 if (card && card.dataset.id) {
                     docenteActivoId = (docenteActivoId === card.dataset.id) ? null : card.dataset.id;
                     actualizarMarcadoresRestricciones(docenteActivoId);
-                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
-                    const panel = document.getElementById('createHorarioFilterPanel');
-                    if (panel) {
-                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
-                        const panelAula = panel.querySelector('[name="aula_id"]');
-                        const hiddenSeccion = document.getElementById('seccion');
-                        const hiddenAula = document.getElementById('aula');
-
-                        if (panelSeccion && hiddenSeccion) {
-                            panelSeccion.addEventListener('change', function() {
-                                hiddenSeccion.value = this.value;
-                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                        if (panelAula && hiddenAula) {
-                            panelAula.addEventListener('change', function() {
-                                hiddenAula.value = this.value;
-                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                    }
                 }
             });
             document.addEventListener('DOMContentLoaded', function() {
                 if (window.jQuery && jQuery.fn.select2) {
-                    jQuery('#grado_id, #area_formacion, #seccion, #aula, .offcanvas .form-select, .modal .form-select').each(function() {
+                    jQuery('#grado_id, #area_formacion, .offcanvas .form-select, .modal .form-select').each(function() {
                         const $el = jQuery(this);
                         if ($el.hasClass('select2-hidden-accessible')) return;
                         const $parent = $el.closest('.modal, .offcanvas');
@@ -4373,27 +4171,6 @@
                             $el.trigger('change.select2');
                         });
                     });
-                    // Sincronizar selects del Offcanvas (#createHorarioFilterPanel) con #seccion y #aula
-                    const panel = document.getElementById('createHorarioFilterPanel');
-                    if (panel) {
-                        const panelSeccion = panel.querySelector('[name="seccion_id"]');
-                        const panelAula = panel.querySelector('[name="aula_id"]');
-                        const hiddenSeccion = document.getElementById('seccion');
-                        const hiddenAula = document.getElementById('aula');
-
-                        if (panelSeccion && hiddenSeccion) {
-                            panelSeccion.addEventListener('change', function() {
-                                hiddenSeccion.value = this.value;
-                                hiddenSeccion.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                        if (panelAula && hiddenAula) {
-                            panelAula.addEventListener('change', function() {
-                                hiddenAula.value = this.value;
-                                hiddenAula.dispatchEvent(new Event('change', { bubbles: true }));
-                            });
-                        }
-                    }
                 }
             });
         })();

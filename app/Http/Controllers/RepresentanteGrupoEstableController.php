@@ -6,6 +6,7 @@ use App\Enums\TipoAsignacionNota;
 use App\Models\Alumno;
 use App\Models\AsignacionNotaMiembro;
 use App\Models\BloqueReservado;
+use App\Models\CalendarioAcademico;
 use App\Models\CargaAcademica;
 use App\Models\Inscripcion;
 use App\Support\AnioEscolarSeleccionado;
@@ -56,6 +57,13 @@ class RepresentanteGrupoEstableController extends Controller
                 ->with('error', 'La inscripción seleccionada no pertenece al año escolar activo.');
         }
 
+        $calendario = CalendarioAcademico::where('anio_escolar_id', $inscripcion->anio_escolar_id)->first();
+        if (! $calendario || ! ($calendario->estadoInscripcionGrupos()['permite_accion'] ?? false)) {
+            return redirect()
+                ->route('portal-representante.grupos-estables.index')
+                ->with('error', 'El período de inscripción a grupos estables no está activo.');
+        }
+
         if ($inscripcion->asignacionNotaMiembro) {
             return redirect()
                 ->route('portal-representante.grupos-estables.index')
@@ -100,6 +108,13 @@ class RepresentanteGrupoEstableController extends Controller
             return redirect()
                 ->route('portal-representante.grupos-estables.index')
                 ->with('error', 'La inscripción seleccionada no pertenece al año escolar activo.');
+        }
+
+        $calendario = CalendarioAcademico::where('anio_escolar_id', $inscripcion->anio_escolar_id)->first();
+        if (! $calendario || ! ($calendario->estadoInscripcionGrupos()['permite_accion'] ?? false)) {
+            return redirect()
+                ->route('portal-representante.grupos-estables.index')
+                ->with('error', 'El período de inscripción a grupos estables no está activo.');
         }
 
         $carga = CargaAcademica::with('calendarioAcademico')

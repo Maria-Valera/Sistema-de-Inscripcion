@@ -7,6 +7,30 @@
     <link rel="stylesheet" href="{{ asset('css/horario-styles.css') }}">
     <link rel="stylesheet" href="{{ asset('css/design-system.css') }}?v={{ @filemtime(public_path('css/design-system.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/horario-pilot.css') }}?v={{ @filemtime(public_path('css/horario-pilot.css')) }}">
+    <style>
+        .offcanvas .select2-container--default .select2-selection--single,
+        .modal .select2-container--default .select2-selection--single {
+            height: 40px !important;
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 10px !important;
+            display: flex !important;
+            align-items: center !important;
+            padding: 0 10px !important;
+            background-color: #ffffff !important;
+        }
+        .offcanvas .select2-container--default .select2-selection--single .select2-selection__rendered,
+        .modal .select2-container--default .select2-selection--single .select2-selection__rendered {
+            padding-left: 0 !important;
+            line-height: 38px !important;
+            color: #1e293b !important;
+            font-size: 0.9rem !important;
+        }
+        .offcanvas .select2-container--default .select2-selection--single .select2-selection__arrow,
+        .modal .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 38px !important;
+            right: 8px !important;
+        }
+    </style>
 @stop
 
 @section('title', 'Gestión de Horarios')
@@ -292,7 +316,7 @@
                 }
             }
             if (request()->filled('seccion_id')) {
-                $seccionSel = $secciones->firstWhere('id', request('seccion_id'));
+                $seccionSel = $secciones->firstWhere('id', request('seccion_id')) ?? \App\Models\Seccion::find(request('seccion_id'));
                 if ($seccionSel) {
                     $activeChips[] = ['name' => 'seccion_id', 'label' => 'Sección: ' . $seccionSel->nombre];
                 }
@@ -386,15 +410,29 @@
                                 <line x1="70" y1="61" x2="70" y2="75" stroke="#4A6FC1" stroke-width="2.5" stroke-linecap="round"/>
                                 <line x1="63" y1="68" x2="77" y2="68" stroke="#4A6FC1" stroke-width="2.5" stroke-linecap="round"/>
                             </svg>
-                            <h4 class="empty-state-saas-title">Aún no hay horarios para este año</h4>
-                            <p class="empty-state-saas-text">
-                                Organiza los bloques semanales de cada sección manualmente o mediante el generador automático.
-                            </p>
-                            @if (\App\Support\AnioEscolarSeleccionado::esActual() && !($hayErroresCriticos ?? false))
-                                <button type="button" class="btn-saas-primary" data-bs-toggle="modal" data-bs-target="#modalNuevoHorario">
-                                    <i class="fas fa-plus"></i>
-                                    <span>Crear mi primer horario</span>
+                            @if ($activeFiltersCount > 0 || request()->filled('buscar'))
+                                <h4 class="empty-state-saas-title">No se encontraron horarios</h4>
+                                <p class="empty-state-saas-text">
+                                    No hay resultados que coincidan con los filtros o búsqueda seleccionados.
+                                </p>
+                                <button type="button"
+                                    class="btn-saas-primary"
+                                    data-panel-id="horarioFilterPanel"
+                                    data-quick-remove-filter="__all__">
+                                    <i class="fas fa-undo"></i>
+                                    <span>Limpiar filtros</span>
                                 </button>
+                            @else
+                                <h4 class="empty-state-saas-title">Aún no hay horarios para este año</h4>
+                                <p class="empty-state-saas-text">
+                                    Organiza los bloques semanales de cada sección manualmente o mediante el generador automático.
+                                </p>
+                                @if (\App\Support\AnioEscolarSeleccionado::esActual() && !($hayErroresCriticos ?? false))
+                                    <button type="button" class="btn-saas-primary" data-bs-toggle="modal" data-bs-target="#modalNuevoHorario">
+                                        <i class="fas fa-plus"></i>
+                                        <span>Crear mi primer horario</span>
+                                    </button>
+                                @endif
                             @endif
                         </div>
                     </td>

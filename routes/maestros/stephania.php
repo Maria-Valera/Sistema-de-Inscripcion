@@ -13,6 +13,9 @@ use App\Http\Controllers\InscripcionController;
 use App\Http\Controllers\InscripcionGrupoEstableController;
 use App\Http\Controllers\MisGruposEstablesController;
 use App\Http\Controllers\SeccionController;
+use App\Http\Controllers\DocenteDisponibilidadController;
+use App\Http\Controllers\SolicitudDisponibilidadController;
+use App\Http\Controllers\CalendarioAcademicoController;
 
 Route::middleware(['permission:anio_escolar.cambiar'])->group(function () {
     Route::get('seleccionar-anio', [SeleccionarAnioEscolarController::class, 'index'])
@@ -81,4 +84,27 @@ Route::middleware('permission:inscripciones_listas.ver')->group(function () {
 Route::middleware('permission:inscripciones_listas.gestionar')->group(function () {
     Route::post('inscripciones/{inscripcion_id}/retirar', [InscripcionController::class, 'retirarEstudiante'])->name('inscripciones.retirar');
     Route::post('inscripciones/secciones/{seccion_id}/cerrar', [InscripcionController::class, 'cerrarSeccion'])->name('inscripciones.cerrar-seccion');
+});
+
+// TS4: Mi Disponibilidad (Docente)
+Route::middleware('permission:mi_disponibilidad.ver')->group(function () {
+    Route::get('mi-disponibilidad', [DocenteDisponibilidadController::class, 'index'])->name('mi-disponibilidad.index');
+    Route::get('mi-disponibilidad/create', [DocenteDisponibilidadController::class, 'create'])->name('mi-disponibilidad.create');
+    Route::post('mi-disponibilidad', [DocenteDisponibilidadController::class, 'store'])->name('mi-disponibilidad.store');
+    Route::delete('mi-disponibilidad/{id}', [DocenteDisponibilidadController::class, 'destroy'])->name('mi-disponibilidad.destroy');
+});
+
+// TS4: Solicitudes de Disponibilidad (Subdirectora / Admin)
+Route::middleware('permission:solicitudes_disponibilidad.ver')->group(function () {
+    Route::get('solicitudes-disponibilidad', [SolicitudDisponibilidadController::class, 'index'])->name('solicitudes-disponibilidad.index');
+});
+Route::middleware('permission:solicitudes_disponibilidad.gestionar')->group(function () {
+    Route::post('solicitudes-disponibilidad/{id}/aprobar', [SolicitudDisponibilidadController::class, 'aprobar'])->name('solicitudes-disponibilidad.aprobar');
+    Route::post('solicitudes-disponibilidad/{id}/rechazar', [SolicitudDisponibilidadController::class, 'rechazar'])->name('solicitudes-disponibilidad.rechazar');
+});
+
+// Hitos del Sistema en Calendario Académico
+Route::middleware('permission:calendario_academico.gestionar')->group(function () {
+    Route::post('calendario_academico/{calendarioAcademico}/hitos', [CalendarioAcademicoController::class, 'updateHitos'])
+        ->name('calendario_academico.update-hitos');
 });

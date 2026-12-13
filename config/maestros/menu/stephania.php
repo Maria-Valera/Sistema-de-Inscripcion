@@ -25,6 +25,18 @@ return [
             'icon' => 'fas fa-futbol',
             'can'  => 'mis_grupos.ver',
         ],
+        [
+            'text' => 'Mi Disponibilidad',
+            'url'  => 'admin/mi-disponibilidad',
+            'icon' => 'fas fa-calendar-times',
+            'can'  => 'mi_disponibilidad.ver',
+        ],
+        [
+            'text' => 'Solicitudes de Disponibilidad',
+            'url'  => 'admin/solicitudes-disponibilidad',
+            'icon' => 'fas fa-user-clock',
+            'can'  => 'solicitudes_disponibilidad.ver',
+        ],
     ],
     'institucion' => [
         [

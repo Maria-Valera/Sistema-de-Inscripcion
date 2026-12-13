@@ -496,6 +496,13 @@
                                     </button>
                                     <h4 id="calendario-titulo" class="mb-0 text-capitalize"></h4>
                                     <div>
+                                        @can('calendario_academico.gestionar')
+                                            <button type="button" id="btn-config-hitos" class="btn btn-outline-secondary btn-sm mr-2"
+                                                    data-toggle="modal" data-target="#modalHitosSistema"
+                                                    data-bs-toggle="modal" data-bs-target="#modalHitosSistema">
+                                                <i class="fas fa-sliders-h"></i> Configurar Hitos
+                                            </button>
+                                        @endcan
                                         <button type="button" id="btn-nuevo-evento" class="btn btn-primary btn-sm mr-2">
                                             <i class="fas fa-plus"></i> Nuevo evento
                                         </button>
@@ -672,6 +679,10 @@
         </div>
     </div>
 </div>
+
+@can('calendario_academico.gestionar')
+    @include('calendario_academico.modales.hitos_sistema', ['calendario' => $calendario])
+@endcan
 
 {{--  Modal: crear / editar evento manual  --}}
 <div class="modal fade" id="modal-evento-form" tabindex="-1" role="dialog">
@@ -1779,28 +1790,35 @@ function renderizarLista() {
                 const accion = document.createElement('div');
                 accion.className = 'fila-evento-accion';
 
-                // Todo evento es manual ahora (ya no existe el camino PDF),
-                // así que siempre se ofrecen Editar/Eliminar.
-                const acciones = document.createElement('div');
-                acciones.className = 'action-buttons';
+                if (evento.esSistema) {
+                    const soloLectura = document.createElement('span');
+                    soloLectura.className = 'badge badge-secondary px-2 py-1';
+                    soloLectura.innerHTML = '<i class="fas fa-lock mr-1"></i> Hito del sistema (Solo lectura)';
+                    accion.appendChild(soloLectura);
+                } else {
+                    // Todo evento es manual ahora (ya no existe el camino PDF),
+                    // así que siempre se ofrecen Editar/Eliminar.
+                    const acciones = document.createElement('div');
+                    acciones.className = 'action-buttons';
 
-                const btnEditar = document.createElement('button');
-                btnEditar.type = 'button';
-                btnEditar.className = 'action-btn btn-edit';
-                btnEditar.title = 'Editar';
-                btnEditar.innerHTML = '<i class="fas fa-pen"></i>';
-                btnEditar.addEventListener('click', () => abrirModalEditarEvento(evento));
+                    const btnEditar = document.createElement('button');
+                    btnEditar.type = 'button';
+                    btnEditar.className = 'action-btn btn-edit';
+                    btnEditar.title = 'Editar';
+                    btnEditar.innerHTML = '<i class="fas fa-pen"></i>';
+                    btnEditar.addEventListener('click', () => abrirModalEditarEvento(evento));
 
-                const btnEliminar = document.createElement('button');
-                btnEliminar.type = 'button';
-                btnEliminar.className = 'action-btn btn-delete';
-                btnEliminar.title = 'Eliminar';
-                btnEliminar.innerHTML = '<i class="fas fa-trash-alt"></i>';
-                btnEliminar.addEventListener('click', () => abrirModalEliminarEvento(evento));
+                    const btnEliminar = document.createElement('button');
+                    btnEliminar.type = 'button';
+                    btnEliminar.className = 'action-btn btn-delete';
+                    btnEliminar.title = 'Eliminar';
+                    btnEliminar.innerHTML = '<i class="fas fa-trash-alt"></i>';
+                    btnEliminar.addEventListener('click', () => abrirModalEliminarEvento(evento));
 
-                acciones.appendChild(btnEditar);
-                acciones.appendChild(btnEliminar);
-                accion.appendChild(acciones);
+                    acciones.appendChild(btnEditar);
+                    acciones.appendChild(btnEliminar);
+                    accion.appendChild(acciones);
+                }
 
                 fila.appendChild(info);
                 fila.appendChild(accion);
@@ -2167,7 +2185,17 @@ function renderizarLista() {
         semanaActual = obtenerLunesDeSemana(hoyEstaDentroDelAnio ? hoyComoFecha : inicioAnioComoFecha);
         renderizarSemana();
 
-
-
+        @if(request()->has('config_hitos') || $errors->has('fecha_cierre_disponibilidad') || $errors->has('fecha_cierre_oferta_grupos') || $errors->has('fecha_cierre_inscripcion_grupos'))
+            document.addEventListener('DOMContentLoaded', function () {
+                const modalEl = document.getElementById('modalHitosSistema');
+                if (modalEl) {
+                    if (window.bootstrap && window.bootstrap.Modal) {
+                        new window.bootstrap.Modal(modalEl).show();
+                    } else if (window.$) {
+                        $(modalEl).modal('show');
+                    }
+                }
+            });
+        @endif
     </script>
 @stop

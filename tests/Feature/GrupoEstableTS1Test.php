@@ -52,6 +52,10 @@ class GrupoEstableTS1Test extends TestCase
             'anio_escolar_id' => $this->anioEscolar->id,
             'estado' => 'confirmado',
             'fecha_confirmacion' => now(),
+            'fecha_apertura_oferta_grupos' => now()->subDays(2)->toDateString(),
+            'fecha_cierre_oferta_grupos' => now()->addDays(5)->toDateString(),
+            'fecha_apertura_inscripcion_grupos' => now()->subDays(2)->toDateString(),
+            'fecha_cierre_inscripcion_grupos' => now()->addDays(5)->toDateString(),
         ]);
 
         $grado = Grado::create([
@@ -478,5 +482,135 @@ class GrupoEstableTS1Test extends TestCase
             ])
             ->assertRedirect(route('portal-representante.grupos-estables.index'))
             ->assertSessionHas('error', 'No se pudo inscribir. El estudiante ya tiene un grupo asignado este año.');
+    }
+
+    public function test_ventanas_calendario_bloquean_oferta_docente_e_inscripcion_representante_fuera_de_fecha(): void
+    {
+        $rolDocente = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'Docente', 'guard_name' => 'web']);
+        Permission::firstOrCreate(['name' => 'mis_grupos.ver', 'guard_name' => 'web']);
+        $rolDocente->givePermissionTo('mis_grupos.ver');
+
+        $rolRep = \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'Representante', 'guard_name' => 'web']);
+
+        $tipoDocId = DB::table('tipo_documentos')->value('id');
+        $generoId = DB::table('generos')->value('id');
+
+        $personaDocId = DB::table('personas')->insertGetId([
+            'primer_nombre' => 'Mario',
+            'primer_apellido' => 'Rojas',
+            'numero_documento' => '21000099',
+            'fecha_nacimiento' => '1986-04-01',
+            'email' => 'mario.rojas@example.com',
+            'status' => true,
+            'genero_id' => $generoId,
+            'tipo_documento_id' => $tipoDocId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        Docente::create([
+            'codigo' => 'DOC-VENTANA',
+            'persona_id' => $personaDocId,
+            'status' => true,
+        ]);
+        $userDocente = User::factory()->create([
+            'persona_id' => $personaDocId,
+            'rol_principal' => 'Docente',
+            'email_verified_at' => now(),
+        ]);
+        $userDocente->assignRole($rolDocente);
+
+        $this->seed([
+            \Database\Seeders\PaisSeeder::class,
+            \Database\Seeders\EstadoSeeder::class,
+            \Database\Seeders\MunicipioSeeder::class,
+            \Database\Seeders\LocalidadSeeder::class,
+            \Database\Seeders\OcupacionSeeder::class,
+        ]);
+        $personaRepId = DB::table('personas')->insertGetId([
+            'primer_nombre' => 'Elena',
+            'primer_apellido' => 'Méndez',
+            'numero_documento' => '16000099',
+            'fecha_nacimiento' => '1983-02-12',
+            'email' => 'elena.mendez@example.com',
+            'status' => true,
+            'genero_id' => $generoId,
+            'tipo_documento_id' => $tipoDocId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $estadoId = DB::table('estados')->value('id');
+        $municipioId = DB::table('municipios')->where('estado_id', $estadoId)->value('id') ?? DB::table('municipios')->value('id');
+        $repId = DB::table('representantes')->insertGetId([
+            'persona_id' => $personaRepId,
+            'pais_id' => DB::table('pais')->value('id'),
+            'estado_id' => $estadoId,
+            'municipio_id' => $municipioId,
+            'parroquia_id' => DB::table('localidads')->where('municipio_id', $municipioId)->value('id') ?? DB::table('localidads')->value('id'),
+            'ocupacion_representante' => DB::table('ocupacions')->value('id'),
+            'convivenciaestudiante_representante' => 'Sí',
+            'status' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $userRep = User::factory()->create([
+            'persona_id' => $personaRepId,
+            'rol_principal' => 'Representante',
+            'email_verified_at' => now(),
+        ]);
+        $userRep->assignRole($rolRep);
+        $this->inscripcion->update(['madre_id' => $repId]);
+
+        // 1. Fechas sin configurar
+        $this->calendario->update([
+            'fecha_apertura_oferta_grupos' => null,
+            'fecha_cierre_oferta_grupos' => null,
+            'fecha_apertura_inscripcion_grupos' => null,
+            'fecha_cierre_inscripcion_grupos' => null,
+        ]);
+
+        $this->actingAs($userDocente)
+            ->get(route('admin.mis-grupos.create'))
+            ->assertRedirect(route('admin.mis-grupos.index'))
+            ->assertSessionHas('error', 'El período para ofertar grupos estables no está activo.');
+
+        $this->actingAs($userDocente)
+            ->post(route('admin.mis-grupos.store'), ['nombre_grupo_estable' => 'Canto'])
+            ->assertRedirect(route('admin.mis-grupos.index'))
+            ->assertSessionHas('error', 'El período para ofertar grupos estables no está activo.');
+
+        $this->actingAs($userRep)
+            ->get(route('portal-representante.grupos-estables.create', $this->inscripcion->id))
+            ->assertRedirect(route('portal-representante.grupos-estables.index'))
+            ->assertSessionHas('error', 'El período de inscripción a grupos estables no está activo.');
+
+        $this->actingAs($userRep)
+            ->post(route('portal-representante.grupos-estables.store', $this->inscripcion->id), [
+                'carga_academica_id' => $this->cargaAjedrez->id,
+            ])
+            ->assertRedirect(route('portal-representante.grupos-estables.index'))
+            ->assertSessionHas('error', 'El período de inscripción a grupos estables no está activo.');
+
+        // 2. Fechas fuera de rango (cerradas)
+        $this->calendario->update([
+            'fecha_apertura_oferta_grupos' => now()->subDays(10)->toDateString(),
+            'fecha_cierre_oferta_grupos' => now()->subDays(3)->toDateString(),
+            'fecha_apertura_inscripcion_grupos' => now()->addDays(2)->toDateString(),
+            'fecha_cierre_inscripcion_grupos' => now()->addDays(8)->toDateString(),
+        ]);
+
+        $this->actingAs($userDocente)
+            ->post(route('admin.mis-grupos.store'), ['nombre_grupo_estable' => 'Canto'])
+            ->assertRedirect(route('admin.mis-grupos.index'))
+            ->assertSessionHas('error', 'El período para ofertar grupos estables no está activo.');
+
+        $this->actingAs($userRep)
+            ->post(route('portal-representante.grupos-estables.store', $this->inscripcion->id), [
+                'carga_academica_id' => $this->cargaAjedrez->id,
+            ])
+            ->assertRedirect(route('portal-representante.grupos-estables.index'))
+            ->assertSessionHas('error', 'El período de inscripción a grupos estables no está activo.');
+
+        $this->assertDatabaseMissing('grupo_estables', ['nombre_grupo_estable' => 'Canto']);
+        $this->assertDatabaseCount('asignacion_nota_miembros', 0);
     }
 }

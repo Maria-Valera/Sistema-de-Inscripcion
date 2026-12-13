@@ -8,8 +8,23 @@ class PortalRepresentanteController extends Controller
 {
     public function index()
     {
+        $anioActivo = AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->first();
+        $calendario = $anioActivo
+            ? \App\Models\CalendarioAcademico::where('anio_escolar_id', $anioActivo->id)->first()
+            : null;
+
+        $ventanasGrupos = [
+            'oferta' => $calendario
+                ? $calendario->estadoOfertaGrupos()
+                : ['estado' => 'sin_configurar', 'permite_accion' => false, 'mensaje' => 'El período para ofertar grupos estables aún no ha sido configurado.'],
+            'inscripcion' => $calendario
+                ? $calendario->estadoInscripcionGrupos()
+                : ['estado' => 'sin_configurar', 'permite_accion' => false, 'mensaje' => 'El período para inscribir en grupos estables aún no ha sido configurado.'],
+        ];
+
         return view('representante.portal.index', [
-            'anioEscolarActivo' => AnioEscolar::activos()->exists(),
+            'anioEscolarActivo' => (bool) $anioActivo,
+            'ventanasGrupos' => $ventanasGrupos,
         ]);
     }
 

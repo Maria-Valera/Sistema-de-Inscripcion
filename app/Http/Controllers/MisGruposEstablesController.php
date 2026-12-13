@@ -68,18 +68,22 @@ class MisGruposEstablesController extends Controller
             ? CalendarioAcademico::where('anio_escolar_id', $anioId)->first()
             : null;
 
-        if ($calendario) {
-            $yaTieneGrupo = CargaAcademica::where('calendario_academico_id', $calendario->id)
-                ->where('docente_id', $docente->id)
-                ->where('tipo', TipoAsignacionNota::GrupoEstable)
-                ->where('activa', true)
-                ->exists();
+        if (! $calendario || ! ($calendario->estadoOfertaGrupos()['permite_accion'] ?? false)) {
+            return redirect()
+                ->route('admin.mis-grupos.index')
+                ->with('error', 'El período para ofertar grupos estables no está activo.');
+        }
 
-            if ($yaTieneGrupo) {
-                return redirect()
-                    ->route('admin.mis-grupos.index')
-                    ->with('error', 'Ya tienes un grupo estable ofertado este año. No puedes crear otro.');
-            }
+        $yaTieneGrupo = CargaAcademica::where('calendario_academico_id', $calendario->id)
+            ->where('docente_id', $docente->id)
+            ->where('tipo', TipoAsignacionNota::GrupoEstable)
+            ->where('activa', true)
+            ->exists();
+
+        if ($yaTieneGrupo) {
+            return redirect()
+                ->route('admin.mis-grupos.index')
+                ->with('error', 'Ya tienes un grupo estable ofertado este año. No puedes crear otro.');
         }
 
         return view('admin.maestros.stephania.mis_grupos.create', [
@@ -119,10 +123,13 @@ class MisGruposEstablesController extends Controller
             return back()->with('error', 'No hay un año escolar activo seleccionado.');
         }
 
-        $calendario = CalendarioAcademico::firstOrCreate(
-            ['anio_escolar_id' => $anioId],
-            ['estado' => 'confirmado', 'fecha_confirmacion' => now()]
-        );
+        $calendario = CalendarioAcademico::where('anio_escolar_id', $anioId)->first();
+
+        if (! $calendario || ! ($calendario->estadoOfertaGrupos()['permite_accion'] ?? false)) {
+            return redirect()
+                ->route('admin.mis-grupos.index')
+                ->with('error', 'El período para ofertar grupos estables no está activo.');
+        }
 
         $yaTieneGrupo = CargaAcademica::where('calendario_academico_id', $calendario->id)
             ->where('docente_id', $docente->id)

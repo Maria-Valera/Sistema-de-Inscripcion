@@ -132,6 +132,13 @@
             function cerrarOffcanvas(panel) {
                 if (!panel) panel = document.querySelector('.offcanvas.show');
                 if (panel) {
+                    if (window.bootstrap && window.bootstrap.Offcanvas) {
+                        const instance = window.bootstrap.Offcanvas.getInstance(panel);
+                        if (instance) {
+                            instance.hide();
+                            return;
+                        }
+                    }
                     panel.classList.remove('show');
                     setTimeout(() => {
                         if (!panel.classList.contains('show')) {
@@ -423,6 +430,10 @@
                     const clearAll = () => {
                         form.querySelectorAll('[data-filter-input]').forEach(input => {
                             input.value = '';
+                            if (input.tagName === 'SELECT') {
+                                input.dispatchEvent(new Event('change', { bubbles: true }));
+                                if (window.jQuery) jQuery(input).trigger('change.select2');
+                            }
                         });
                         syncChipsForPanel(panel);
                     };
@@ -488,6 +499,10 @@
                     if (fieldName === '__all__') {
                         form.querySelectorAll('[data-filter-input]').forEach(input => {
                             input.value = '';
+                            if (input.tagName === 'SELECT') {
+                                input.dispatchEvent(new Event('change', { bubbles: true }));
+                                if (window.jQuery) jQuery(input).trigger('change.select2');
+                            }
                         });
                         if (extInput) {
                             extInput.value = '';
@@ -498,7 +513,13 @@
                         syncExternalClearButton(extInput);
                     } else {
                         const input = form.querySelector(`[name="${fieldName}"]`);
-                        if (input) input.value = '';
+                        if (input) {
+                            input.value = '';
+                            if (input.tagName === 'SELECT') {
+                                input.dispatchEvent(new Event('change', { bubbles: true }));
+                                if (window.jQuery) jQuery(input).trigger('change.select2');
+                            }
+                        }
                     }
 
                     syncChipsForPanel(panel);

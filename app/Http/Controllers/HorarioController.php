@@ -17,6 +17,7 @@ use App\Enums\Dia;
 use App\Services\ValidadorHorarioService;
 use App\Services\ConfiguracionHorarioService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class HorarioController extends Controller
 {
@@ -290,9 +291,27 @@ class HorarioController extends Controller
             ->orderByDesc('anio_inicio')
             ->value('id');
 
+        $anioEscolarActivo = AnioEscolarSeleccionado::modelo();
+
+        $areasConHorarioIds = $anioEscolarActivo
+            ? CargaAcademica::whereHas('calendarioAcademico', fn ($cal) => $cal->where('anio_escolar_id', $anioEscolarActivo->id))
+                ->whereHas('horarioAsignaciones')
+                ->pluck('area_formacion_id')
+                ->filter()
+                ->unique()
+                ->values()
+            : collect();
+
         $areasFormacion = AreaFormacion::where('status', true)
-            ->when($pensumVigenteId, function ($q) use ($pensumVigenteId) {
-                $q->whereHas('grados', fn($g) => $g->where('grado_area_formacions.pensum_id', $pensumVigenteId)->where('grado_area_formacions.status', true));
+            ->when($pensumVigenteId || $areasConHorarioIds->isNotEmpty(), function ($q) use ($pensumVigenteId, $areasConHorarioIds) {
+                $q->where(function ($sub) use ($pensumVigenteId, $areasConHorarioIds) {
+                    if ($pensumVigenteId) {
+                        $sub->whereHas('grados', fn ($g) => $g->where('grado_area_formacions.pensum_id', $pensumVigenteId)->where('grado_area_formacions.status', true));
+                    }
+                    if ($areasConHorarioIds->isNotEmpty()) {
+                        $sub->orWhereIn('id', $areasConHorarioIds);
+                    }
+                });
             })
             ->orderBy('nombre_area_formacion', 'asc')
             ->get();
@@ -301,8 +320,6 @@ class HorarioController extends Controller
             ->orderBy('nombre', 'asc')
             ->get()
             ->unique('nombre');
-
-        $anioEscolarActivo = AnioEscolarSeleccionado::modelo();
 
         $config = $this->configuracionHorarioService->actual();
         $numeroBloques = $config->numero_bloques;
@@ -328,9 +345,13 @@ class HorarioController extends Controller
             // representativo: se filtra por el NOMBRE de la sección para abarcar todos los grados.
             if ($request->filled('seccion_id')) {
                 $nombreSeccion = Seccion::whereKey($request->seccion_id)->value('nombre');
-                $query->whereHas('cargaAcademica.gradoSeccion.seccion', function($q) use ($nombreSeccion) {
-                    $q->where('nombre', $nombreSeccion);
-                });
+                if ($nombreSeccion !== null) {
+                    $query->whereHas('cargaAcademica.gradoSeccion.seccion', function($q) use ($nombreSeccion) {
+                        $q->where('nombre', $nombreSeccion);
+                    });
+                } else {
+                    $query->whereRaw('1 = 0');
+                }
             }
 
             // El filtro de área solo decide QUÉ secciones mostrar; el conteo y las áreas
@@ -346,9 +367,13 @@ class HorarioController extends Controller
                     ->filter()
                     ->unique();
 
-                $query->whereHas('cargaAcademica.gradoSeccion', function($q) use ($seccionesConArea) {
-                    $q->whereIn('seccion_id', $seccionesConArea);
-                });
+                if ($seccionesConArea->isEmpty()) {
+                    $query->whereRaw('1 = 0');
+                } else {
+                    $query->whereHas('cargaAcademica.gradoSeccion', function($q) use ($seccionesConArea) {
+                        $q->whereIn('seccion_id', $seccionesConArea);
+                    });
+                }
             }
 
             $asignaciones = $query->get();
@@ -377,11 +402,12 @@ class HorarioController extends Controller
             })->values();
 
             if ($request->filled('buscar')) {
-                $termino = mb_strtolower(trim($request->buscar));
+                $termino = Str::ascii(mb_strtolower(trim($request->buscar)));
                 $horariosAsignados = $horariosAsignados->filter(function ($item) use ($termino) {
-                    $gradoTexto = mb_strtolower(($item['grado'] ?? '') . '° año');
-                    $seccionTexto = mb_strtolower('sección ' . ($item['seccion'] ?? ''));
-                    $areasTexto = mb_strtolower($item['areas'] ?? '');
+                    $gradoNum = (string) ($item['grado'] ?? '');
+                    $gradoTexto = Str::ascii(mb_strtolower("{$gradoNum} año {$gradoNum}° año"));
+                    $seccionTexto = Str::ascii(mb_strtolower('seccion ' . ($item['seccion'] ?? '')));
+                    $areasTexto = Str::ascii(mb_strtolower($item['areas'] ?? ''));
 
                     return str_contains($gradoTexto, $termino)
                         || str_contains($seccionTexto, $termino)
@@ -552,9 +578,13 @@ class HorarioController extends Controller
             ->get();
 
         $secciones = Seccion::where('status', true)
+            ->when($nivelSeleccionado, fn($q) => $q->where('grado_id', $nivelSeleccionado->id))
             ->orderBy('nombre', 'asc')
-            ->get()
-            ->unique('nombre');
+            ->get();
+
+        if (!$nivelSeleccionado) {
+            $secciones = $secciones->unique('nombre');
+        }
 
         $todasLasSecciones = Seccion::where('status', true)
             ->orderBy('nombre', 'asc')
@@ -572,6 +602,7 @@ class HorarioController extends Controller
             ->where('a.status', true)
             ->whereRaw('LOWER(TRIM(a.tipo_aula)) = ?', [mb_strtolower(Aula::TIPO_REGULAR)])
             ->where('s.status', true)
+            ->when($nivelSeleccionado, fn($q) => $q->where('s.grado_id', $nivelSeleccionado->id))
             ->select('a.*', 's.id as seccion_id', 's.nombre as seccion_nombre')
             ->get()
             ->map(function($aula) {

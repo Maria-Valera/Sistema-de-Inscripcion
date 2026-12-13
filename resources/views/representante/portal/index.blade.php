@@ -94,6 +94,28 @@
 
 @section('content')
     <div class="main-container">
+        @php
+            $gOferta = $ventanasGrupos['oferta'] ?? ['estado' => 'sin_configurar', 'mensaje' => 'No configurado.'];
+            $gInsc = $ventanasGrupos['inscripcion'] ?? ['estado' => 'sin_configurar', 'mensaje' => 'No configurado.'];
+            $gClase = match ($gInsc['estado']) {
+                'abierta' => 'alert-success',
+                'proxima' => 'alert-warning',
+                default => 'alert-secondary',
+            };
+        @endphp
+        <div class="alert {{ $gClase }} d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4 shadow-sm" role="alert" style="border-radius: 12px;">
+            <div class="d-flex align-items-center gap-2">
+                <i class="fas fa-futbol fa-lg"></i>
+                <div>
+                    <div><strong>Grupos Estables — Inscripción:</strong> {{ $gInsc['mensaje'] }}</div>
+                    <div class="small"><strong>Oferta de Docentes:</strong> {{ $gOferta['mensaje'] }}</div>
+                </div>
+            </div>
+            <a href="{{ route('portal-representante.grupos-estables.index') }}" class="btn btn-sm btn-primary fw-semibold" style="border-radius: 8px;">
+                <i class="fas fa-futbol me-1"></i> Ir a Grupos Estables
+            </a>
+        </div>
+
         <div class="row g-4">
             <div class="col-12 col-md-6 col-lg-5">
                 <a href="{{ route('portal-representante.prosecucion.index') }}" class="portal-card-modern h-100">
