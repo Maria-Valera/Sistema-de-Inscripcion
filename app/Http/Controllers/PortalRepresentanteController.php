@@ -22,9 +22,87 @@ class PortalRepresentanteController extends Controller
                 : ['estado' => 'sin_configurar', 'permite_accion' => false, 'mensaje' => 'El período para inscribir en grupos estables aún no ha sido configurado.'],
         ];
 
+        $mesesCortos = [
+            1 => 'ENE', 2 => 'FEB', 3 => 'MAR', 4 => 'ABR',
+            5 => 'MAY', 6 => 'JUN', 7 => 'JUL', 8 => 'AGO',
+            9 => 'SEP', 10 => 'OCT', 11 => 'NOV', 12 => 'DIC',
+        ];
+
+        $eventosMes = collect();
+        if ($calendario) {
+            $hoy = now();
+            $queryMes = $calendario->dias()
+                ->whereYear('fecha', $hoy->year)
+                ->whereMonth('fecha', $hoy->month);
+
+            $diasMes = (clone $queryMes)
+                ->whereDate('fecha', '>=', $hoy->toDateString())
+                ->orderBy('fecha')
+                ->limit(4)
+                ->get();
+
+            if ($diasMes->isEmpty()) {
+                $diasMes = $queryMes->orderBy('fecha')->limit(4)->get();
+            }
+
+            $eventosMes = $diasMes->map(function ($dia) use ($mesesCortos) {
+                return [
+                    'dia' => $dia->fecha->format('d'),
+                    'mes' => $mesesCortos[(int) $dia->fecha->format('n')] ?? strtoupper($dia->fecha->format('M')),
+                    'titulo' => $dia->texto_extraido,
+                    'descripcion' => $dia->es_efemeride ? 'Efeméride' : ($dia->categoria?->value === 'no_laborable' ? 'No laborable' : 'Actividad escolar'),
+                    'color' => $dia->color ? $dia->color->hex() : '#4A6FC1',
+                ];
+            });
+        }
+
+        $representados = collect();
+        if (auth()->check()) {
+            $alumnos = \App\Models\Alumno::visiblesParaRepresentante(auth()->user())
+                ->with([
+                    'persona.tipoDocumento',
+                    'inscripciones' => function ($q) use ($anioActivo) {
+                        if ($anioActivo) {
+                            $q->where('anio_escolar_id', $anioActivo->id);
+                        }
+                        $q->whereNull('fecha_retiro')
+                            ->with(['grado', 'seccion', 'asignacionNotaMiembro.cargaAcademica.grupoEstable'])
+                            ->latest('id');
+                    },
+                ])
+                ->get();
+
+            $representados = $alumnos->map(function ($alumno) {
+                $persona = $alumno->persona;
+                $nombre = trim(($persona->primer_nombre ?? '') . ' ' . ($persona->primer_apellido ?? ''));
+                $iniciales = strtoupper(
+                    mb_substr((string) ($persona->primer_nombre ?? 'E'), 0, 1)
+                    . mb_substr((string) ($persona->primer_apellido ?? ''), 0, 1)
+                );
+                $tipoDoc = $persona->tipoDocumento?->nombre ?? 'V';
+                $cedula = !empty($persona->numero_documento)
+                    ? "{$tipoDoc}-{$persona->numero_documento}"
+                    : 'Sin cédula';
+
+                $inscripcion = $alumno->inscripciones->first();
+
+                return [
+                    'id' => $alumno->id,
+                    'nombre' => $nombre !== '' ? $nombre : 'Estudiante',
+                    'iniciales' => $iniciales !== '' ? $iniciales : 'E',
+                    'cedula' => $cedula,
+                    'nivel' => $inscripcion?->grado ? $inscripcion->grado->numero_grado . '° Año' : 'Sin inscripción activa',
+                    'seccion' => $inscripcion?->seccion ? 'Sección ' . $inscripcion->seccion->nombre : 'Sin sección',
+                    'grupo_estable' => $inscripcion?->asignacionNotaMiembro?->cargaAcademica?->grupoEstable?->nombre,
+                ];
+            });
+        }
+
         return view('representante.portal.index', [
             'anioEscolarActivo' => (bool) $anioActivo,
             'ventanasGrupos' => $ventanasGrupos,
+            'eventosMes' => $eventosMes,
+            'representados' => $representados,
         ]);
     }
 
