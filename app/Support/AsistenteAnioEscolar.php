@@ -159,14 +159,21 @@ class AsistenteAnioEscolar
             ? $anterior->only([
                 'nota_minima', 'nota_maxima', 'nota_aprobatoria',
                 'regla_redondeo', 'porcentaje_alerta_reprobados',
-                'max_lapsos', 'momentos_quedada', 'max_areas_pendientes',
+                'max_lapsos', 'momentos_quedada',
+                'mes_momento_1', 'mes_momento_2', 'mes_momento_3', 'mes_momento_4',
+                'max_areas_pendientes',
             ])
             : [
                 'nota_minima' => 1, 'nota_maxima' => 20, 'nota_aprobatoria' => 10,
                 'regla_redondeo' => ReglaRedondeo::HalfUp,
                 'porcentaje_alerta_reprobados' => 30.00,
                 'max_lapsos' => 3,
-                'momentos_quedada' => 4, 'max_areas_pendientes' => 2,
+                'momentos_quedada' => 4,
+                'mes_momento_1' => 11,
+                'mes_momento_2' => 1,
+                'mes_momento_3' => 2,
+                'mes_momento_4' => 7,
+                'max_areas_pendientes' => 2,
             ];
 
         return ConfiguracionEvaluacion::create(['anio_escolar_id' => $anio->id] + $valores);

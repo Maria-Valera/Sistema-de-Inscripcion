@@ -13,9 +13,11 @@ return new class extends Migration
             $table->id();
             $table->foreignId('inscripcion_id')->constrained('inscripcions')->restrictOnDelete();
             $table->foreignId('area_formacion_id')->constrained('area_formacions')->restrictOnDelete();
+            $table->foreignId('grado_origen_id')->nullable()->constrained('grados')->restrictOnDelete();
             $table->foreignId('carga_academica_id')->nullable()->constrained('cargas_academicas')->restrictOnDelete();
             $table->unsignedTinyInteger('momento'); // 1, 2, 3 o 4
             $table->unsignedTinyInteger('nota');    // entero 1..20 (no se suma ni promedia)
+            $table->enum('estado', ['en_curso', 'aprobada', 'reprobada'])->default('en_curso');
             $table->string('observacion', 500)->nullable();
             $table->foreignId('cargado_por_id')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('cargado_at')->nullable();

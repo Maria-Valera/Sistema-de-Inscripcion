@@ -11,11 +11,15 @@ return new class extends Migration
     {
         $isSqlite = DB::getDriverName() === 'sqlite';
 
-        // 1. configuracion_evaluacions: agregar porcentaje_alerta_reprobados (RF-09)
+        // 1. configuracion_evaluacions: agregar porcentaje_alerta_reprobados (RF-09) y meses de los 4 momentos pedagógicos
         Schema::table('configuracion_evaluacions', function (Blueprint $table) {
             $table->decimal('porcentaje_alerta_reprobados', 5, 2)
                 ->default(30.00)
                 ->after('regla_redondeo');
+            $table->unsignedTinyInteger('mes_momento_1')->default(11)->after('momentos_quedada');
+            $table->unsignedTinyInteger('mes_momento_2')->default(1)->after('mes_momento_1');
+            $table->unsignedTinyInteger('mes_momento_3')->default(2)->after('mes_momento_2');
+            $table->unsignedTinyInteger('mes_momento_4')->default(7)->after('mes_momento_3');
         });
 
         // 2. lapsos: renombrar cerrado_por -> cerrado_por_id
@@ -75,6 +79,9 @@ return new class extends Migration
             DB::statement(
                 'ALTER TABLE configuracion_evaluacions ADD CONSTRAINT chk_config_porcentaje_alerta CHECK (porcentaje_alerta_reprobados >= 0 AND porcentaje_alerta_reprobados <= 100)'
             );
+            DB::statement(
+                'ALTER TABLE configuracion_evaluacions ADD CONSTRAINT chk_config_meses_momentos CHECK (mes_momento_1 BETWEEN 1 AND 12 AND mes_momento_2 BETWEEN 1 AND 12 AND mes_momento_3 BETWEEN 1 AND 12 AND mes_momento_4 BETWEEN 1 AND 12)'
+            );
         }
     }
 
@@ -85,6 +92,7 @@ return new class extends Migration
         if (! $isSqlite) {
             DB::statement('ALTER TABLE cortes DROP CHECK chk_cortes_nota_minima');
             DB::statement('ALTER TABLE configuracion_evaluacions DROP CHECK chk_config_porcentaje_alerta');
+            DB::statement('ALTER TABLE configuracion_evaluacions DROP CHECK chk_config_meses_momentos');
         }
 
         if ($isSqlite) {
@@ -134,7 +142,13 @@ return new class extends Migration
         }
 
         Schema::table('configuracion_evaluacions', function (Blueprint $table) {
-            $table->dropColumn('porcentaje_alerta_reprobados');
+            $table->dropColumn([
+                'porcentaje_alerta_reprobados',
+                'mes_momento_1',
+                'mes_momento_2',
+                'mes_momento_3',
+                'mes_momento_4',
+            ]);
         });
     }
 };

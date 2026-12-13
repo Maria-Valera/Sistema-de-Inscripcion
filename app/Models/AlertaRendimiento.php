@@ -7,23 +7,27 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AlertaRendimiento extends Model
 {
+    public const TIPO_SECCION_CORTE = 'seccion_corte';
+    public const TIPO_ESTUDIANTE_CORTES = 'estudiante_cortes';
+
     protected $table = 'alertas_rendimiento';
 
     protected $fillable = [
+        'tipo',
         'carga_academica_id',
+        'lapso_id',
         'corte_id',
+        'inscripcion_id',
         'porcentaje_reprobados',
+        'cortes_reprobados',
+        'detalle',
         'fecha_alerta',
-        'atendida',
-        'atendida_por_id',
-        'atendida_at',
     ];
 
     protected $casts = [
         'porcentaje_reprobados' => 'decimal:2',
+        'cortes_reprobados' => 'integer',
         'fecha_alerta' => 'datetime',
-        'atendida' => 'boolean',
-        'atendida_at' => 'datetime',
     ];
 
     public function cargaAcademica(): BelongsTo
@@ -31,13 +35,18 @@ class AlertaRendimiento extends Model
         return $this->belongsTo(CargaAcademica::class, 'carga_academica_id');
     }
 
+    public function lapso(): BelongsTo
+    {
+        return $this->belongsTo(Lapso::class, 'lapso_id');
+    }
+
     public function corte(): BelongsTo
     {
         return $this->belongsTo(Corte::class, 'corte_id');
     }
 
-    public function atendidaPor(): BelongsTo
+    public function inscripcion(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'atendida_por_id');
+        return $this->belongsTo(Inscripcion::class, 'inscripcion_id');
     }
 }

@@ -33,6 +33,10 @@ class ConfiguracionEvaluacionRequest extends FormRequest
                 'porcentaje_alerta_reprobados',
                 $actual?->porcentaje_alerta_reprobados ?? 30
             ),
+            'mes_momento_1' => $this->input('mes_momento_1', $actual?->mes_momento_1 ?? 11),
+            'mes_momento_2' => $this->input('mes_momento_2', $actual?->mes_momento_2 ?? 1),
+            'mes_momento_3' => $this->input('mes_momento_3', $actual?->mes_momento_3 ?? 2),
+            'mes_momento_4' => $this->input('mes_momento_4', $actual?->mes_momento_4 ?? 7),
         ]);
     }
 
@@ -53,6 +57,10 @@ class ConfiguracionEvaluacionRequest extends FormRequest
             'porcentaje_alerta_reprobados' => ['required', 'numeric', 'min:0', 'max:100'],
             'max_lapsos' => ['required', 'integer', 'min:1', 'max:6'],
             'momentos_quedada' => ['required', 'integer', 'min:1', 'max:6'],
+            'mes_momento_1' => ['required', 'integer', 'min:1', 'max:12'],
+            'mes_momento_2' => ['required', 'integer', 'min:1', 'max:12'],
+            'mes_momento_3' => ['required', 'integer', 'min:1', 'max:12'],
+            'mes_momento_4' => ['required', 'integer', 'min:1', 'max:12'],
             'max_areas_pendientes' => ['required', 'integer', 'min:0', 'max:5'],
         ];
     }

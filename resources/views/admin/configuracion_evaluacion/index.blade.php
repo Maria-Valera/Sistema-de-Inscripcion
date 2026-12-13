@@ -124,6 +124,7 @@
                                 <th style="text-align: center">Alerta reprob.</th>
                                 <th style="text-align: center">Máx. lapsos</th>
                                 <th style="text-align: center">Máx. pendientes</th>
+                                <th style="text-align: center">Meses momentos pend.</th>
                                 @can('configuracion_evaluacion.gestionar')
                                     <th style="text-align: center; width: 120px">Acciones</th>
                                 @endcan
@@ -141,6 +142,12 @@
                                     <td style="text-align: center">{{ rtrim(rtrim(number_format((float) $config->porcentaje_alerta_reprobados, 2, '.', ''), '0'), '.') }}%</td>
                                     <td style="text-align: center">{{ $config->max_lapsos }}</td>
                                     <td style="text-align: center">{{ $config->max_areas_pendientes }}</td>
+                                    <td style="text-align: center; font-size: 0.82rem;">
+                                        M1: {{ \App\Models\ConfiguracionEvaluacion::nombreMes($config->mesDeMomento(1), true) }} ·
+                                        M2: {{ \App\Models\ConfiguracionEvaluacion::nombreMes($config->mesDeMomento(2), true) }} ·
+                                        M3: {{ \App\Models\ConfiguracionEvaluacion::nombreMes($config->mesDeMomento(3), true) }} ·
+                                        M4: {{ \App\Models\ConfiguracionEvaluacion::nombreMes($config->mesDeMomento(4), true) }}
+                                    </td>
                                     @can('configuracion_evaluacion.gestionar')
                                         <td style="text-align: center">
                                             {{-- Solo la del año activo se edita o elimina; las de años anteriores quedan como se usaron --}}
@@ -165,7 +172,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8">
+                                    <td colspan="9">
                                         <div class="empty-state">
                                             <div class="empty-icon"><i class="fas fa-sliders-h"></i></div>
                                             <h4>No hay configuraciones registradas</h4>
