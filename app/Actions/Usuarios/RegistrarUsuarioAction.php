@@ -3,6 +3,7 @@
 namespace App\Actions\Usuarios;
 
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class RegistrarUsuarioAction
@@ -29,7 +30,14 @@ class RegistrarUsuarioAction
         $user = $resultado['user'];
 
         // Disparar evento Registered para envío automático de correo de verificación
-        event(new \Illuminate\Auth\Events\Registered($user));
+        try {
+            event(new \Illuminate\Auth\Events\Registered($user));
+        } catch (\Throwable $e) {
+            Log::error('Error al enviar correo de verificación en auto-registro: ' . $e->getMessage(), [
+                'user_id' => $user->id,
+                'email'   => $user->email,
+            ]);
+        }
 
         return $user;
     }

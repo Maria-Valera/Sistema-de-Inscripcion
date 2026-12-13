@@ -6,11 +6,13 @@ use App\Mail\AccesoUsuarioMailable;
 use App\Models\Auditoria;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
 class ReenviarAccesoAction
 {
+    public bool $ultimoCorreoEnviado = true;
     /**
      * Genera una nueva contraseña temporal segura para el usuario,
      * actualiza debe_cambiar_password = true y email_verified_at = null,
@@ -44,7 +46,16 @@ class ReenviarAccesoAction
         );
 
         // d) Enviar la nueva contraseña temporal por correo usando el Mailable
-        Mail::to($user->email)->send(new AccesoUsuarioMailable($user, $passwordTemporal));
+        try {
+            Mail::to($user->email)->send(new AccesoUsuarioMailable($user, $passwordTemporal));
+            $this->ultimoCorreoEnviado = true;
+        } catch (\Throwable $e) {
+            $this->ultimoCorreoEnviado = false;
+            Log::error('Error al reenviar correo de acceso: ' . $e->getMessage(), [
+                'user_id' => $user->id,
+                'email'   => $user->email,
+            ]);
+        }
 
         return $passwordTemporal;
     }
