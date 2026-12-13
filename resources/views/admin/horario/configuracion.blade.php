@@ -1561,8 +1561,63 @@
                 .catch(err => console.error('Error al cargar posiciones:', err));
             }
 
+            const todasLasAreasPosiciones = selectArea
+                ? Array.from(selectArea.options).map(opt => ({
+                    value: opt.value,
+                    text: opt.text,
+                    grados: (() => {
+                        try { return JSON.parse(opt.dataset.grados || '[]'); } catch { return []; }
+                    })()
+                }))
+                : [];
+
+            function filtrarAreasPorGrado() {
+                if (!selectArea || !selectGrado) return;
+                const gradoVal = parseInt(selectGrado.value, 10);
+                const areaAnterior = selectArea.value;
+
+                const areasFiltradas = (!gradoVal || gradoVal === 0)
+                    ? todasLasAreasPosiciones
+                    : todasLasAreasPosiciones.filter(a => a.grados.includes(gradoVal));
+
+                selectArea.innerHTML = '';
+                if (areasFiltradas.length === 0) {
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = 'Sin áreas asignadas en la malla para este grado';
+                    selectArea.appendChild(opt);
+                    document.querySelectorAll('.celda-posicion').forEach(c => aplicarEstadoACelda(c, 'disponible'));
+                } else {
+                    areasFiltradas.forEach(a => {
+                        const opt = document.createElement('option');
+                        opt.value = a.value;
+                        opt.textContent = a.text;
+                        opt.dataset.grados = JSON.stringify(a.grados);
+                        selectArea.appendChild(opt);
+                    });
+
+                    if (areasFiltradas.some(a => a.value === areaAnterior)) {
+                        selectArea.value = areaAnterior;
+                    } else {
+                        selectArea.value = areasFiltradas[0].value;
+                    }
+                }
+
+                if (window.jQuery && jQuery.fn.select2 && jQuery(selectArea).hasClass('select2-hidden-accessible')) {
+                    jQuery(selectArea).trigger('change.select2');
+                }
+            }
+
             if (selectArea) selectArea.addEventListener('change', cargarPosiciones);
-            if (selectGrado) selectGrado.addEventListener('change', cargarPosiciones);
+            if (selectGrado) {
+                selectGrado.addEventListener('change', function () {
+                    filtrarAreasPorGrado();
+                    cargarPosiciones();
+                });
+                if (selectGrado.value && selectGrado.value !== '0') {
+                    filtrarAreasPorGrado();
+                }
+            }
 
             if (btnGuardar) {
                 btnGuardar.addEventListener('click', function () {

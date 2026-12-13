@@ -75,19 +75,39 @@ class ConfiguracionHorarioController extends Controller
         $dias = Dia::cases();
 
         // Datos para la pestaña de Posiciones Pedagógicas por Materia
+        $pensumVigenteId = \App\Models\Pensum::whereNull('anio_fin')
+            ->where('status', true)
+            ->orderByDesc('anio_inicio')
+            ->value('id');
+
         $areas = AreaFormacion::where('status', true)
+            ->when($pensumVigenteId, function ($q) use ($pensumVigenteId) {
+                $q->whereHas('grados', fn ($g) => $g->where('grado_area_formacions.pensum_id', $pensumVigenteId)->where('grado_area_formacions.status', true));
+            })
+            ->with(['grados' => function ($q) use ($pensumVigenteId) {
+                $q->where('grado_area_formacions.status', true);
+                if ($pensumVigenteId) {
+                    $q->where('grado_area_formacions.pensum_id', $pensumVigenteId);
+                }
+            }])
             ->orderBy('nombre_area_formacion', 'asc')
-            ->get();
+            ->get()
+            ->each(function ($area) {
+                $area->grado_ids = $area->grados->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+            });
 
         $grados = Grado::where('status', true)
             ->orderBy('numero_grado', 'asc')
             ->get();
 
-        $areaId = $request->query('area_id', $areas->first()?->id);
         $gradoId = $request->query('grado_id');
         if ($gradoId === '' || $gradoId === '0') {
             $gradoId = null;
         }
+        $areasIniciales = $gradoId !== null
+            ? $areas->filter(fn ($a) => in_array((int) $gradoId, $a->grado_ids, true))
+            : $areas;
+        $areaId = $request->query('area_id', $areasIniciales->first()?->id ?? $areas->first()?->id);
 
         $posicionesMap = [];
         if ($areaId) {
