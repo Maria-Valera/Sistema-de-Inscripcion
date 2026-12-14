@@ -1,6 +1,6 @@
 @extends('adminlte::page')
 
-@section('title', 'Cierre de ' . $lapso->nombre)
+@section('title', 'Cierre de Lapso ' . $lapso->numero)
 
 @section('css')
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
@@ -16,6 +16,8 @@
         .resumen-ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
         .resumen-pendiente { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
         .resumen-cerrado { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+        .promedio-seccion-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.25rem; border-radius: 12px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; margin-bottom: 1rem; }
+        .area-chip { display: inline-block; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0.15rem 0.45rem; font-size: 0.76rem; margin: 2px; }
     </style>
 @stop
 
@@ -25,7 +27,10 @@
             <div class="header-title">
                 <div class="icon-wrapper"><i class="fas fa-flag-checkered"></i></div>
                 <div>
-                    <h1 class="title-main">Cierre de {{ $lapso->nombre }} y Notas Oficiales</h1>
+                    <h1 class="title-main">
+                        Cierre de Lapso {{ $lapso->numero }} ({{ $lapso->nombre }})
+                        <span class="badge bg-primary ms-2" style="font-size: 0.85rem;">Lapso {{ $lapso->numero }}</span>
+                    </h1>
                     <p class="title-subtitle">
                         Año escolar {{ $lapso->anioEscolar->inicio_anio_escolar->format('Y') }} - {{ $lapso->anioEscolar->cierre_anio_escolar->format('Y') }}
                         · Estado: <strong>{{ $lapso->estado->label() }}</strong>
@@ -55,7 +60,7 @@
         @include('partials.alerta-modo-consulta')
         @include('admin.lapsos._mensajes')
 
-        {{-- Banner de estado del lapso y botón de cierre oficial --}}
+        {{-- Banner de estado del lapso --}}
         @php
             $claseBanner = $lapso->estado === \App\Enums\EstadoLapso::Cerrado
                 ? 'resumen-cerrado'
@@ -64,45 +69,89 @@
         <div class="resumen-cierre {{ $claseBanner }}">
             <div>
                 @if ($lapso->estado === \App\Enums\EstadoLapso::Cerrado)
-                    <strong><i class="fas fa-lock me-1"></i> {{ $lapso->nombre }} cerrado oficialmente.</strong>
+                    <strong><i class="fas fa-lock me-1"></i> Lapso {{ $lapso->numero }} cerrado oficialmente.</strong>
                     <div class="small mt-1">
                         Cerrado por {{ $lapso->cerradoPor?->name ?? 'Sistema' }}
                         @if ($lapso->cerrado_at) el {{ $lapso->cerrado_at->format('d/m/Y H:i') }} @endif
-                        · {{ $notasOficiales->count() }} notas oficiales congeladas.
+                        · Tandas cerradas: <strong>{{ $tandasCompletas }} / {{ $tandas->count() }}</strong>.
                     </div>
                 @elseif ($puedeCerrarLapso)
-                    <strong><i class="fas fa-check-circle me-1"></i> Todos los cortes ({{ $lapso->cortes->count() }}) están cerrados.</strong>
-                    <div class="small mt-1">El lapso está listo para calcular las definitivas y congelar las notas oficiales.</div>
-                @else
-                    <strong><i class="fas fa-exclamation-triangle me-1"></i> Aún no se puede cerrar el lapso.</strong>
+                    <strong><i class="fas fa-check-circle me-1"></i> Todos los cortes ({{ $lapso->cortes->count() }}) del Lapso {{ $lapso->numero }} están cerrados.</strong>
                     <div class="small mt-1">
-                        El lapso debe estar en estado <strong>Abierto</strong> y todos sus cortes deben estar en estado <strong>Cerrado</strong>.
+                        Procesa el cierre <strong>por tanda (Año y Sección en orden)</strong> para evitar sobrecarga. Progreso: <strong>{{ $tandasCompletas }} / {{ $tandas->count() }} tandas</strong>.
+                    </div>
+                @else
+                    <strong><i class="fas fa-exclamation-triangle me-1"></i> Aún no se puede cerrar el Lapso {{ $lapso->numero }}.</strong>
+                    <div class="small mt-1">
+                        El lapso debe estar en estado <strong>Abierto</strong> y todos sus cortes en estado <strong>Cerrado</strong>.
                     </div>
                 @endif
             </div>
 
             @can('cierre_lapso.gestionar')
                 @if ($puedeCerrarLapso)
-                    <button type="button" class="btn-primary-modern" data-bs-toggle="modal" data-bs-target="#modalCerrarLapso">
-                        <i class="fas fa-lock me-1"></i> Cerrar lapso y congelar notas oficiales
+                    <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#modalCerrarLapso">
+                        <i class="fas fa-lock me-1"></i> Cerrar lapso completo
                     </button>
                 @endif
             @endcan
         </div>
 
-        {{-- Sección 1: Semáforo de entrega de cargas --}}
+        {{-- Selector de Tanda por Año y Sección (1er Año A -> 5to Año + Grupos Estables) --}}
+        @if ($tandas->isNotEmpty())
+            <div class="card-modern mb-4">
+                <div class="card-body-modern">
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-7">
+                            <form method="GET" action="{{ route('admin.cierre_lapso.index', $lapso) }}">
+                                <label for="filtro_tanda" class="form-label-modern">
+                                    Tanda (Año y Sección en orden · Lapso {{ $lapso->numero }})
+                                </label>
+                                <select id="filtro_tanda" name="tanda" class="form-control-modern" onchange="this.form.submit()">
+                                    @foreach ($tandas as $t)
+                                        <option value="{{ $t['clave'] }}" @selected(($tandaActual['clave'] ?? '') === $t['clave'])>
+                                            {{ $t['etiqueta'] }} — {{ $t['cerradas'] }}/{{ $t['total_cargas'] }} cargas cerradas
+                                            {{ $t['completa'] ? '✓' : '(Pendiente)' }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </form>
+                        </div>
+
+                        <div class="col-md-5 text-md-end">
+                            @can('cierre_lapso.gestionar')
+                                @if ($puedeCerrarLapso && $tandaActual)
+                                    <form action="{{ route('admin.cierre_lapso.cerrar_tanda', $lapso) }}" method="POST" class="d-inline">
+                                        @csrf
+                                        <input type="hidden" name="tanda" value="{{ $tandaActual['clave'] }}">
+                                        <button type="submit" class="btn-primary-modern w-100">
+                                            <i class="fas fa-bolt me-1"></i>
+                                            {{ $tandaActual['completa'] ? 'Recalcular tanda: ' : 'Cerrar tanda: ' }}{{ $tandaActual['etiqueta'] }}
+                                        </button>
+                                    </form>
+                                @endif
+                            @endcan
+                        </div>
+                    </div>
+                </div>
+            </div>
+        @endif
+
+        {{-- Sección 1: Estado de cargas de la tanda seleccionada (sin botón Entregar) --}}
         <div class="card-modern mb-4">
             <div class="card-header-modern d-flex align-items-center justify-content-between flex-wrap gap-3">
                 <div class="header-left d-flex align-items-center gap-3">
                     <div class="header-icon"><i class="fas fa-traffic-light"></i></div>
                     <div>
-                        <h3 class="mb-0">Semáforo de entrega por carga académica</h3>
-                        <p class="mb-0 text-muted">{{ $cargas->count() }} cargas activas en el año</p>
+                        <h3 class="mb-0">
+                            Cargas de {{ $tandaActual['etiqueta'] ?? 'la tanda' }} · Lapso {{ $lapso->numero }}
+                        </h3>
+                        <p class="mb-0 text-muted">{{ $cargas->count() }} cargas activas en esta tanda</p>
                     </div>
                 </div>
                 <div style="min-width: 260px;">
                     <input type="search" id="buscarCarga" class="form-control form-control-sm"
-                        placeholder="Buscar por docente, área, sección o estado...">
+                        placeholder="Buscar por docente, área o estado...">
                 </div>
             </div>
 
@@ -114,9 +163,8 @@
                                 <th>Área / Grupo</th>
                                 <th>Grado y Sección</th>
                                 <th>Docente</th>
-                                <th style="text-align: center">Estado</th>
-                                <th style="text-align: center">Entregada</th>
-                                <th style="text-align: center; width: 140px">Acción</th>
+                                <th style="text-align: center">Estado en Lapso {{ $lapso->numero }}</th>
+                                <th style="text-align: center">Cerrada el</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -125,10 +173,10 @@
                                     $cl = $cargaLapsos->get($carga->id);
                                     $estadoCarga = $cl?->estado ?? \App\Enums\EstadoCarga::Planificacion;
                                     $area = $carga->areaFormacion?->nombre_area_formacion
-                                        ?? ('Grupo: ' . ($carga->grupoEstable?->nombre_grupo_estable ?? '—'));
+                                        ?? ('[Grupo Estable] ' . ($carga->grupoEstable?->nombre_grupo_estable ?? '—'));
                                     $seccion = $carga->gradoSeccion
                                         ? trim(($carga->gradoSeccion->grado?->nombre_grado ?? '') . ' ' . ($carga->gradoSeccion->seccion?->nombre ?? ''))
-                                        : '—';
+                                        : 'Grupo Estable';
                                     $docente = $carga->docente?->nombre_completo ?? '—';
                                 @endphp
                                 <tr class="fila-carga" data-texto="{{ strtolower($area . ' ' . $seccion . ' ' . $docente . ' ' . $estadoCarga->label()) }}">
@@ -139,31 +187,15 @@
                                         <span class="badge-estado badge-{{ $estadoCarga->value }}">{{ $estadoCarga->label() }}</span>
                                     </td>
                                     <td style="text-align: center">
-                                        {{ $cl?->entregada_at ? $cl->entregada_at->format('d/m/Y H:i') : '—' }}
-                                    </td>
-                                    <td style="text-align: center">
-                                        @can('calificaciones.gestionar')
-                                            @if ($puedeCerrarLapso && $estadoCarga !== \App\Enums\EstadoCarga::Cerrada)
-                                                <form action="{{ route('admin.cierre_lapso.entregar', [$lapso, $carga]) }}" method="POST">
-                                                    @csrf
-                                                    <button type="submit" class="btn btn-sm btn-outline-primary">
-                                                        <i class="fas fa-paper-plane me-1"></i>
-                                                        {{ $estadoCarga === \App\Enums\EstadoCarga::Entregada ? 'Recalcular' : 'Entregar' }}
-                                                    </button>
-                                                </form>
-                                            @else
-                                                <span class="text-muted small">—</span>
-                                            @endif
-                                        @endcan
+                                        {{ $cl?->cerrada_at ? $cl->cerrada_at->format('d/m/Y H:i') : '—' }}
                                     </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6">
+                                    <td colspan="5">
                                         <div class="empty-state">
                                             <div class="empty-icon"><i class="fas fa-traffic-light"></i></div>
-                                            <h4>No hay cargas académicas activas</h4>
-                                            <p>Genera las cargas del año antes de cerrar el lapso.</p>
+                                            <h4>No hay cargas académicas activas en esta tanda</h4>
                                         </div>
                                     </td>
                                 </tr>
@@ -175,13 +207,13 @@
         </div>
 
         {{-- Sección 2: Notas oficiales congeladas (nota_lapsos) --}}
-        <div class="card-modern">
+        <div class="card-modern mb-4">
             <div class="card-header-modern d-flex align-items-center justify-content-between flex-wrap gap-3">
                 <div class="header-left d-flex align-items-center gap-3">
                     <div class="header-icon"><i class="fas fa-award"></i></div>
                     <div>
-                        <h3 class="mb-0">Notas oficiales del lapso (<code>nota_lapsos</code>)</h3>
-                        <p class="mb-0 text-muted">{{ $notasOficiales->count() }} registros oficiales</p>
+                        <h3 class="mb-0">Notas oficiales · Lapso {{ $lapso->numero }} ({{ $tandaActual['etiqueta'] ?? 'Todas' }})</h3>
+                        <p class="mb-0 text-muted">{{ $notasOficiales->count() }} registros oficiales congelados</p>
                     </div>
                 </div>
                 <div style="min-width: 260px;">
@@ -198,9 +230,9 @@
                                 <th>Estudiante</th>
                                 <th>Cédula</th>
                                 <th>Área de Formación</th>
-                                <th style="text-align: center">Calculada</th>
-                                <th style="text-align: center">Nota Lapso</th>
-                                <th style="text-align: center">Definitiva</th>
+                                <th style="text-align: center">Prom. Cortes</th>
+                                <th style="text-align: center">Nota Lapso {{ $lapso->numero }}</th>
+                                <th style="text-align: center">Nota Final Acum.</th>
                                 <th style="text-align: center">Condición</th>
                                 <th style="text-align: center">Estado</th>
                             </tr>
@@ -236,8 +268,8 @@
                                     <td colspan="8">
                                         <div class="empty-state">
                                             <div class="empty-icon"><i class="fas fa-award"></i></div>
-                                            <h4>Sin notas oficiales congeladas todavía</h4>
-                                            <p>Se generarán automáticamente al cerrar oficialmente el lapso.</p>
+                                            <h4>Sin notas oficiales congeladas todavía en esta tanda</h4>
+                                            <p>Usa el botón "Cerrar tanda" cuando los cortes del Lapso {{ $lapso->numero }} estén cerrados.</p>
                                         </div>
                                     </td>
                                 </tr>
@@ -248,14 +280,14 @@
             </div>
         </div>
 
-        {{-- Sección 3: Promedios por estudiante (para el boletín, 2 decimales, solo áreas numéricas) --}}
-        <div class="card-modern mt-4">
+        {{-- Sección 3: Promedios de estudiantes + Promedio de la Sección (para el boletín) --}}
+        <div class="card-modern">
             <div class="card-header-modern d-flex align-items-center justify-content-between flex-wrap gap-3">
                 <div class="header-left d-flex align-items-center gap-3">
                     <div class="header-icon"><i class="fas fa-calculator"></i></div>
                     <div>
-                        <h3 class="mb-0">Promedios de estudiantes (para boletín)</h3>
-                        <p class="mb-0 text-muted">Calculados solo con áreas numéricas (excluye cualitativas y grupos estables)</p>
+                        <h3 class="mb-0">Promedios de estudiantes · Lapso {{ $lapso->numero }} (para boletín)</h3>
+                        <p class="mb-0 text-muted">Calculados solo con áreas numéricas (excluye Orientación y Convivencia y grupos estables)</p>
                     </div>
                 </div>
                 <div style="min-width: 260px;">
@@ -265,16 +297,37 @@
             </div>
 
             <div class="card-body-modern">
+                @if ($promedioSeccion && $promedioSeccion['cantidad_estudiantes'] > 0)
+                    <div class="promedio-seccion-card">
+                        <div>
+                            <strong><i class="fas fa-users me-1"></i> Promedio de la Sección ({{ $tandaActual['etiqueta'] }})</strong>
+                            <div class="small mt-1">
+                                Suma de promedios finales: <strong>{{ number_format($promedioSeccion['suma_promedios'], 2, ',', '.') }}</strong>
+                                &divide; <strong>{{ $promedioSeccion['cantidad_estudiantes'] }}</strong> estudiantes de la sección
+                            </div>
+                        </div>
+                        <div class="d-flex gap-4 align-items-center">
+                            <div class="text-center">
+                                <div class="small text-muted">Prom. Lapso {{ $lapso->numero }} (sección)</div>
+                                <div class="h5 mb-0 fw-bold">{{ number_format($promedioSeccion['promedio_lapso_seccion'], 2, ',', '.') }}</div>
+                            </div>
+                            <div class="text-center">
+                                <div class="small text-muted">Promedio de la Sección</div>
+                                <div class="h3 mb-0 fw-bold text-primary">{{ number_format($promedioSeccion['promedio_seccion'], 2, ',', '.') }}</div>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+
                 <div class="table-wrapper">
                     <table class="table-modern">
                         <thead>
                             <tr>
                                 <th>Estudiante</th>
-                                <th>Cédula</th>
-                                <th style="text-align: center">Áreas numéricas</th>
-                                <th style="text-align: center">Suma {{ $lapso->nombre }}</th>
-                                <th style="text-align: center">Promedio {{ $lapso->nombre }}</th>
-                                <th style="text-align: center">Promedio General</th>
+                                <th>Áreas numéricas del Lapso {{ $lapso->numero }} (y total)</th>
+                                <th style="text-align: center">Suma Lapso {{ $lapso->numero }}</th>
+                                <th style="text-align: center">Promedio Lapso {{ $lapso->numero }}</th>
+                                <th style="text-align: center">Promedio del Estudiante</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -285,20 +338,33 @@
                                     $ced = $p?->numero_documento ?? '—';
                                 @endphp
                                 <tr class="fila-promedio" data-texto="{{ strtolower($est . ' ' . $ced) }}">
-                                    <td><strong>{{ $est }}</strong></td>
-                                    <td>{{ $ced }}</td>
-                                    <td style="text-align: center">{{ $fila['lapso']['cantidad_areas'] }}</td>
+                                    <td>
+                                        <strong>{{ $est }}</strong><br>
+                                        <small class="text-muted">{{ $ced }}</small>
+                                    </td>
+                                    <td>
+                                        <div>
+                                            @foreach ($fila['lapso']['areas'] as $a)
+                                                <span class="area-chip">
+                                                    {{ $a['nombre'] }}: <strong>{{ str_pad((string) $a['nota'], 2, '0', STR_PAD_LEFT) }}</strong>
+                                                </span>
+                                            @endforeach
+                                        </div>
+                                        <small class="text-muted d-block mt-1">
+                                            Total: <strong>{{ $fila['lapso']['cantidad_areas'] }}</strong> áreas de formación numéricas
+                                        </small>
+                                    </td>
                                     <td style="text-align: center">{{ $fila['lapso']['suma'] }}</td>
                                     <td style="text-align: center"><strong>{{ number_format($fila['lapso']['promedio'], 2, ',', '.') }}</strong></td>
                                     <td style="text-align: center"><strong>{{ number_format($fila['general']['promedio'], 2, ',', '.') }}</strong></td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="6">
+                                    <td colspan="5">
                                         <div class="empty-state">
                                             <div class="empty-icon"><i class="fas fa-calculator"></i></div>
-                                            <h4>Sin promedios calculados todavía</h4>
-                                            <p>Aparecerán automáticamente al cerrar el lapso.</p>
+                                            <h4>Sin promedios calculados todavía en esta sección</h4>
+                                            <p>Aparecerán automáticamente al cerrar la tanda del Lapso {{ $lapso->numero }}.</p>
                                         </div>
                                     </td>
                                 </tr>

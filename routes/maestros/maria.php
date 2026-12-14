@@ -104,23 +104,20 @@ Route::middleware(['permission:calificaciones.gestionar'])->group(function () {
     Route::post('calificaciones/{cargaAcademica}/lapso/{lapso}/literal', [CalificacionController::class, 'guardarLiteral'])
         ->name('calificaciones.guardar_literal');
 });
-// ===== TM4: Cierre de lapso y notas oficiales =====
+// ===== TM4: Cierre de lapso por tanda (Grado/Sección) y notas oficiales =====
 Route::get('lapsos/{lapso}/cierre', [CierreLapsoController::class, 'index'])
     ->middleware('permission:cierre_lapso.ver')->name('cierre_lapso.index');
 
-Route::post('lapsos/{lapso}/cargas/{cargaAcademica}/entregar', [CierreLapsoController::class, 'entregar'])
-    ->middleware('permission:calificaciones.gestionar')->name('cierre_lapso.entregar');
+Route::post('lapsos/{lapso}/cerrar-tanda', [CierreLapsoController::class, 'cerrarTanda'])
+    ->middleware('permission:cierre_lapso.gestionar')->name('cierre_lapso.cerrar_tanda');
 
 Route::post('lapsos/{lapso}/cerrar', [CierreLapsoController::class, 'cerrar'])
     ->middleware('permission:cierre_lapso.gestionar')->name('cierre_lapso.cerrar');
 
 
-// ===== TM5: Alertas de rendimiento (RF-09) =====
+// ===== TM5: Alertas de rendimiento (solo consulta) =====
 Route::get('alertas_rendimiento', [AlertaRendimientoController::class, 'index'])
     ->middleware('permission:alertas_rendimiento.ver')->name('alertas_rendimiento.index');
-
-Route::post('alertas_rendimiento/{alertaRendimiento}/atender', [AlertaRendimientoController::class, 'atender'])
-    ->middleware('permission:alertas_rendimiento.gestionar')->name('alertas_rendimiento.atender');
 
 
 // ===== Materia pendiente: carga de notas de los 4 momentos =====

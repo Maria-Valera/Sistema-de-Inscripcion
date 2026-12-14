@@ -88,7 +88,6 @@ return [
         'grupo' => 'notas',
         'permisos' => [
             'alertas_rendimiento.ver',
-            'alertas_rendimiento.gestionar',
         ],
     ],
 

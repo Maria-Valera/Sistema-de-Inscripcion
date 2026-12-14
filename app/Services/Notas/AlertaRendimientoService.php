@@ -7,19 +7,23 @@ use App\Models\CargaAcademica;
 use App\Models\ConfiguracionEvaluacion;
 use App\Models\Corte;
 use App\Models\CorteNota;
-use App\Models\User;
-use DomainException;
 
 class AlertaRendimientoService
 {
     /**
-     * Evalúa el porcentaje de reprobados (< nota_aprobatoria) de una carga académica en un corte
-     * y crea/actualiza una única alerta en `alertas_rendimiento` si alcanza o supera el umbral del año.
+     * Evalúa y sincroniza ambos tipos de alertas de rendimiento (solo consulta):
+     * 1) `seccion_corte`: cuando el % de reprobados (< nota_aprobatoria) de la sección en un corte
+     *    alcanza o supera `porcentaje_alerta_reprobados` (ej. 30%).
+     * 2) `estudiante_cortes`: cuando un estudiante individual reprueba 2 o más cortes
+     *    (< nota_aprobatoria) en esa carga académica dentro del lapso.
+     *
+     * @return array{alerta_seccion: ?AlertaRendimiento, alertas_estudiantes: int}
      */
-    public function evaluarCorte(CargaAcademica $carga, Corte $corte): ?AlertaRendimiento
+    public function evaluarCorte(CargaAcademica $carga, Corte $corte): array
     {
         $corte->loadMissing('lapso');
-        $anioId = $corte->lapso?->anio_escolar_id;
+        $lapso = $corte->lapso;
+        $anioId = $lapso?->anio_escolar_id;
 
         $config = $anioId
             ? ConfiguracionEvaluacion::where('anio_escolar_id', $anioId)->first()
@@ -27,61 +31,96 @@ class AlertaRendimientoService
 
         $notaAprobatoria = (int) ($config?->nota_aprobatoria ?? 10);
         $umbral = (float) ($config?->porcentaje_alerta_reprobados ?? 30.00);
+        $ahora = now();
 
-        $total = CorteNota::where('carga_academica_id', $carga->id)
+        // ----- 1. Alerta por sección/corte (>= umbral% reprobados) -----
+        $alertaSeccion = null;
+        $notasCorte = CorteNota::where('carga_academica_id', $carga->id)
             ->where('corte_id', $corte->id)
-            ->count();
+            ->get(['inscripcion_id', 'nota_corte']);
 
-        if ($total === 0) {
-            return null;
+        $total = $notasCorte->count();
+        if ($total > 0) {
+            $reprobados = $notasCorte->filter(fn ($n) => (int) $n->nota_corte < $notaAprobatoria)->count();
+            $porcentaje = round(($reprobados / $total) * 100, 2);
+
+            if ($porcentaje + 0.0001 >= $umbral) {
+                $alertaSeccion = AlertaRendimiento::updateOrCreate(
+                    [
+                        'tipo' => AlertaRendimiento::TIPO_SECCION_CORTE,
+                        'carga_academica_id' => $carga->id,
+                        'corte_id' => $corte->id,
+                    ],
+                    [
+                        'lapso_id' => $corte->lapso_id,
+                        'inscripcion_id' => null,
+                        'porcentaje_reprobados' => $porcentaje,
+                        'cortes_reprobados' => null,
+                        'detalle' => "{$reprobados} de {$total} estudiantes ({$porcentaje}%) con nota menor a {$notaAprobatoria} en {$corte->nombre}.",
+                        'fecha_alerta' => $ahora,
+                    ]
+                );
+            } else {
+                // Si tras corregir notas el porcentaje bajó del umbral, eliminar alerta previa del corte
+                AlertaRendimiento::where('tipo', AlertaRendimiento::TIPO_SECCION_CORTE)
+                    ->where('carga_academica_id', $carga->id)
+                    ->where('corte_id', $corte->id)
+                    ->delete();
+            }
         }
 
-        $reprobados = CorteNota::where('carga_academica_id', $carga->id)
-            ->where('corte_id', $corte->id)
-            ->where('nota_corte', '<', $notaAprobatoria)
-            ->count();
+        // ----- 2. Alertas individuales: estudiante con >= 2 cortes reprobados en el lapso -----
+        $notasLapsoPorEst = CorteNota::with('corte:id,numero,nombre')
+            ->where('carga_academica_id', $carga->id)
+            ->where('lapso_id', $corte->lapso_id)
+            ->get()
+            ->groupBy('inscripcion_id');
 
-        $porcentaje = round(($reprobados / $total) * 100, 2);
+        $alertasEstudiantes = 0;
+        $inscripcionesConAlerta = [];
 
-        if ($porcentaje + 0.0001 < $umbral) {
-            return null;
+        foreach ($notasLapsoPorEst as $inscripcionId => $notasEst) {
+            $reprobadosEst = $notasEst->filter(fn ($n) => (int) $n->nota_corte < $notaAprobatoria);
+            $cantidad = $reprobadosEst->count();
+
+            if ($cantidad >= 2) {
+                $numeros = $reprobadosEst
+                    ->map(fn ($n) => 'C' . ($n->corte?->numero ?? '?') . ' (' . str_pad((string) $n->nota_corte, 2, '0', STR_PAD_LEFT) . ')')
+                    ->sort()
+                    ->values()
+                    ->implode(', ');
+
+                AlertaRendimiento::updateOrCreate(
+                    [
+                        'tipo' => AlertaRendimiento::TIPO_ESTUDIANTE_CORTES,
+                        'carga_academica_id' => $carga->id,
+                        'lapso_id' => $corte->lapso_id,
+                        'inscripcion_id' => (int) $inscripcionId,
+                    ],
+                    [
+                        'corte_id' => null,
+                        'porcentaje_reprobados' => null,
+                        'cortes_reprobados' => $cantidad,
+                        'detalle' => "Reprobó {$cantidad} cortes (< {$notaAprobatoria}) en Lapso {$lapso->numero}: {$numeros}.",
+                        'fecha_alerta' => $ahora,
+                    ]
+                );
+
+                $inscripcionesConAlerta[] = (int) $inscripcionId;
+                $alertasEstudiantes++;
+            }
         }
 
-        // Regla TM5: una sola alerta por carga académica y corte
-        return AlertaRendimiento::updateOrCreate(
-            [
-                'carga_academica_id' => $carga->id,
-                'corte_id' => $corte->id,
-            ],
-            [
-                'porcentaje_reprobados' => $porcentaje,
-                'fecha_alerta' => now(),
-            ]
-        );
-    }
+        // Limpiar alertas individuales de esta carga/lapso si algún estudiante corrigió y ya tiene < 2 reprobados
+        AlertaRendimiento::where('tipo', AlertaRendimiento::TIPO_ESTUDIANTE_CORTES)
+            ->where('carga_academica_id', $carga->id)
+            ->where('lapso_id', $corte->lapso_id)
+            ->when($inscripcionesConAlerta !== [], fn ($q) => $q->whereNotIn('inscripcion_id', $inscripcionesConAlerta))
+            ->delete();
 
-    /**
-     * Marca una alerta de rendimiento como atendida por Evaluación.
-     */
-    public function marcarAtendida(AlertaRendimiento $alerta, User $usuario): AlertaRendimiento
-    {
-        $alerta->loadMissing('corte.lapso.anioEscolar');
-
-        $anio = $alerta->corte?->lapso?->anioEscolar;
-        if (! $anio || ! in_array($anio->status, ['Activo', 'Extendido'], true)) {
-            throw new DomainException('No se pueden atender alertas en un año escolar de solo lectura.');
-        }
-
-        if ($alerta->atendida) {
-            throw new DomainException('Esta alerta de rendimiento ya fue marcada como atendida.');
-        }
-
-        $alerta->update([
-            'atendida' => true,
-            'atendida_por_id' => $usuario->id,
-            'atendida_at' => now(),
-        ]);
-
-        return $alerta->fresh();
+        return [
+            'alerta_seccion' => $alertaSeccion,
+            'alertas_estudiantes' => $alertasEstudiantes,
+        ];
     }
 }

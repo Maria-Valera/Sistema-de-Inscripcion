@@ -4,12 +4,11 @@
 
 @section('css')
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/modal-styles.css') }}">
     <style>
-        .badge-estado { padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
-        .badge-pendiente { background: #fee2e2; color: #991b1b; }
-        .badge-atendida { background: #d1fae5; color: #065f46; }
-        .resumen-bar { display: flex; flex-wrap: wrap; gap: 1rem; padding: 0.9rem 1.25rem; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; margin-bottom: 1.25rem; }
+        .badge-tipo { padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.76rem; font-weight: 600; display: inline-block; }
+        .badge-seccion { background: #fee2e2; color: #991b1b; }
+        .badge-individual { background: #fef3c7; color: #92400e; }
+        .resumen-bar { display: flex; flex-wrap: wrap; gap: 1.25rem; padding: 0.9rem 1.25rem; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; margin-bottom: 1.25rem; }
     </style>
 @stop
 
@@ -19,13 +18,13 @@
             <div class="header-title">
                 <div class="icon-wrapper"><i class="fas fa-exclamation-triangle"></i></div>
                 <div>
-                    <h1 class="title-main">Alertas de Rendimiento (RF-09)</h1>
+                    <h1 class="title-main">Alertas de Rendimiento (Solo Consulta)</h1>
                     <p class="title-subtitle">
                         @if ($anio)
                             Año escolar {{ $anio->inicio_anio_escolar->format('Y') }} - {{ $anio->cierre_anio_escolar->format('Y') }}
                             @if ($config)
-                                · Umbral configurado: <strong>{{ rtrim(rtrim(number_format((float) $config->porcentaje_alerta_reprobados, 2, '.', ''), '0'), '.') }}%</strong>
-                                de estudiantes con nota &lt; {{ $config->nota_aprobatoria }} en un corte
+                                · Alerta grupal: &ge; <strong>{{ rtrim(rtrim(number_format((float) $config->porcentaje_alerta_reprobados, 2, '.', ''), '0'), '.') }}%</strong> reprobados en un corte
+                                · Alerta individual: <strong>&ge; 2 cortes</strong> reprobados (&lt; {{ $config->nota_aprobatoria }})
                             @endif
                         @else
                             No hay un año escolar seleccionado
@@ -40,12 +39,16 @@
 @section('content')
     <div class="main-container">
         @include('partials.alerta-modo-consulta')
-        @include('admin.lapsos._mensajes')
+
+        <div class="alert alert-info">
+            <i class="fas fa-eye me-1"></i>
+            <strong>Pantalla de solo consulta:</strong> las alertas se generan y actualizan automáticamente al cargar las notas de corte; no son editables manualmente.
+        </div>
 
         <div class="resumen-bar">
-            <div><i class="fas fa-bell text-danger me-1"></i> Pendientes: <strong>{{ $pendientes }}</strong></div>
-            <div><i class="fas fa-check-circle text-success me-1"></i> Atendidas: <strong>{{ $atendidas }}</strong></div>
-            <div><i class="fas fa-list me-1"></i> Total: <strong>{{ $alertas->count() }}</strong></div>
+            <div><i class="fas fa-users text-danger me-1"></i> Por sección / corte (&ge; {{ $config ? rtrim(rtrim(number_format((float) $config->porcentaje_alerta_reprobados, 2, '.', ''), '0'), '.') : 30 }}%): <strong>{{ $totalSeccion }}</strong></div>
+            <div><i class="fas fa-user-clock text-warning me-1"></i> Individuales (&ge; 2 cortes reprobados): <strong>{{ $totalIndividuales }}</strong></div>
+            <div><i class="fas fa-list me-1"></i> Total de alertas: <strong>{{ $alertas->count() }}</strong></div>
         </div>
 
         <div class="card-modern">
@@ -53,18 +56,18 @@
                 <div class="header-left d-flex align-items-center gap-3">
                     <div class="header-icon"><i class="fas fa-chart-line"></i></div>
                     <div>
-                        <h3 class="mb-0">Cortes con alto índice de reprobados</h3>
-                        <p class="mb-0 text-muted">Una alerta por área/sección y corte cuando se alcanza el umbral</p>
+                        <h3 class="mb-0">Alertas detectadas en el año escolar</h3>
+                        <p class="mb-0 text-muted">Sección/corte con alto índice de reprobados y estudiantes con 2 o más cortes reprobados</p>
                     </div>
                 </div>
                 <div class="d-flex gap-2 flex-wrap">
-                    <select id="filtroEstadoAlerta" class="form-select form-select-sm" style="width: 160px;">
-                        <option value="">Todos los estados</option>
-                        <option value="pendiente">Pendientes</option>
-                        <option value="atendida">Atendidas</option>
+                    <select id="filtroTipoAlerta" class="form-select form-select-sm" style="width: 220px;">
+                        <option value="">Todos los tipos</option>
+                        <option value="seccion_corte">Sección / Corte (grupal)</option>
+                        <option value="estudiante_cortes">Estudiante (&ge; 2 cortes)</option>
                     </select>
                     <input type="search" id="buscarAlerta" class="form-control form-control-sm" style="min-width: 240px;"
-                        placeholder="Buscar por docente, área, sección o corte...">
+                        placeholder="Buscar por estudiante, docente, área, sección...">
                 </div>
             </div>
 
@@ -73,13 +76,14 @@
                     <table class="table-modern">
                         <thead>
                             <tr>
+                                <th style="text-align: center">Tipo</th>
                                 <th>Área / Sección</th>
                                 <th>Docente</th>
+                                <th>Afectado / Alcance</th>
                                 <th style="text-align: center">Lapso / Corte</th>
-                                <th style="text-align: center">% Reprobados (&lt; {{ $config?->nota_aprobatoria ?? 10 }})</th>
-                                <th style="text-align: center">Fecha alerta</th>
-                                <th style="text-align: center">Estado</th>
-                                <th style="text-align: center; width: 140px">Acciones</th>
+                                <th style="text-align: center">Indicador</th>
+                                <th>Detalle</th>
+                                <th style="text-align: center">Fecha detección</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -90,53 +94,48 @@
                                         ? $carga->areaFormacion->nombre_area_formacion . ' · ' . ($carga->gradoSeccion?->grado?->nombre_grado ?? '') . ' ' . ($carga->gradoSeccion?->seccion?->nombre ?? '')
                                         : 'Grupo: ' . ($carga?->grupoEstable?->nombre_grupo_estable ?? '—');
                                     $docente = $carga?->docente?->nombre_completo ?? '—';
-                                    $lapsoCorte = ($alerta->corte?->lapso?->nombre ?? '—') . ' / ' . ($alerta->corte?->nombre ?? '—');
-                                    $estadoStr = $alerta->atendida ? 'atendida' : 'pendiente';
+                                    $esSeccion = $alerta->tipo === \App\Models\AlertaRendimiento::TIPO_SECCION_CORTE;
+
+                                    $personaEst = $alerta->inscripcion?->alumno?->persona;
+                                    $afectado = $esSeccion
+                                        ? 'Toda la sección'
+                                        : trim(($personaEst?->primer_apellido ?? '') . ' ' . ($personaEst?->primer_nombre ?? '')) . ' (' . ($personaEst?->numero_documento ?? '—') . ')';
+
+                                    $periodo = $esSeccion
+                                        ? 'Lapso ' . ($alerta->lapso?->numero ?? '?') . ' / Corte ' . ($alerta->corte?->numero ?? '?')
+                                        : 'Lapso ' . ($alerta->lapso?->numero ?? '?');
                                 @endphp
                                 <tr class="fila-alerta"
-                                    data-estado="{{ $estadoStr }}"
-                                    data-texto="{{ strtolower($area . ' ' . $docente . ' ' . $lapsoCorte) }}">
-                                    <td><strong>{{ $area }}</strong></td>
-                                    <td>{{ $docente }}</td>
-                                    <td style="text-align: center">{{ $lapsoCorte }}</td>
+                                    data-tipo="{{ $alerta->tipo }}"
+                                    data-texto="{{ strtolower($area . ' ' . $docente . ' ' . $afectado . ' ' . $periodo . ' ' . ($alerta->detalle ?? '')) }}">
                                     <td style="text-align: center">
-                                        <strong class="text-danger">{{ number_format((float) $alerta->porcentaje_reprobados, 2) }}%</strong>
-                                    </td>
-                                    <td style="text-align: center">{{ $alerta->fecha_alerta?->format('d/m/Y H:i') }}</td>
-                                    <td style="text-align: center">
-                                        <span class="badge-estado badge-{{ $estadoStr }}">
-                                            {{ $alerta->atendida ? 'Atendida' : 'Pendiente' }}
-                                        </span>
-                                        @if ($alerta->atendida && $alerta->atendidaPor)
-                                            <div class="small text-muted mt-1">{{ $alerta->atendidaPor->name }}</div>
+                                        @if ($esSeccion)
+                                            <span class="badge-tipo badge-seccion">Sección / Corte</span>
+                                        @else
+                                            <span class="badge-tipo badge-individual">Estudiante</span>
                                         @endif
                                     </td>
+                                    <td><strong>{{ $area }}</strong></td>
+                                    <td>{{ $docente }}</td>
+                                    <td>{{ $afectado }}</td>
+                                    <td style="text-align: center"><strong>{{ $periodo }}</strong></td>
                                     <td style="text-align: center">
-                                        <div class="action-buttons">
-                                            @can('calificaciones.ver')
-                                                <a href="{{ route('admin.calificaciones.index', ['carga_id' => $alerta->carga_academica_id, 'corte_id' => $alerta->corte_id]) }}"
-                                                    class="action-btn btn-view" title="Ver notas del corte">
-                                                    <i class="fas fa-eye"></i>
-                                                </a>
-                                            @endcan
-                                            @can('alertas_rendimiento.gestionar')
-                                                @if (! $alerta->atendida && \App\Support\AnioEscolarSeleccionado::esActual())
-                                                    <button class="action-btn btn-edit" data-bs-toggle="modal"
-                                                        data-bs-target="#atenderAlerta{{ $alerta->id }}" title="Marcar como atendida">
-                                                        <i class="fas fa-check"></i>
-                                                    </button>
-                                                @endif
-                                            @endcan
-                                        </div>
+                                        @if ($esSeccion)
+                                            <strong class="text-danger">{{ number_format((float) $alerta->porcentaje_reprobados, 2) }}% reprob.</strong>
+                                        @else
+                                            <strong class="text-danger">{{ $alerta->cortes_reprobados }} cortes reprob.</strong>
+                                        @endif
                                     </td>
+                                    <td class="small text-muted">{{ $alerta->detalle ?? '—' }}</td>
+                                    <td style="text-align: center">{{ $alerta->fecha_alerta?->format('d/m/Y H:i') }}</td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7">
+                                    <td colspan="8">
                                         <div class="empty-state">
                                             <div class="empty-icon"><i class="fas fa-check-circle"></i></div>
                                             <h4>No hay alertas de rendimiento registradas</h4>
-                                            <p>Las alertas aparecerán automáticamente cuando un corte alcance el umbral de reprobados.</p>
+                                            <p>Las alertas aparecerán automáticamente si una sección alcanza el umbral de reprobados en un corte o si un estudiante reprueba 2 o más cortes.</p>
                                         </div>
                                     </td>
                                 </tr>
@@ -145,16 +144,6 @@
                     </table>
                 </div>
             </div>
-
-            @can('alertas_rendimiento.gestionar')
-                @if (\App\Support\AnioEscolarSeleccionado::esActual())
-                    @foreach ($alertas as $alerta)
-                        @if (! $alerta->atendida)
-                            @include('admin.notas.alertas.modales.atenderModal')
-                        @endif
-                    @endforeach
-                @endif
-            @endcan
         </div>
     </div>
 @stop
@@ -163,20 +152,20 @@
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             const buscador = document.getElementById('buscarAlerta');
-            const filtroEstado = document.getElementById('filtroEstadoAlerta');
+            const filtroTipo = document.getElementById('filtroTipoAlerta');
 
             function aplicarFiltros() {
                 const q = (buscador?.value || '').trim().toLowerCase();
-                const est = filtroEstado?.value || '';
+                const tipo = filtroTipo?.value || '';
                 document.querySelectorAll('tr.fila-alerta').forEach((tr) => {
                     const okTexto = tr.dataset.texto.includes(q);
-                    const okEstado = !est || tr.dataset.estado === est;
-                    tr.style.display = okTexto && okEstado ? '' : 'none';
+                    const okTipo = !tipo || tr.dataset.tipo === tipo;
+                    tr.style.display = okTexto && okTipo ? '' : 'none';
                 });
             }
 
             buscador?.addEventListener('input', aplicarFiltros);
-            filtroEstado?.addEventListener('change', aplicarFiltros);
+            filtroTipo?.addEventListener('change', aplicarFiltros);
         });
     </script>
 @stop

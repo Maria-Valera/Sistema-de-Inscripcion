@@ -242,14 +242,14 @@ class CargaNotasService
 
             $this->marcarCargaEnCarga($carga->id, $corte->lapso_id);
 
-            // TM5: evaluar porcentaje de reprobados (< 10) de esta carga en este corte
-            $alerta = (new AlertaRendimientoService())->evaluarCorte($carga, $corte);
+            // TM5: evaluar alertas de sección/corte (>= umbral%) y de estudiante (>= 2 cortes reprobados)
+            $resAlertas = (new AlertaRendimientoService())->evaluarCorte($carga, $corte);
 
             return [
                 'creadas' => $creadas,
                 'modificadas' => $modificadas,
                 'sin_cambios' => $sinCambios,
-                'alerta_generada' => $alerta !== null,
+                'alerta_generada' => $resAlertas['alerta_seccion'] !== null || $resAlertas['alertas_estudiantes'] > 0,
             ];
         });
     }

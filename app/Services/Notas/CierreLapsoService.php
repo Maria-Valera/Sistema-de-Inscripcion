@@ -7,6 +7,7 @@ use App\Enums\EstadoCorte;
 use App\Enums\EstadoLapso;
 use App\Enums\EstadoNotaLapso;
 use App\Enums\OrigenNotaLapso;
+use App\Enums\TipoAsignacionNota;
 use App\Models\Calificacion;
 use App\Models\CargaAcademica;
 use App\Models\CargaLapso;
@@ -17,6 +18,7 @@ use App\Models\NotaLapso;
 use App\Models\NotaLapsoHistorial;
 use App\Models\User;
 use DomainException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class CierreLapsoService
@@ -27,57 +29,78 @@ class CierreLapsoService
     ) {}
 
     /**
-     * Permite al docente (o admin) entregar una carga del lapso:
-     * calcula sus registros en `calificacions` y marca `carga_lapsos` como `entregada`.
+     * Procesa y cierra una tanda específica del lapso:
+     * - Si `$soloGruposEstables = true`: cierra las cargas de tipo `grupo_estable`.
+     * - Si `$gradoSeccionId !== null`: cierra las cargas de ese Año y Sección (ej. 1er Año A).
+     * Si tras cerrar esta tanda ya todas las cargas activas del año quedaron cerradas,
+     * cierra automáticamente el lapso completo.
      *
-     * @return array{calificaciones_calculadas: int, carga_lapso: CargaLapso}
+     * @return array{cargas_cerradas: int, calificaciones: int, notas_oficiales: int, lapso_cerrado: bool}
      */
-    public function entregarCarga(CargaAcademica $carga, Lapso $lapso, User $usuario): array
-    {
+    public function cerrarTanda(
+        Lapso $lapso,
+        ?int $gradoSeccionId,
+        bool $soloGruposEstables,
+        User $usuario,
+        ?string $ip
+    ): array {
         $lapso->loadMissing(['anioEscolar', 'cortes']);
-        $carga->loadMissing('calendarioAcademico');
 
         $this->asegurarAnioActivo($lapso);
         $this->asegurarLapsoAbiertoYCortesCerrados($lapso);
 
-        if ((int) $carga->calendarioAcademico?->anio_escolar_id !== (int) $lapso->anio_escolar_id) {
-            throw new DomainException('La carga académica no pertenece al mismo año escolar del lapso.');
-        }
-
-        if ($usuario->esSoloDocente() && (int) $carga->docente_id !== (int) ($usuario->docente?->id ?? -1)) {
-            throw new DomainException('Solo puedes entregar tus propias cargas académicas.');
-        }
-
         $config = $this->obtenerConfiguracion($lapso);
         $cantidadCortes = $lapso->cortes->count();
 
-        return DB::transaction(function () use ($carga, $lapso, $usuario, $config, $cantidadCortes): array {
-            $calculadas = $this->calcularCalificacionesDeCarga($carga, $lapso, $config, $cantidadCortes, $usuario);
+        $cargas = CargaAcademica::with('gradoSeccion.seccion')
+            ->where('activa', true)
+            ->whereHas('calendarioAcademico', fn ($q) => $q->where('anio_escolar_id', $lapso->anio_escolar_id))
+            ->when(
+                $soloGruposEstables,
+                fn ($q) => $q->where('tipo', TipoAsignacionNota::GrupoEstable->value),
+                fn ($q) => $q->where('grado_seccion_id', $gradoSeccionId)
+            )
+            ->orderBy('id')
+            ->get();
 
-            $cargaLapso = CargaLapso::updateOrCreate(
-                [
-                    'carga_academica_id' => $carga->id,
-                    'lapso_id' => $lapso->id,
-                ],
-                [
-                    'estado' => EstadoCarga::Entregada,
-                    'entregada_at' => now(),
-                ]
-            );
+        if ($cargas->isEmpty()) {
+            throw new DomainException('No hay cargas académicas activas en la tanda seleccionada.');
+        }
+
+        return DB::transaction(function () use ($lapso, $cargas, $usuario, $ip, $config, $cantidadCortes): array {
+            $resumen = $this->procesarCargas($lapso, $cargas, $config, $cantidadCortes, $usuario, $ip);
+
+            // Verificar si todas las cargas activas del año escolar ya quedaron cerradas en este lapso
+            $totalActivas = CargaAcademica::where('activa', true)
+                ->whereHas('calendarioAcademico', fn ($q) => $q->where('anio_escolar_id', $lapso->anio_escolar_id))
+                ->count();
+
+            $totalCerradas = CargaLapso::where('lapso_id', $lapso->id)
+                ->where('estado', EstadoCarga::Cerrada->value)
+                ->count();
+
+            $lapsoCerrado = false;
+            if ($totalActivas > 0 && $totalCerradas >= $totalActivas) {
+                $lapso->update([
+                    'estado' => EstadoLapso::Cerrado,
+                    'cerrado_por_id' => $usuario->id,
+                    'cerrado_at' => now(),
+                ]);
+                $lapsoCerrado = true;
+            }
 
             return [
-                'calificaciones_calculadas' => $calculadas,
-                'carga_lapso' => $cargaLapso,
+                'cargas_cerradas' => $resumen['cargas_cerradas'],
+                'calificaciones' => $resumen['calificaciones'],
+                'notas_oficiales' => $resumen['notas_oficiales'],
+                'lapso_cerrado' => $lapsoCerrado,
             ];
         });
     }
 
     /**
-     * Cierra oficialmente un lapso dentro de DB::transaction:
-     * 1. Calcula/actualiza `calificacions` para todas las cargas activas del lapso.
-     * 2. Calcula `nota_definitiva` acumulada y `aprobada`, congela en `nota_lapsos` (estado = definitiva, origen = docente)
-     *    e inserta rastro en `nota_lapso_historials`.
-     * 3. Marca todas las `carga_lapsos` como `cerrada` y el `lapso` como `cerrado`.
+     * Cierra oficialmente todo el lapso dentro de DB::transaction (procesa cualquier carga pendiente
+     * con precarga en lote para evitar cuello de botella y marca el lapso como Cerrado).
      *
      * @return array{cargas_cerradas: int, calificaciones: int, notas_oficiales: int}
      */
@@ -92,182 +115,200 @@ class CierreLapsoService
         $cantidadCortes = $lapso->cortes->count();
 
         return DB::transaction(function () use ($lapso, $usuario, $ip, $config, $cantidadCortes): array {
-            $ahora = now();
-
-            $cargas = CargaAcademica::where('activa', true)
+            $cargas = CargaAcademica::with('gradoSeccion.seccion')
+                ->where('activa', true)
                 ->whereHas('calendarioAcademico', fn ($q) => $q->where('anio_escolar_id', $lapso->anio_escolar_id))
+                ->orderBy('grado_seccion_id')
+                ->orderBy('id')
                 ->get();
 
-            $totalCalificaciones = 0;
-            $totalNotasOficiales = 0;
+            $resumen = $this->procesarCargas($lapso, $cargas, $config, $cantidadCortes, $usuario, $ip);
 
-            foreach ($cargas as $carga) {
-                $totalCalificaciones += $this->calcularCalificacionesDeCarga($carga, $lapso, $config, $cantidadCortes, $usuario);
-
-                // Copiar y congelar en nota_lapsos (solo cargas de área de formación)
-                if ($carga->area_formacion_id !== null) {
-                    $calificaciones = Calificacion::where('carga_academica_id', $carga->id)
-                        ->where('lapso_id', $lapso->id)
-                        ->whereNotNull('nota')
-                        ->get();
-
-                    foreach ($calificaciones as $calificacion) {
-                        $notaLapsoValor = (int) $calificacion->nota;
-
-                        // Buscar notas de lapsos anteriores ya registradas del mismo estudiante, área y año escolar
-                        $notasPrevias = NotaLapso::where('inscripcion_id', $calificacion->inscripcion_id)
-                            ->where('area_formacion_id', $carga->area_formacion_id)
-                            ->where('lapso_id', '!=', $lapso->id)
-                            ->whereHas('lapso', fn ($q) => $q->where('anio_escolar_id', $lapso->anio_escolar_id)
-                                ->where('numero', '<', $lapso->numero))
-                            ->pluck('nota_lapso');
-
-                        $sumaLapsos = $notasPrevias->sum() + $notaLapsoValor;
-                        $lapsosCursados = $notasPrevias->count() + 1;
-
-                        $notaDefinitiva = $this->redondeo->redondear(
-                            $sumaLapsos / $lapsosCursados,
-                            $config->regla_redondeo,
-                            (int) $config->nota_minima,
-                            (int) $config->nota_maxima
-                        );
-
-                        $aprobada = $notaDefinitiva >= (int) $config->nota_aprobatoria;
-
-                        $existente = NotaLapso::where('inscripcion_id', $calificacion->inscripcion_id)
-                            ->where('area_formacion_id', $carga->area_formacion_id)
-                            ->where('lapso_id', $lapso->id)
-                            ->first();
-
-                        $notaAnterior = $existente?->nota_lapso;
-
-                        $notaOficial = NotaLapso::updateOrCreate(
-                            [
-                                'inscripcion_id' => $calificacion->inscripcion_id,
-                                'area_formacion_id' => $carga->area_formacion_id,
-                                'lapso_id' => $lapso->id,
-                            ],
-                            [
-                                'calificacion_id' => $calificacion->id,
-                                'inasistencias' => (int) $calificacion->inasistencias,
-                                'nota_lapso' => $notaLapsoValor,
-                                'nota_definitiva' => $notaDefinitiva,
-                                'aprobada' => $aprobada,
-                                'observacion_cualitativa' => $calificacion->observacion,
-                                'origen' => OrigenNotaLapso::Docente,
-                                'estado' => EstadoNotaLapso::Definitiva,
-                                'cargado_por_id' => $usuario->id,
-                                'registrada_at' => $ahora,
-                            ]
-                        );
-
-                        NotaLapsoHistorial::create([
-                            'nota_lapso_id' => $notaOficial->id,
-                            'nota_anterior' => $notaAnterior,
-                            'nota_nueva' => $notaLapsoValor,
-                            'origen_nuevo' => OrigenNotaLapso::Docente,
-                            'motivo' => 'Cierre oficial de lapso',
-                            'user_id' => $usuario->id,
-                            'ip_address' => $ip,
-                            'created_at' => $ahora,
-                        ]);
-
-                        $totalNotasOficiales++;
-                    }
-                }
-
-                // Cerrar el semáforo carga_lapsos de esta carga
-                $cargaLapso = CargaLapso::firstOrCreate(
-                    [
-                        'carga_academica_id' => $carga->id,
-                        'lapso_id' => $lapso->id,
-                    ],
-                    [
-                        'estado' => EstadoCarga::Cerrada,
-                        'entregada_at' => $ahora,
-                        'cerrada_por_id' => $usuario->id,
-                        'cerrada_at' => $ahora,
-                    ]
-                );
-
-                $cargaLapso->update([
-                    'estado' => EstadoCarga::Cerrada,
-                    'entregada_at' => $cargaLapso->entregada_at ?? $ahora,
-                    'cerrada_por_id' => $usuario->id,
-                    'cerrada_at' => $ahora,
-                ]);
-            }
-
-            // Cerrar oficialmente el lapso
             $lapso->update([
                 'estado' => EstadoLapso::Cerrado,
                 'cerrado_por_id' => $usuario->id,
-                'cerrado_at' => $ahora,
+                'cerrado_at' => now(),
             ]);
 
-            return [
-                'cargas_cerradas' => $cargas->count(),
-                'calificaciones' => $totalCalificaciones,
-                'notas_oficiales' => $totalNotasOficiales,
-            ];
+            return $resumen;
         });
     }
 
     /**
-     * Calcula y guarda `calificacions` a partir de `corte_notas`:
-     * nota_calculada = suma(nota_corte) / cantidadCortes; nota = redondeo(nota_calculada).
-     * Si la carga es cualitativa (grupo estable o área literal), conserva sus `calificacions` ya cargadas por lapso.
+     * Procesa en bloque (optimizado sin N+1) las cargas recibidas:
+     * 1. Calcula `calificacions` a partir de `corte_notas` (o conserva literales).
+     * 2. Congela `nota_lapsos` con `nota_definitiva` acumulada y `nota_lapso_historials`.
+     * 3. Marca `carga_lapsos` como `cerrada`.
+     *
+     * @param  Collection<int, CargaAcademica>  $cargas
+     * @return array{cargas_cerradas: int, calificaciones: int, notas_oficiales: int}
      */
-    private function calcularCalificacionesDeCarga(
-        CargaAcademica $carga,
+    private function procesarCargas(
         Lapso $lapso,
+        Collection $cargas,
         ConfiguracionEvaluacion $config,
         int $cantidadCortes,
-        User $usuario
-    ): int {
-        $servicioCarga = $this->cargaNotas ?? new CargaNotasService();
-        if ($servicioCarga->esCargaCualitativa($carga)) {
-            return Calificacion::where('carga_academica_id', $carga->id)
-                ->where('lapso_id', $lapso->id)
-                ->count();
-        }
+        User $usuario,
+        ?string $ip
+    ): array {
+        $ahora = now();
+        $cargaIds = $cargas->pluck('id')->all();
+        $areaIds = $cargas->pluck('area_formacion_id')->filter()->unique()->values()->all();
 
-        $notasPorEstudiante = CorteNota::where('carga_academica_id', $carga->id)
+        // Precargar todas las corte_notas de esta tanda en 1 sola consulta
+        $corteNotasPorCarga = CorteNota::whereIn('carga_academica_id', $cargaIds)
             ->where('lapso_id', $lapso->id)
             ->get()
-            ->groupBy('inscripcion_id');
+            ->groupBy('carga_academica_id');
 
-        $contador = 0;
-        $ahora = now();
+        // Precargar notas de lapsos anteriores del mismo año escolar en 1 sola consulta
+        $notasPreviasMapa = collect();
+        if ($areaIds !== [] && $lapso->numero > 1) {
+            $notasPreviasMapa = NotaLapso::whereIn('area_formacion_id', $areaIds)
+                ->whereHas('lapso', fn ($q) => $q->where('anio_escolar_id', $lapso->anio_escolar_id)
+                    ->where('numero', '<', $lapso->numero))
+                ->get(['inscripcion_id', 'area_formacion_id', 'nota_lapso'])
+                ->groupBy(fn ($nl) => $nl->inscripcion_id . '_' . $nl->area_formacion_id);
+        }
 
-        foreach ($notasPorEstudiante as $inscripcionId => $corteNotas) {
-            $sumaCortes = (float) $corteNotas->sum('nota_corte');
-            $notaCalculada = round($sumaCortes / $cantidadCortes, 2);
-            $notaEntera = $this->redondeo->redondear(
-                $notaCalculada,
-                $config->regla_redondeo,
-                (int) $config->nota_minima,
-                (int) $config->nota_maxima
-            );
+        // Precargar nota_lapsos ya existentes de este lapso en 1 sola consulta
+        $notasActualesMapa = $areaIds !== []
+            ? NotaLapso::where('lapso_id', $lapso->id)
+                ->whereIn('area_formacion_id', $areaIds)
+                ->get()
+                ->keyBy(fn ($nl) => $nl->inscripcion_id . '_' . $nl->area_formacion_id)
+            : collect();
 
-            Calificacion::updateOrCreate(
+        $servicioCarga = $this->cargaNotas ?? new CargaNotasService();
+        $totalCalificaciones = 0;
+        $totalNotasOficiales = 0;
+
+        foreach ($cargas as $carga) {
+            $esCualitativa = $servicioCarga->esCargaCualitativa($carga);
+
+            if (! $esCualitativa) {
+                $notasPorEstudiante = ($corteNotasPorCarga->get($carga->id) ?? collect())->groupBy('inscripcion_id');
+
+                foreach ($notasPorEstudiante as $inscripcionId => $corteNotas) {
+                    $sumaCortes = (float) $corteNotas->sum('nota_corte');
+                    $notaCalculada = round($sumaCortes / $cantidadCortes, 2);
+                    $notaEntera = $this->redondeo->redondear(
+                        $notaCalculada,
+                        $config->regla_redondeo,
+                        (int) $config->nota_minima,
+                        (int) $config->nota_maxima
+                    );
+
+                    Calificacion::updateOrCreate(
+                        [
+                            'carga_academica_id' => $carga->id,
+                            'lapso_id' => $lapso->id,
+                            'inscripcion_id' => $inscripcionId,
+                        ],
+                        [
+                            'nota_calculada' => $notaCalculada,
+                            'nota' => $notaEntera,
+                            'cargado_por_id' => $usuario->id,
+                            'cargado_at' => $ahora,
+                        ]
+                    );
+
+                    $totalCalificaciones++;
+                }
+            } else {
+                $totalCalificaciones += Calificacion::where('carga_academica_id', $carga->id)
+                    ->where('lapso_id', $lapso->id)
+                    ->count();
+            }
+
+            // Copiar y congelar en nota_lapsos (solo cargas de área de formación)
+            if ($carga->area_formacion_id !== null) {
+                $calificaciones = Calificacion::where('carga_academica_id', $carga->id)
+                    ->where('lapso_id', $lapso->id)
+                    ->whereNotNull('nota')
+                    ->get();
+
+                foreach ($calificaciones as $calificacion) {
+                    $clave = $calificacion->inscripcion_id . '_' . $carga->area_formacion_id;
+                    $notaLapsoValor = (int) $calificacion->nota;
+
+                    $previas = $notasPreviasMapa->get($clave) ?? collect();
+                    $sumaLapsos = (int) $previas->sum('nota_lapso') + $notaLapsoValor;
+                    $lapsosCursados = $previas->count() + 1;
+
+                    $notaDefinitiva = $this->redondeo->redondear(
+                        $sumaLapsos / $lapsosCursados,
+                        $config->regla_redondeo,
+                        (int) $config->nota_minima,
+                        (int) $config->nota_maxima
+                    );
+
+                    $aprobada = $notaDefinitiva >= (int) $config->nota_aprobatoria;
+                    $existente = $notasActualesMapa->get($clave);
+                    $notaAnterior = $existente?->nota_lapso;
+
+                    $notaOficial = NotaLapso::updateOrCreate(
+                        [
+                            'inscripcion_id' => $calificacion->inscripcion_id,
+                            'area_formacion_id' => $carga->area_formacion_id,
+                            'lapso_id' => $lapso->id,
+                        ],
+                        [
+                            'calificacion_id' => $calificacion->id,
+                            'inasistencias' => (int) $calificacion->inasistencias,
+                            'nota_lapso' => $notaLapsoValor,
+                            'nota_definitiva' => $notaDefinitiva,
+                            'aprobada' => $aprobada,
+                            'observacion_cualitativa' => $calificacion->observacion,
+                            'origen' => OrigenNotaLapso::Docente,
+                            'estado' => EstadoNotaLapso::Definitiva,
+                            'cargado_por_id' => $usuario->id,
+                            'registrada_at' => $ahora,
+                        ]
+                    );
+
+                    NotaLapsoHistorial::create([
+                        'nota_lapso_id' => $notaOficial->id,
+                        'nota_anterior' => $notaAnterior,
+                        'nota_nueva' => $notaLapsoValor,
+                        'origen_nuevo' => OrigenNotaLapso::Docente,
+                        'motivo' => 'Cierre oficial de lapso',
+                        'user_id' => $usuario->id,
+                        'ip_address' => $ip,
+                        'created_at' => $ahora,
+                    ]);
+
+                    $totalNotasOficiales++;
+                }
+            }
+
+            // Marcar el estado de la carga en este lapso como Cerrada
+            $cargaLapso = CargaLapso::firstOrCreate(
                 [
                     'carga_academica_id' => $carga->id,
                     'lapso_id' => $lapso->id,
-                    'inscripcion_id' => $inscripcionId,
                 ],
                 [
-                    'nota_calculada' => $notaCalculada,
-                    'nota' => $notaEntera,
-                    'cargado_por_id' => $usuario->id,
-                    'cargado_at' => $ahora,
+                    'estado' => EstadoCarga::Cerrada,
+                    'entregada_at' => $ahora,
+                    'cerrada_por_id' => $usuario->id,
+                    'cerrada_at' => $ahora,
                 ]
             );
 
-            $contador++;
+            $cargaLapso->update([
+                'estado' => EstadoCarga::Cerrada,
+                'entregada_at' => $cargaLapso->entregada_at ?? $ahora,
+                'cerrada_por_id' => $usuario->id,
+                'cerrada_at' => $ahora,
+            ]);
         }
 
-        return $contador;
+        return [
+            'cargas_cerradas' => $cargas->count(),
+            'calificaciones' => $totalCalificaciones,
+            'notas_oficiales' => $totalNotasOficiales,
+        ];
     }
 
     private function asegurarAnioActivo(Lapso $lapso): void
@@ -275,7 +316,7 @@ class CierreLapsoService
         $anio = $lapso->anioEscolar;
 
         if (! $anio || ! in_array($anio->status, ['Activo', 'Extendido'], true)) {
-            throw new DomainException('No se pueden entregar cargas ni cerrar lapsos en un año escolar de solo lectura.');
+            throw new DomainException('No se pueden cerrar tandas ni lapsos en un año escolar de solo lectura.');
         }
     }
 

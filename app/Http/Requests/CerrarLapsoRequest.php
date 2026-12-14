@@ -19,7 +19,9 @@ class CerrarLapsoRequest extends FormRequest
 
     public function rules(): array
     {
-        return [];
+        return [
+            'tanda' => ['nullable', 'string', 'max:40'],
+        ];
     }
 
     public function withValidator(Validator $validator): void
