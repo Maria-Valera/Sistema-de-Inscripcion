@@ -16,6 +16,7 @@ return new class extends Migration
             $table->foreignId('lapso_id')->constrained('lapsos')->restrictOnDelete();
             $table->foreignId('calificacion_id')->nullable()->constrained('calificacions')->restrictOnDelete();
             $table->unsignedTinyInteger('inasistencias')->default(0);
+            $table->decimal('porcentaje_inasistencias', 5, 2)->nullable();
             $table->unsignedTinyInteger('nota_lapso');
             $table->unsignedTinyInteger('nota_definitiva');
             $table->boolean('aprobada')->default(false);

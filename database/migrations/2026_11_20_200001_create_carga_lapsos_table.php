@@ -13,6 +13,7 @@ return new class extends Migration
             $table->foreignId('carga_academica_id')->constrained('cargas_academicas')->restrictOnDelete();
             $table->foreignId('lapso_id')->constrained('lapsos')->restrictOnDelete();
             $table->enum('estado', ['planificacion', 'en_carga', 'entregada', 'cerrada'])->default('planificacion');
+            $table->unsignedSmallInteger('clases_impartidas')->nullable();
             $table->timestamp('entregada_at')->nullable();
             $table->foreignId('cerrada_por_id')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('cerrada_at')->nullable();

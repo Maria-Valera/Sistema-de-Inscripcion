@@ -36,6 +36,7 @@ use App\Models\Persona;
 use App\Models\Seccion;
 use App\Models\TipoDocumento;
 use App\Models\User;
+use App\Services\Notas\NotaMateriaPendienteService;
 use App\Services\Notas\PromedioEstudianteService;
 use Database\Seeders\PermisosSeeder;
 use Database\Seeders\RoleSeeder;
@@ -50,8 +51,10 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
     protected User $admin;
     protected AnioEscolar $anioActivo;
     protected AnioEscolar $anioViejo;
+    protected ConfiguracionEvaluacion $config;
     protected CalendarioAcademico $calendario;
     protected Docente $docente;
+    protected Grado $gradoAnterior;
     protected Grado $grado;
     protected Seccion $seccion;
     protected GradoSeccion $gs;
@@ -85,7 +88,7 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
             'status' => 'Activo',
         ]);
 
-        ConfiguracionEvaluacion::create([
+        $this->config = ConfiguracionEvaluacion::create([
             'anio_escolar_id' => $this->anioActivo->id,
             'nota_minima' => 1,
             'nota_maxima' => 20,
@@ -94,6 +97,10 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
             'porcentaje_alerta_reprobados' => 30.00,
             'max_lapsos' => 3,
             'momentos_quedada' => 4,
+            'mes_momento_1' => 11,
+            'mes_momento_2' => 1,
+            'mes_momento_3' => 2,
+            'mes_momento_4' => 7,
             'max_areas_pendientes' => 2,
         ]);
 
@@ -125,7 +132,8 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
         ]);
         $this->docente = Docente::create(['anio_escolar_id' => $this->anioActivo->id, 'persona_id' => $personaDoc->id, 'status' => true]);
 
-        $this->grado = Grado::create(['numero_grado' => '2', 'capacidad_max' => 35, 'min_seccion' => 1, 'max_seccion' => 4, 'status' => true]);
+        $this->gradoAnterior = Grado::create(['numero_grado' => '2', 'capacidad_max' => 35, 'min_seccion' => 1, 'max_seccion' => 4, 'status' => true]);
+        $this->grado = Grado::create(['numero_grado' => '3', 'capacidad_max' => 35, 'min_seccion' => 1, 'max_seccion' => 4, 'status' => true]);
         $this->seccion = Seccion::create(['nombre' => 'A', 'cantidad_actual' => 4, 'grado_id' => $this->grado->id, 'status' => true]);
         $this->gs = GradoSeccion::create(['grado_id' => $this->grado->id, 'seccion_id' => $this->seccion->id, 'status' => true]);
 
@@ -170,7 +178,7 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
         }
     }
 
-    public function test_tm4_cierre_de_3_lapsos_calcula_promedio_cortes_y_nota_final_anual(): void
+    public function test_tm4_cierre_por_tanda_de_3_lapsos_calcula_promedio_cortes_y_nota_final_anual(): void
     {
         // Lapso 1: 4 cortes (13 + 14 + 10 + 11 = 48; 48 / 4 = 12)
         // Lapso 2: 4 cortes (14, 14, 14, 14 -> 14)
@@ -189,9 +197,9 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
                 'calendario_academico_id' => $this->calendario->id,
                 'numero' => $numLapso,
                 'nombre' => "Lapso {$numLapso}",
-                'fecha_inicio' => '2026-09-15',
-                'fecha_fin' => '2026-12-15',
-                'fecha_limite_carga' => '2026-12-20 23:59:59',
+                'fecha_inicio' => now()->subDays(30)->toDateString(),
+                'fecha_fin' => now()->addDays(15)->toDateString(),
+                'fecha_limite_carga' => now()->addDays(20)->endOfDay(),
                 'estado' => EstadoLapso::Abierto,
             ]);
 
@@ -201,7 +209,7 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
                     'numero' => $idx + 1,
                     'nombre' => 'Corte ' . ($idx + 1),
                     'peso_lapso' => 20,
-                    'fecha_limite_carga' => '2026-12-20 23:59:59',
+                    'fecha_limite_carga' => now()->addDays(20)->endOfDay(),
                     'estado' => EstadoCorte::Cerrado,
                 ]);
                 CorteNota::create([
@@ -214,10 +222,14 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
                 ]);
             }
 
+            // Cerrar por tanda (Grado/Sección): al ser la única tanda, también cierra el lapso automáticamente
             $this->actingAs($this->admin)
-                ->post(route('admin.cierre_lapso.cerrar', $lapso))
+                ->post(route('admin.cierre_lapso.cerrar_tanda', $lapso), [
+                    'tanda' => 'gs_' . $this->gs->id,
+                ])
                 ->assertSessionHas('success');
 
+            $this->assertSame(EstadoLapso::Cerrado, $lapso->fresh()->estado);
             $ultimoLapso = $lapso;
         }
 
@@ -233,7 +245,7 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
         $this->assertSame(EstadoCarga::Cerrada, CargaLapso::where('lapso_id', $ultimoLapso->id)->first()->estado);
     }
 
-    public function test_promedios_boletin_excluyen_areas_literales_y_conservan_2_decimales(): void
+    public function test_promedios_boletin_y_promedio_de_seccion_excluyen_areas_literales(): void
     {
         $lapso1 = Lapso::create([
             'anio_escolar_id' => $this->anioActivo->id,
@@ -246,9 +258,9 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
             'estado' => EstadoLapso::Cerrado,
         ]);
 
-        // 7 áreas numéricas con el ejemplo exacto:
-        // Lapso 1: 1+7+13+11+6+5+7 = 50 -> 50 / 7 = 7.14
-        // Finales: 1+4+6+7+3+5+3 = 29 -> 29 / 7 = 4.14
+        // Est 0 -> Lapso 1: 50 / 7 = 7.14; Finales: 29 / 7 = 4.14
+        // Est 1 -> Finales: 14 en las 7 áreas -> 98 / 7 = 14.00
+        // Promedio de la Sección = (4.14 + 14.00) / 2 = 9.07
         $areasData = [
             ['Castellano', 1, 1],
             ['Inglés', 7, 4],
@@ -280,9 +292,21 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
                 'estado' => EstadoNotaLapso::Definitiva,
                 'registrada_at' => now(),
             ]);
+
+            NotaLapso::create([
+                'inscripcion_id' => $this->inscripciones[1]->id,
+                'area_formacion_id' => $area->id,
+                'lapso_id' => $lapso1->id,
+                'nota_lapso' => 14,
+                'nota_definitiva' => 14,
+                'aprobada' => true,
+                'origen' => OrigenNotaLapso::Docente,
+                'estado' => EstadoNotaLapso::Definitiva,
+                'registrada_at' => now(),
+            ]);
         }
 
-        // Agregar Orientación y Convivencia (literal) con 20 -> NO debe entrar al promedio
+        // Orientación y Convivencia (literal) NO debe entrar al promedio numérico
         $areaLiteral = AreaFormacion::create(['nombre_area_formacion' => 'Orientación y Convivencia', 'codigo_area' => 299, 'siglas' => 'OYC', 'bloques_semanales' => 2, 'status' => true]);
         GradoAreaFormacion::create(['grado_id' => $this->grado->id, 'area_formacion_id' => $areaLiteral->id, 'escala' => 'literal', 'status' => true]);
         NotaLapso::create([
@@ -300,40 +324,54 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
         $svc = new PromedioEstudianteService();
         $promLapso = $svc->promedioLapso($this->inscripciones[0], $lapso1);
         $promGeneral = $svc->promedioGeneral($this->inscripciones[0], $lapso1);
+        $promSeccion = $svc->promedioSeccion($lapso1, $this->seccion->id);
 
         $this->assertSame(7, $promLapso['cantidad_areas']);
+        $this->assertCount(7, $promLapso['areas']);
         $this->assertSame(50, $promLapso['suma']);
         $this->assertSame(7.14, $promLapso['promedio']);
 
         $this->assertSame(7, $promGeneral['cantidad_areas']);
         $this->assertSame(29, $promGeneral['suma']);
         $this->assertSame(4.14, $promGeneral['promedio']);
+
+        $this->assertSame(2, $promSeccion['cantidad_estudiantes']);
+        $this->assertSame(18.14, $promSeccion['suma_promedios']);
+        $this->assertSame(9.07, $promSeccion['promedio_seccion']);
     }
 
-    public function test_tm5_alerta_por_carga_y_corte_no_se_duplica_y_se_atiende(): void
+    public function test_tm5_alertas_solo_consulta_cubre_seccion_corte_y_estudiante_2_cortes(): void
     {
         $lapso = Lapso::create([
             'anio_escolar_id' => $this->anioActivo->id,
             'calendario_academico_id' => $this->calendario->id,
             'numero' => 1,
             'nombre' => 'Lapso 1',
-            'fecha_inicio' => '2026-09-15',
-            'fecha_fin' => '2026-12-15',
-            'fecha_limite_carga' => '2026-12-20 23:59:59',
+            'fecha_inicio' => now()->subDays(20)->toDateString(),
+            'fecha_fin' => now()->addDays(20)->toDateString(),
+            'fecha_limite_carga' => now()->addDays(25)->endOfDay(),
             'estado' => EstadoLapso::Abierto,
         ]);
-        $corte = Corte::create([
+        $corte1 = Corte::create([
             'lapso_id' => $lapso->id,
             'numero' => 1,
             'nombre' => 'Corte 1',
             'peso_lapso' => 20,
-            'fecha_limite_carga' => '2026-10-20 23:59:59',
+            'fecha_limite_carga' => now()->addDays(10)->endOfDay(),
+            'estado' => EstadoCorte::Abierto,
+        ]);
+        $corte2 = Corte::create([
+            'lapso_id' => $lapso->id,
+            'numero' => 2,
+            'nombre' => 'Corte 2',
+            'peso_lapso' => 20,
+            'fecha_limite_carga' => now()->addDays(20)->endOfDay(),
             'estado' => EstadoCorte::Abierto,
         ]);
 
-        // 2 de 4 reprobados (< 10) = 50% >= 30% -> genera 1 alerta
+        // Corte 1: 2 de 4 reprobados (< 10) = 50% >= 30% -> 1 alerta de tipo seccion_corte
         $this->actingAs($this->admin)
-            ->post(route('admin.calificaciones.guardar_corte', [$this->carga, $corte]), [
+            ->post(route('admin.calificaciones.guardar_corte', [$this->carga, $corte1]), [
                 'notas' => [
                     ['inscripcion_id' => $this->inscripciones[0]->id, 'nota' => 9],
                     ['inscripcion_id' => $this->inscripciones[1]->id, 'nota' => 8],
@@ -343,58 +381,105 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
             ])
             ->assertSessionHas('success');
 
-        $this->assertSame(1, AlertaRendimiento::where('carga_academica_id', $this->carga->id)->where('corte_id', $corte->id)->count());
-        $alerta = AlertaRendimiento::first();
-        $this->assertEquals(50.00, (float) $alerta->porcentaje_reprobados);
+        $alertaSeccion = AlertaRendimiento::where('tipo', AlertaRendimiento::TIPO_SECCION_CORTE)->first();
+        $this->assertNotNull($alertaSeccion);
+        $this->assertEquals(50.00, (float) $alertaSeccion->porcentaje_reprobados);
 
-        // Otro reprobado -> actualiza la MISMA alerta a 75%
+        // Corte 2: Est 0 vuelve a reprobar (2 cortes reprobados) mientras el resto aprueba (25% < 30%)
         $this->actingAs($this->admin)
-            ->post(route('admin.calificaciones.guardar_corte', [$this->carga, $corte]), [
-                'notas' => [['inscripcion_id' => $this->inscripciones[2]->id, 'nota' => 7]],
+            ->post(route('admin.calificaciones.guardar_corte', [$this->carga, $corte2]), [
+                'notas' => [
+                    ['inscripcion_id' => $this->inscripciones[0]->id, 'nota' => 7],
+                    ['inscripcion_id' => $this->inscripciones[1]->id, 'nota' => 14],
+                    ['inscripcion_id' => $this->inscripciones[2]->id, 'nota' => 15],
+                    ['inscripcion_id' => $this->inscripciones[3]->id, 'nota' => 16],
+                ],
             ])
             ->assertSessionHas('success');
 
-        $this->assertSame(1, AlertaRendimiento::count());
-        $this->assertEquals(75.00, (float) $alerta->fresh()->porcentaje_reprobados);
+        $alertaInd = AlertaRendimiento::where('tipo', AlertaRendimiento::TIPO_ESTUDIANTE_CORTES)
+            ->where('inscripcion_id', $this->inscripciones[0]->id)
+            ->first();
+        $this->assertNotNull($alertaInd);
+        $this->assertSame(2, $alertaInd->cortes_reprobados);
 
-        // Marcar atendida
+        // Pantalla solo consulta carga correctamente y muestra ambos tipos
         $this->actingAs($this->admin)
-            ->post(route('admin.alertas_rendimiento.atender', $alerta))
-            ->assertSessionHas('success');
-
-        $this->assertTrue($alerta->fresh()->atendida);
-        $this->assertSame($this->admin->id, $alerta->fresh()->atendida_por_id);
+            ->get(route('admin.alertas_rendimiento.index'))
+            ->assertOk()
+            ->assertSee('Solo Consulta')
+            ->assertSee('50.00%')
+            ->assertSee('2 cortes reprob.');
     }
 
-    public function test_materia_pendiente_guarda_4_momentos_sin_promediar_y_respeta_maximo_2_areas(): void
+    public function test_materia_pendiente_valida_mes_habilitado_asteriscos_grado_origen_y_estados(): void
     {
         $area2 = AreaFormacion::create(['nombre_area_formacion' => 'Geografía', 'codigo_area' => 301, 'siglas' => 'GEO', 'bloques_semanales' => 3, 'status' => true]);
         $area3 = AreaFormacion::create(['nombre_area_formacion' => 'Física', 'codigo_area' => 302, 'siglas' => 'FIS', 'bloques_semanales' => 3, 'status' => true]);
 
-        // 1.ª área pendiente: momentos 5, 7, 1, 1 tal cual
-        $this->actingAs($this->admin)
-            ->post(route('admin.materia_pendiente.guardar'), [
-                'inscripcion_id' => $this->inscripciones[0]->id,
-                'area_formacion_id' => $this->areaMat->id,
-                'momentos' => [1 => 5, 2 => 7, 3 => 1, 4 => 1],
-            ])
-            ->assertSessionHas('success');
+        $mesActual = (int) now()->month;
+        $mesOtro = $mesActual === 12 ? 1 : $mesActual + 1;
 
-        $guardados = NotaMateriaPendiente::where('inscripcion_id', $this->inscripciones[0]->id)
-            ->where('area_formacion_id', $this->areaMat->id)
-            ->orderBy('momento')
-            ->pluck('nota', 'momento')
-            ->all();
-        $this->assertSame([1 => 5, 2 => 7, 3 => 1, 4 => 1], $guardados);
-
-        // 2.ª área pendiente permitida
+        // Momento 1 configurado en otro mes -> rechazado
+        $this->config->update(['mes_momento_1' => $mesOtro]);
         $this->actingAs($this->admin)
             ->post(route('admin.materia_pendiente.guardar'), [
                 'inscripcion_id' => $this->inscripciones[0]->id,
                 'area_formacion_id' => $area2->id,
                 'momentos' => [1 => 10],
             ])
-            ->assertSessionHas('success');
+            ->assertSessionHasErrors('momentos.1');
+
+        // Habilitar los 4 momentos en el mes actual para probar todos los escenarios
+        $this->config->update([
+            'mes_momento_1' => $mesActual,
+            'mes_momento_2' => $mesActual,
+            'mes_momento_3' => $mesActual,
+            'mes_momento_4' => $mesActual,
+        ]);
+
+        // Caso A: Aprobada en 1° momento (10) -> estado 'aprobada', grado_origen = 2do Año y boletín muestra 10, *, *, *
+        $this->actingAs($this->admin)
+            ->post(route('admin.materia_pendiente.guardar'), [
+                'inscripcion_id' => $this->inscripciones[0]->id,
+                'area_formacion_id' => $area2->id,
+                'momentos' => [1 => 10],
+            ])
+            ->assertSessionHas('success')
+            ->assertSessionHas('alerta_mp_tipo', 'success');
+
+        $boletin = (new NotaMateriaPendienteService())->boletinPorInscripcion($this->inscripciones[0]);
+        $filaGeo = $boletin->firstWhere('area.id', $area2->id);
+        $this->assertSame(NotaMateriaPendiente::ESTADO_APROBADA, $filaGeo['estado']);
+        $this->assertSame($this->gradoAnterior->id, $filaGeo['grado_origen']?->id);
+        $this->assertSame([1 => 10, 2 => '*', 3 => '*', 4 => '*'], $filaGeo['momentos']);
+
+        // Bloquea cargar 2° momento si ya aprobó en el 1°
+        $this->actingAs($this->admin)
+            ->post(route('admin.materia_pendiente.guardar'), [
+                'inscripcion_id' => $this->inscripciones[0]->id,
+                'area_formacion_id' => $area2->id,
+                'momentos' => [2 => 15],
+            ])
+            ->assertSessionHasErrors('momentos.2');
+
+        // Caso B: 2.ª área pendiente reprobada en los 4 momentos (5, 7, 1, 1) -> estado 'reprobada'
+        $this->actingAs($this->admin)
+            ->post(route('admin.materia_pendiente.guardar'), [
+                'inscripcion_id' => $this->inscripciones[0]->id,
+                'area_formacion_id' => $this->areaMat->id,
+                'momentos' => [1 => 5, 2 => 7, 3 => 1, 4 => 1],
+            ])
+            ->assertSessionHas('success')
+            ->assertSessionHas('alerta_mp_tipo', 'danger');
+
+        $this->assertSame(
+            NotaMateriaPendiente::ESTADO_REPROBADA,
+            NotaMateriaPendiente::where('inscripcion_id', $this->inscripciones[0]->id)
+                ->where('area_formacion_id', $this->areaMat->id)
+                ->first()
+                ->estado
+        );
 
         // 3.ª área pendiente rechazada (máximo 2)
         $this->actingAs($this->admin)
@@ -426,13 +511,6 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
             'fecha_limite_carga' => '2026-10-20 23:59:59',
             'estado' => EstadoCorte::Abierto,
         ]);
-        $alerta = AlertaRendimiento::create([
-            'carga_academica_id' => $this->carga->id,
-            'corte_id' => $corte->id,
-            'porcentaje_reprobados' => 50.00,
-            'fecha_alerta' => now(),
-            'atendida' => false,
-        ]);
 
         $soloLectura = ['anio_escolar_id' => $this->anioViejo->id];
 
@@ -447,11 +525,11 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
             ->assertForbidden();
 
         $this->actingAs($this->admin)->withSession($soloLectura)
-            ->post(route('admin.cierre_lapso.cerrar', $lapso))
+            ->post(route('admin.cierre_lapso.cerrar_tanda', $lapso), ['tanda' => 'gs_' . $this->gs->id])
             ->assertForbidden();
 
         $this->actingAs($this->admin)->withSession($soloLectura)
-            ->post(route('admin.alertas_rendimiento.atender', $alerta))
+            ->post(route('admin.cierre_lapso.cerrar', $lapso))
             ->assertForbidden();
 
         $this->actingAs($this->admin)->withSession($soloLectura)

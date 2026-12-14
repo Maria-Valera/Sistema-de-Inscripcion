@@ -134,14 +134,35 @@ class CargaNotasService
     }
 
     /**
-     * Guarda notas definitivas ENTERAS (1..20) directamente en `corte_notas` para una carga numérica
+     * Calcula el porcentaje de inasistencias para el boletín ("Ina."):
+     * (inasistencias * 100) / clases_impartidas, con hasta 2 decimales.
+     * Si el estudiante tuvo 0 inasistencias (o no hay clases registradas), devuelve null (queda vacío en boletín).
+     */
+    public static function calcularPorcentajeInasistencias(int $inasistencias, ?int $clasesImpartidas): ?float
+    {
+        if ($inasistencias <= 0 || ! $clasesImpartidas || $clasesImpartidas <= 0) {
+            return null;
+        }
+
+        return min(100.00, round(($inasistencias * 100) / $clasesImpartidas, 2));
+    }
+
+    /**
+     * Guarda notas definitivas ENTERAS (1..20) e inasistencias opcionales directamente en `corte_notas`
+     * para una carga numérica, guarda `clases_impartidas` del lapso en `carga_lapsos`,
      * y registra cada creación o cambio en `calificacion_historials`.
      *
-     * @param  array<int, array{inscripcion_id: int, nota: int|string, observacion?: ?string, motivo?: ?string}>  $items
-     * @return array{creadas: int, modificadas: int, sin_cambios: int}
+     * @param  array<int, array{inscripcion_id: int, nota: int|string, inasistencias?: int|string|null, observacion?: ?string, motivo?: ?string}>  $items
+     * @return array{creadas: int, modificadas: int, sin_cambios: int, alerta_generada: bool}
      */
-    public function guardarNotasCorte(CargaAcademica $carga, Corte $corte, array $items, User $usuario, ?string $ip): array
-    {
+    public function guardarNotasCorte(
+        CargaAcademica $carga,
+        Corte $corte,
+        array $items,
+        User $usuario,
+        ?string $ip,
+        ?int $clasesImpartidas = null
+    ): array {
         $corte->loadMissing('lapso.anioEscolar');
         $carga->loadMissing('calendarioAcademico');
 
@@ -161,7 +182,10 @@ class CargaNotasService
 
         $elegiblesIds = $this->estudiantesElegibles($carga, $corte->lapso->anio_escolar_id)->pluck('id')->flip();
 
-        return DB::transaction(function () use ($carga, $corte, $items, $usuario, $ip, $notaMin, $notaMax, $elegiblesIds): array {
+        return DB::transaction(function () use ($carga, $corte, $items, $usuario, $ip, $notaMin, $notaMax, $elegiblesIds, $clasesImpartidas): array {
+            $cargaLapso = $this->marcarCargaEnCarga($carga->id, $corte->lapso_id, $clasesImpartidas);
+            $clasesEfectivas = $cargaLapso->clases_impartidas;
+
             $creadas = 0;
             $modificadas = 0;
             $sinCambios = 0;
@@ -178,6 +202,25 @@ class CargaNotasService
                     throw new DomainException("Las notas de corte deben ser enteros entre {$notaMin} y {$notaMax}.");
                 }
 
+                $inasRaw = $item['inasistencias'] ?? null;
+                $inasistencias = ($inasRaw !== null && trim((string) $inasRaw) !== '' && (int) $inasRaw > 0)
+                    ? (int) $inasRaw
+                    : null;
+
+                if ($inasistencias !== null && $clasesEfectivas !== null) {
+                    $inasOtrosCortes = (int) CorteNota::where('carga_academica_id', $carga->id)
+                        ->where('lapso_id', $corte->lapso_id)
+                        ->where('corte_id', '!=', $corte->id)
+                        ->where('inscripcion_id', $inscripcionId)
+                        ->sum('inasistencias');
+
+                    if (($inasOtrosCortes + $inasistencias) > $clasesEfectivas) {
+                        throw new DomainException(
+                            "Las inasistencias acumuladas del estudiante en el lapso (" . ($inasOtrosCortes + $inasistencias) . ") superan las clases impartidas ({$clasesEfectivas})."
+                        );
+                    }
+                }
+
                 $observacion = isset($item['observacion']) && trim((string) $item['observacion']) !== ''
                     ? trim((string) $item['observacion'])
                     : null;
@@ -189,28 +232,33 @@ class CargaNotasService
 
                 if ($existente) {
                     $notaAnterior = (int) $existente->nota_corte;
-                    if ($notaAnterior === $notaNueva && $existente->observacion === $observacion) {
+                    $inasAnterior = $existente->inasistencias !== null ? (int) $existente->inasistencias : null;
+
+                    if ($notaAnterior === $notaNueva && $inasAnterior === $inasistencias && $existente->observacion === $observacion) {
                         $sinCambios++;
                         continue;
                     }
 
                     $existente->update([
                         'nota_corte' => $notaNueva,
+                        'inasistencias' => $inasistencias,
                         'observacion' => $observacion,
                         'cargado_por_id' => $usuario->id,
                         'cargado_at' => $ahora,
                     ]);
 
-                    CalificacionHistorial::create([
-                        'corte_nota_id' => $existente->id,
-                        'accion' => AccionHistorial::Modificacion,
-                        'nota_anterior' => $notaAnterior,
-                        'nota_nueva' => $notaNueva,
-                        'motivo' => $item['motivo'] ?? 'Actualización de nota de corte',
-                        'user_id' => $usuario->id,
-                        'ip_address' => $ip,
-                        'created_at' => $ahora,
-                    ]);
+                    if ($notaAnterior !== $notaNueva) {
+                        CalificacionHistorial::create([
+                            'corte_nota_id' => $existente->id,
+                            'accion' => AccionHistorial::Modificacion,
+                            'nota_anterior' => $notaAnterior,
+                            'nota_nueva' => $notaNueva,
+                            'motivo' => $item['motivo'] ?? 'Actualización de nota de corte',
+                            'user_id' => $usuario->id,
+                            'ip_address' => $ip,
+                            'created_at' => $ahora,
+                        ]);
+                    }
 
                     $modificadas++;
                 } else {
@@ -220,6 +268,7 @@ class CargaNotasService
                         'lapso_id' => $corte->lapso_id,
                         'inscripcion_id' => $inscripcionId,
                         'nota_corte' => $notaNueva,
+                        'inasistencias' => $inasistencias,
                         'observacion' => $observacion,
                         'cargado_por_id' => $usuario->id,
                         'cargado_at' => $ahora,
@@ -240,8 +289,6 @@ class CargaNotasService
                 }
             }
 
-            $this->marcarCargaEnCarga($carga->id, $corte->lapso_id);
-
             // TM5: evaluar alertas de sección/corte (>= umbral%) y de estudiante (>= 2 cortes reprobados)
             $resAlertas = (new AlertaRendimientoService())->evaluarCorte($carga, $corte);
 
@@ -255,14 +302,21 @@ class CargaNotasService
     }
 
     /**
-     * Guarda notas CUALITATIVAS (letras A-E de `escala_literals`) directamente por lapso en `calificacions`
-     * para grupos estables o áreas de escala literal, dejando historial en `calificacion_historials`.
+     * Guarda notas CUALITATIVAS (letras A-E de `escala_literals`) e inasistencias opcionales
+     * directamente por lapso en `calificacions` (calculando `porcentaje_inasistencias`),
+     * dejando historial en `calificacion_historials`.
      *
-     * @param  array<int, array{inscripcion_id: int, literal: string, observacion?: ?string, motivo?: ?string}>  $items
+     * @param  array<int, array{inscripcion_id: int, literal: string, inasistencias?: int|string|null, observacion?: ?string, motivo?: ?string}>  $items
      * @return array{creadas: int, modificadas: int, sin_cambios: int}
      */
-    public function guardarNotasLiteralesLapso(CargaAcademica $carga, Lapso $lapso, array $items, User $usuario, ?string $ip): array
-    {
+    public function guardarNotasLiteralesLapso(
+        CargaAcademica $carga,
+        Lapso $lapso,
+        array $items,
+        User $usuario,
+        ?string $ip,
+        ?int $clasesImpartidas = null
+    ): array {
         $lapso->loadMissing('anioEscolar');
         $carga->loadMissing('calendarioAcademico');
 
@@ -283,7 +337,10 @@ class CargaNotasService
 
         $elegiblesIds = $this->estudiantesElegibles($carga, $lapso->anio_escolar_id)->pluck('id')->flip();
 
-        return DB::transaction(function () use ($carga, $lapso, $items, $usuario, $ip, $escalas, $elegiblesIds): array {
+        return DB::transaction(function () use ($carga, $lapso, $items, $usuario, $ip, $escalas, $elegiblesIds, $clasesImpartidas): array {
+            $cargaLapso = $this->marcarCargaEnCarga($carga->id, $lapso->id, $clasesImpartidas);
+            $clasesEfectivas = $cargaLapso->clases_impartidas;
+
             $creadas = 0;
             $modificadas = 0;
             $sinCambios = 0;
@@ -301,7 +358,19 @@ class CargaNotasService
                     throw new DomainException("La letra \"{$letraNueva}\" no existe en la escala literal del año escolar.");
                 }
 
-                // Nota entera representativa de la letra (nota_hasta en escala_literals) para integridad del DBML
+                $inasRaw = $item['inasistencias'] ?? null;
+                $inasistencias = ($inasRaw !== null && trim((string) $inasRaw) !== '' && (int) $inasRaw > 0)
+                    ? (int) $inasRaw
+                    : 0;
+
+                if ($inasistencias > 0 && $clasesEfectivas !== null && $inasistencias > $clasesEfectivas) {
+                    throw new DomainException(
+                        "Las inasistencias ({$inasistencias}) no pueden superar las clases impartidas ({$clasesEfectivas})."
+                    );
+                }
+
+                $porcIna = self::calcularPorcentajeInasistencias($inasistencias, $clasesEfectivas);
+
                 $notaRepresentativa = (int) $escala->nota_hasta;
                 $observacion = isset($item['observacion']) && trim((string) $item['observacion']) !== ''
                     ? trim((string) $item['observacion'])
@@ -314,7 +383,15 @@ class CargaNotasService
 
                 if ($existente) {
                     $letraAnterior = $existente->literal ? strtoupper($existente->literal) : null;
-                    if ($letraAnterior === $letraNueva && $existente->observacion === $observacion) {
+                    $inasAnterior = (int) $existente->inasistencias;
+                    $porcAnterior = $existente->porcentaje_inasistencias !== null ? (float) $existente->porcentaje_inasistencias : null;
+
+                    if (
+                        $letraAnterior === $letraNueva
+                        && $inasAnterior === $inasistencias
+                        && $porcAnterior === $porcIna
+                        && $existente->observacion === $observacion
+                    ) {
                         $sinCambios++;
                         continue;
                     }
@@ -324,23 +401,27 @@ class CargaNotasService
                         'literal' => $letraNueva,
                         'nota' => $notaRepresentativa,
                         'nota_calculada' => $notaRepresentativa,
+                        'inasistencias' => $inasistencias,
+                        'porcentaje_inasistencias' => $porcIna,
                         'observacion' => $observacion,
                         'cargado_por_id' => $usuario->id,
                         'cargado_at' => $ahora,
                     ]);
 
-                    CalificacionHistorial::create([
-                        'calificacion_id' => $existente->id,
-                        'accion' => AccionHistorial::Modificacion,
-                        'nota_anterior' => $notaAnterior,
-                        'nota_nueva' => $notaRepresentativa,
-                        'literal_anterior' => $letraAnterior,
-                        'literal_nueva' => $letraNueva,
-                        'motivo' => $item['motivo'] ?? 'Actualización de calificación cualitativa',
-                        'user_id' => $usuario->id,
-                        'ip_address' => $ip,
-                        'created_at' => $ahora,
-                    ]);
+                    if ($letraAnterior !== $letraNueva) {
+                        CalificacionHistorial::create([
+                            'calificacion_id' => $existente->id,
+                            'accion' => AccionHistorial::Modificacion,
+                            'nota_anterior' => $notaAnterior,
+                            'nota_nueva' => $notaRepresentativa,
+                            'literal_anterior' => $letraAnterior,
+                            'literal_nueva' => $letraNueva,
+                            'motivo' => $item['motivo'] ?? 'Actualización de calificación cualitativa',
+                            'user_id' => $usuario->id,
+                            'ip_address' => $ip,
+                            'created_at' => $ahora,
+                        ]);
+                    }
 
                     $modificadas++;
                 } else {
@@ -351,6 +432,8 @@ class CargaNotasService
                         'literal' => $letraNueva,
                         'nota' => $notaRepresentativa,
                         'nota_calculada' => $notaRepresentativa,
+                        'inasistencias' => $inasistencias,
+                        'porcentaje_inasistencias' => $porcIna,
                         'observacion' => $observacion,
                         'cargado_por_id' => $usuario->id,
                         'cargado_at' => $ahora,
@@ -373,7 +456,17 @@ class CargaNotasService
                 }
             }
 
-            $this->marcarCargaEnCarga($carga->id, $lapso->id);
+            // Si cambió el total de clases impartidas, sincronizar % Ina. en los demás estudiantes de esta carga/lapso
+            if ($clasesImpartidas !== null) {
+                $todas = Calificacion::where('carga_academica_id', $carga->id)
+                    ->where('lapso_id', $lapso->id)
+                    ->get();
+                foreach ($todas as $cal) {
+                    $cal->update([
+                        'porcentaje_inasistencias' => self::calcularPorcentajeInasistencias((int) $cal->inasistencias, $clasesEfectivas),
+                    ]);
+                }
+            }
 
             return [
                 'creadas' => $creadas,
@@ -383,16 +476,29 @@ class CargaNotasService
         });
     }
 
-    private function marcarCargaEnCarga(int $cargaId, int $lapsoId): void
+    private function marcarCargaEnCarga(int $cargaId, int $lapsoId, ?int $clasesImpartidas = null): CargaLapso
     {
         $cargaLapso = CargaLapso::firstOrCreate(
             ['carga_academica_id' => $cargaId, 'lapso_id' => $lapsoId],
-            ['estado' => EstadoCarga::EnCarga]
+            [
+                'estado' => EstadoCarga::EnCarga,
+                'clases_impartidas' => $clasesImpartidas,
+            ]
         );
 
+        $cambios = [];
         if ($cargaLapso->estado === EstadoCarga::Planificacion) {
-            $cargaLapso->update(['estado' => EstadoCarga::EnCarga]);
+            $cambios['estado'] = EstadoCarga::EnCarga;
         }
+        if ($clasesImpartidas !== null && $cargaLapso->clases_impartidas !== $clasesImpartidas) {
+            $cambios['clases_impartidas'] = $clasesImpartidas;
+        }
+
+        if ($cambios !== []) {
+            $cargaLapso->update($cambios);
+        }
+
+        return $cargaLapso;
     }
 
     private function validarAnioYDocente(CargaAcademica $carga, Lapso $lapso, User $usuario): void

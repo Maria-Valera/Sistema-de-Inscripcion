@@ -24,7 +24,11 @@ use App\Models\Genero;
 use App\Models\Grado;
 use App\Models\GradoAreaFormacion;
 use App\Models\GradoSeccion;
+use App\Models\GrupoEstable;
 use App\Models\Inscripcion;
+use App\Services\Notas\CargaNotasService;
+use App\Services\Notas\SincronizacionCronogramaService;
+use Carbon\Carbon;
 use App\Models\Lapso;
 use App\Models\Localidad;
 use App\Models\Municipio;
@@ -189,9 +193,9 @@ class NotasTM1TM3Test extends TestCase
             'nombre' => 'Corte 1',
             'peso_lapso' => 20.00,
             'nota_minima_corte' => 10.00,
-            'fecha_inicio' => '2026-09-15',
-            'fecha_fin' => '2026-10-15',
-            'fecha_limite_carga' => '2026-10-20 23:59:59',
+            'fecha_inicio' => now()->subDays(5)->toDateString(),
+            'fecha_fin' => now()->addDays(10)->toDateString(),
+            'fecha_limite_carga' => now()->addDays(15)->endOfDay(),
             'estado' => EstadoCorte::Abierto,
             'abierto_por_id' => $this->admin->id,
             'abierto_at' => now(),
@@ -389,5 +393,82 @@ class NotasTM1TM3Test extends TestCase
             ->first();
         $this->assertSame('D', $hist->literal_anterior);
         $this->assertSame('C', $hist->literal_nueva);
+    }
+
+    public function test_cerrar_corte_abre_automaticamente_el_siguiente_y_cronograma_sincroniza_por_fechas(): void
+    {
+        $corte2 = Corte::create([
+            'lapso_id' => $this->lapso->id,
+            'numero' => 2,
+            'nombre' => 'Corte 2',
+            'peso_lapso' => 20.00,
+            'nota_minima_corte' => 10.00,
+            'fecha_inicio' => now()->addDays(16)->toDateString(),
+            'fecha_fin' => now()->addDays(35)->toDateString(),
+            'fecha_limite_carga' => now()->addDays(35)->endOfDay(),
+            'estado' => EstadoCorte::Planificado,
+        ]);
+
+        // En Carga de Notas no aparece Corte 2 porque está Planificado
+        $this->actingAs($this->docenteUser)
+            ->get(route('admin.calificaciones.index', ['carga_id' => $this->cargaNumerica->id]))
+            ->assertOk()
+            ->assertSee('Corte 1')
+            ->assertDontSee('Corte 2');
+
+        // Al cerrar Corte 1, Corte 2 se abre automáticamente
+        $this->actingAs($this->admin)
+            ->post(route('admin.cortes.cerrar', [$this->lapso, $this->corte]))
+            ->assertSessionHas('success');
+
+        $this->assertSame(EstadoCorte::Cerrado, $this->corte->fresh()->estado);
+        $this->assertSame(EstadoCorte::Abierto, $corte2->fresh()->estado);
+
+        // Sincronización automática por fecha: si avanzamos al día posterior al vencimiento de Corte 2 -> cierra Corte 2
+        $sync = new SincronizacionCronogramaService();
+        $res = $sync->sincronizar($this->anio, $this->admin, Carbon::parse($corte2->fecha_limite_carga)->addDay(), true);
+        $this->assertGreaterThanOrEqual(1, $res['cortes_cerrados']);
+        $this->assertSame(EstadoCorte::Cerrado, $corte2->fresh()->estado);
+    }
+
+    public function test_orientacion_con_fila_duplicada_y_grupo_estable_son_cualitativos(): void
+    {
+        // Simula la fila legada duplicada con escala 'numerica' para Orientación y Convivencia
+        GradoAreaFormacion::create([
+            'grado_id' => $this->grado->id,
+            'area_formacion_id' => $this->cargaLiteral->area_formacion_id,
+            'escala' => 'numerica',
+            'status' => true,
+        ]);
+
+        $svc = new CargaNotasService();
+        $this->assertTrue($svc->esCargaCualitativa($this->cargaLiteral));
+
+        // Grupo Estable (Ajedrez)
+        $grupo = GrupoEstable::create(['codigo' => 'AP-02', 'nombre_grupo_estable' => 'Ajedrez', 'status' => true]);
+        $cargaGrupo = CargaAcademica::create([
+            'calendario_academico_id' => $this->calendario->id,
+            'docente_id' => $this->docente->id,
+            'tipo' => TipoAsignacionNota::GrupoEstable,
+            'area_formacion_id' => null,
+            'grado_seccion_id' => null,
+            'grupo_estable_id' => $grupo->id,
+            'activa' => true,
+        ]);
+
+        $this->assertTrue($svc->esCargaCualitativa($cargaGrupo));
+
+        $this->actingAs($this->docenteUser)
+            ->post(route('admin.calificaciones.guardar_literal', [$cargaGrupo, $this->lapso]), [
+                'notas' => [['inscripcion_id' => $this->inscripcion1->id, 'literal' => 'B']],
+            ])
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('calificacions', [
+            'carga_academica_id' => $cargaGrupo->id,
+            'lapso_id' => $this->lapso->id,
+            'inscripcion_id' => $this->inscripcion1->id,
+            'literal' => 'B',
+        ]);
     }
 }

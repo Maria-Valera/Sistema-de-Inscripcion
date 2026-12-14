@@ -23,6 +23,7 @@ class NotaLapso extends Model
         'lapso_id',
         'calificacion_id',
         'inasistencias',
+        'porcentaje_inasistencias',
         'nota_lapso',
         'nota_definitiva',
         'aprobada',
@@ -36,6 +37,7 @@ class NotaLapso extends Model
 
     protected $casts = [
         'inasistencias' => 'integer',
+        'porcentaje_inasistencias' => 'decimal:2',
         'nota_lapso' => 'integer',
         'nota_definitiva' => 'integer',
         'aprobada' => 'boolean',

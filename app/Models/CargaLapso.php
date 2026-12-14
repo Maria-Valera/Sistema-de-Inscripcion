@@ -18,6 +18,7 @@ class CargaLapso extends Model
         'carga_academica_id',
         'lapso_id',
         'estado',
+        'clases_impartidas',
         'entregada_at',
         'cerrada_por_id',
         'cerrada_at',
@@ -25,6 +26,7 @@ class CargaLapso extends Model
 
     protected $casts = [
         'estado' => EstadoCarga::class,
+        'clases_impartidas' => 'integer',
         'entregada_at' => 'datetime',
         'cerrada_at' => 'datetime',
     ];

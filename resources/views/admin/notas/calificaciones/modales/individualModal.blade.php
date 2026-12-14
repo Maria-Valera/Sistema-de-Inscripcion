@@ -6,6 +6,8 @@
         : route('admin.calificaciones.guardar_corte', [$cargaSeleccionada, $corteSeleccionado]);
     $notaVal = $usarOld ? old('notas.0.nota', $registro?->nota_corte ?? '') : ($registro?->nota_corte ?? '');
     $literalVal = $usarOld ? old('notas.0.literal', $registro?->literal ?? '') : ($registro?->literal ?? '');
+    $inasDb = $registro?->inasistencias ? (int) $registro->inasistencias : '';
+    $inasVal = $usarOld ? old('notas.0.inasistencias', $inasDb) : $inasDb;
     $obsVal = $usarOld ? old('notas.0.observacion', $registro?->observacion ?? '') : ($registro?->observacion ?? '');
     $motivoVal = $usarOld ? old('notas.0.motivo', '') : '';
 @endphp
@@ -56,6 +58,18 @@
                             @endif
                         </div>
                     @endif
+
+                    <div class="form-group-modern">
+                        <label for="{{ $idModal }}_inasistencias" class="form-label-modern">
+                            Inasistencias <span class="text-muted">(opcional — dejar vacío si asistió a todas las clases)</span>
+                        </label>
+                        <input type="number" class="form-control-modern" id="{{ $idModal }}_inasistencias"
+                            name="notas[0][inasistencias]" min="0" max="255" step="1"
+                            placeholder="Sin inasistencias" value="{{ $inasVal }}">
+                        @if ($usarOld && $errors->first('notas.0.inasistencias'))
+                            <small class="mensaje-error">{{ $errors->first('notas.0.inasistencias') }}</small>
+                        @endif
+                    </div>
 
                     <div class="form-group-modern">
                         <label for="{{ $idModal }}_obs" class="form-label-modern">Observación <span class="text-muted">(opcional)</span></label>

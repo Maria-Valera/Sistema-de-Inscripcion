@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Enums\EstadoLapso;
 use App\Models\CargaAcademica;
+use App\Models\CargaLapso;
 use App\Models\EscalaLiteral;
 use App\Models\Lapso;
 use App\Services\Notas\CargaNotasService;
@@ -53,9 +54,11 @@ class CargaNotasLiteralRequest extends FormRequest
             ->all();
 
         return [
+            'clases_impartidas' => ['nullable', 'integer', 'min:1', 'max:300'],
             'notas' => ['required', 'array', 'min:1'],
             'notas.*.inscripcion_id' => ['required', 'integer', 'distinct', 'exists:inscripcions,id'],
             'notas.*.literal' => ['required', 'string', 'size:1', Rule::in($letrasPermitidas)],
+            'notas.*.inasistencias' => ['nullable', 'integer', 'min:0', 'max:255'],
             'notas.*.observacion' => ['nullable', 'string', 'max:500'],
             'notas.*.motivo' => ['nullable', 'string', 'max:500'],
         ];
@@ -95,11 +98,39 @@ class CargaNotasLiteralRequest extends FormRequest
                 return;
             }
 
+            $clasesEnRequest = $this->input('clases_impartidas');
+            $clasesGuardadas = CargaLapso::where('carga_academica_id', $carga->id)
+                ->where('lapso_id', $lapso->id)
+                ->value('clases_impartidas');
+            $clasesEfectivas = ($clasesEnRequest !== null && $clasesEnRequest !== '')
+                ? (int) $clasesEnRequest
+                : ($clasesGuardadas ? (int) $clasesGuardadas : null);
+
             $elegiblesIds = $service->estudiantesElegibles($carga, $lapso->anio_escolar_id)->pluck('id')->flip();
+            $algunaInasistencia = false;
+
             foreach ($this->input('notas', []) as $i => $fila) {
                 if (! $elegiblesIds->has((int) ($fila['inscripcion_id'] ?? 0))) {
                     $validator->errors()->add("notas.{$i}.inscripcion_id", 'El estudiante no está activo en este grupo o sección.');
                 }
+
+                $inas = isset($fila['inasistencias']) && $fila['inasistencias'] !== '' ? (int) $fila['inasistencias'] : 0;
+                if ($inas > 0) {
+                    $algunaInasistencia = true;
+                    if ($clasesEfectivas !== null && $inas > $clasesEfectivas) {
+                        $validator->errors()->add(
+                            "notas.{$i}.inasistencias",
+                            "Las inasistencias ({$inas}) no pueden superar las clases impartidas ({$clasesEfectivas})."
+                        );
+                    }
+                }
+            }
+
+            if ($algunaInasistencia && $clasesEfectivas === null) {
+                $validator->errors()->add(
+                    'clases_impartidas',
+                    'Indica la cantidad de clases impartidas en el lapso para poder calcular el porcentaje de inasistencias.'
+                );
             }
         });
     }
@@ -107,9 +138,13 @@ class CargaNotasLiteralRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'clases_impartidas.integer' => 'Las clases impartidas deben ser un número entero.',
+            'clases_impartidas.min' => 'Las clases impartidas deben ser al menos 1.',
             'notas.required' => 'Debes seleccionar al menos una letra para guardar.',
             'notas.min' => 'Debes seleccionar al menos una letra para guardar.',
             'notas.*.literal.in' => 'La letra elegida no pertenece a la escala literal del año escolar.',
+            'notas.*.inasistencias.integer' => 'Las inasistencias deben ser un número entero.',
+            'notas.*.inasistencias.min' => 'Las inasistencias no pueden ser negativas.',
         ];
     }
 }

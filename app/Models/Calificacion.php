@@ -19,6 +19,7 @@ class Calificacion extends Model
         'nota',
         'literal',
         'inasistencias',
+        'porcentaje_inasistencias',
         'observacion',
         'cargado_por_id',
         'cargado_at',
@@ -28,6 +29,7 @@ class Calificacion extends Model
         'nota_calculada' => 'decimal:2',
         'nota' => 'integer',
         'inasistencias' => 'integer',
+        'porcentaje_inasistencias' => 'decimal:2',
         'cargado_at' => 'datetime',
     ];
 

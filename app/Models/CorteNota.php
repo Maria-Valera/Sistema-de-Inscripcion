@@ -16,6 +16,7 @@ class CorteNota extends Model
         'lapso_id',
         'inscripcion_id',
         'nota_corte',
+        'inasistencias',
         'observacion',
         'cargado_por_id',
         'cargado_at',
@@ -24,6 +25,7 @@ class CorteNota extends Model
 
     protected $casts = [
         'nota_corte' => 'integer',
+        'inasistencias' => 'integer',
         'cargado_at' => 'datetime',
         'calculado_at' => 'datetime',
     ];

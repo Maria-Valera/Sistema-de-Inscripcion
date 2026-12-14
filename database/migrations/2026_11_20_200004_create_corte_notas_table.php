@@ -16,6 +16,7 @@ return new class extends Migration
             $table->foreignId('lapso_id')->constrained('lapsos')->restrictOnDelete();
             $table->foreignId('inscripcion_id')->constrained('inscripcions')->restrictOnDelete();
             $table->unsignedTinyInteger('nota_corte');
+            $table->unsignedTinyInteger('inasistencias')->nullable();
             $table->string('observacion', 500)->nullable();
             $table->foreignId('cargado_por_id')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('cargado_at')->nullable();

@@ -8,6 +8,7 @@ use App\Http\Requests\CargaNotasCorteRequest;
 use App\Http\Requests\CargaNotasLiteralRequest;
 use App\Models\Calificacion;
 use App\Models\CargaAcademica;
+use App\Models\CargaLapso;
 use App\Models\ConfiguracionEvaluacion;
 use App\Models\Corte;
 use App\Models\CorteNota;
@@ -95,10 +96,18 @@ class CalificacionController extends Controller
 
         $estudiantes = collect();
         $notasActuales = collect();
+        $inasistenciasOtrosCortes = collect();
+        $clasesImpartidas = null;
         $puedeEditar = false;
 
         if ($anio && $cargaSeleccionada) {
             $estudiantes = $service->estudiantesElegibles($cargaSeleccionada, $anio->id);
+
+            if ($lapsoSeleccionado) {
+                $clasesImpartidas = CargaLapso::where('carga_academica_id', $cargaSeleccionada->id)
+                    ->where('lapso_id', $lapsoSeleccionado->id)
+                    ->value('clases_impartidas');
+            }
 
             if ($esCualitativa && $lapsoSeleccionado) {
                 $notasActuales = Calificacion::with(['cargadoPor', 'historiales.user'])
@@ -115,6 +124,13 @@ class CalificacionController extends Controller
                     ->where('corte_id', $corteSeleccionado->id)
                     ->get()
                     ->keyBy('inscripcion_id');
+
+                $inasistenciasOtrosCortes = CorteNota::where('carga_academica_id', $cargaSeleccionada->id)
+                    ->where('lapso_id', $corteSeleccionado->lapso_id)
+                    ->where('corte_id', '!=', $corteSeleccionado->id)
+                    ->get(['inscripcion_id', 'inasistencias'])
+                    ->groupBy('inscripcion_id')
+                    ->map(fn ($g) => (int) $g->sum('inasistencias'));
 
                 $puedeEditar = $corteSeleccionado->estado === EstadoCorte::Abierto
                     && $corteSeleccionado->lapso->estado === EstadoLapso::Abierto
@@ -138,6 +154,8 @@ class CalificacionController extends Controller
             'corteSeleccionado',
             'estudiantes',
             'notasActuales',
+            'inasistenciasOtrosCortes',
+            'clasesImpartidas',
             'puedeEditar'
         ));
     }
@@ -148,13 +166,19 @@ class CalificacionController extends Controller
         Corte $corte,
         CargaNotasService $service
     ): RedirectResponse {
+        $datos = $request->validated();
+        $clases = isset($datos['clases_impartidas']) && $datos['clases_impartidas'] !== ''
+            ? (int) $datos['clases_impartidas']
+            : null;
+
         try {
             $resumen = $service->guardarNotasCorte(
                 $cargaAcademica,
                 $corte,
-                $request->validated()['notas'],
+                $datos['notas'],
                 auth()->user(),
-                $request->ip()
+                $request->ip(),
+                $clases
             );
 
             return redirect()
@@ -177,13 +201,19 @@ class CalificacionController extends Controller
         Lapso $lapso,
         CargaNotasService $service
     ): RedirectResponse {
+        $datos = $request->validated();
+        $clases = isset($datos['clases_impartidas']) && $datos['clases_impartidas'] !== ''
+            ? (int) $datos['clases_impartidas']
+            : null;
+
         try {
             $resumen = $service->guardarNotasLiteralesLapso(
                 $cargaAcademica,
                 $lapso,
-                $request->validated()['notas'],
+                $datos['notas'],
                 auth()->user(),
-                $request->ip()
+                $request->ip(),
+                $clases
             );
 
             return redirect()

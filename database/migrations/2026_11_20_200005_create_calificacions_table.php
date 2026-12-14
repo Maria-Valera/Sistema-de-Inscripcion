@@ -19,6 +19,7 @@ return new class extends Migration
             $table->char('literal', 1)->nullable();
             // Nota: la columna exoneracion_id la agrega José en sus migraciones (2026_11_20_300000+).
             $table->unsignedTinyInteger('inasistencias')->default(0);
+            $table->decimal('porcentaje_inasistencias', 5, 2)->nullable();
             $table->string('observacion', 500)->nullable();
             $table->foreignId('cargado_por_id')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamp('cargado_at')->nullable();

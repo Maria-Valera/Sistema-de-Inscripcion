@@ -200,6 +200,34 @@
                         @else
                             <form action="{{ $formAction }}" method="POST" id="formNotasLote" novalidate>
                                 @csrf
+
+                                {{-- Total de clases impartidas por el docente en el Lapso (para % Ina. del boletín) --}}
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 p-3 mb-3 rounded"
+                                    style="background: #f8fafc; border: 1px solid #e2e8f0;">
+                                    <div>
+                                        <label for="clases_impartidas" class="fw-bold mb-0" style="color: #1e293b;">
+                                            <i class="fas fa-chalkboard-teacher text-primary me-1"></i>
+                                            Clases impartidas en Lapso {{ $lapsoSeleccionado->numero }}:
+                                        </label>
+                                        <small class="d-block text-muted">
+                                            Se usa para calcular el porcentaje de inasistencias (<code>Ina. {{ $lapsoSeleccionado->numero }}</code>) del boletín. Si el estudiante asistió a todas las clases, deja sus inasistencias vacías.
+                                        </small>
+                                    </div>
+                                    <div style="width: 170px;">
+                                        <input type="number"
+                                            id="clases_impartidas"
+                                            name="clases_impartidas"
+                                            class="form-control form-control-sm text-center fw-bold"
+                                            min="1" max="300" step="1"
+                                            placeholder="Ej: 10"
+                                            value="{{ old('_modal') ? ($clasesImpartidas ?? '') : old('clases_impartidas', $clasesImpartidas ?? '') }}"
+                                            @disabled(! $puedeEditar || ! auth()->user()->can('calificaciones.gestionar'))>
+                                        @error('clases_impartidas')
+                                            <small class="mensaje-error">{{ $message }}</small>
+                                        @enderror
+                                    </div>
+                                </div>
+
                                 <div class="table-wrapper">
                                     <table class="table-modern">
                                         <thead>
@@ -207,11 +235,15 @@
                                                 <th style="text-align: center; width: 60px">N°</th>
                                                 <th>Cédula</th>
                                                 <th>Apellidos y Nombres</th>
-                                                <th style="text-align: center; width: 170px">
+                                                <th style="text-align: center; width: 150px">
                                                     {{ $esCualitativa ? 'Letra (A–E)' : "Nota ({$notaMin}–{$notaMax})" }}
                                                 </th>
+                                                <th style="text-align: center; width: 155px">
+                                                    Inasistencias<br>
+                                                    <small class="text-muted fw-normal">(opcional)</small>
+                                                </th>
                                                 <th>Observación</th>
-                                                <th style="text-align: center; width: 130px">Acciones</th>
+                                                <th style="text-align: center; width: 120px">Acciones</th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -223,6 +255,9 @@
                                                     $registro = $notasActuales->get($inscripcion->id);
                                                     $notaMostrada = old('_modal') ? ($registro?->nota_corte ?? '') : old("notas.{$idx}.nota", $registro?->nota_corte ?? '');
                                                     $literalMostrada = old('_modal') ? ($registro?->literal ?? '') : old("notas.{$idx}.literal", $registro?->literal ?? '');
+                                                    $inasValorDb = $registro?->inasistencias ? (int) $registro->inasistencias : '';
+                                                    $inasMostrada = old('_modal') ? $inasValorDb : old("notas.{$idx}.inasistencias", $inasValorDb);
+                                                    $inasOtros = $esCualitativa ? 0 : (int) ($inasistenciasOtrosCortes->get($inscripcion->id) ?? 0);
                                                     $obsMostrada = old('_modal') ? ($registro?->observacion ?? '') : old("notas.{$idx}.observacion", $registro?->observacion ?? '');
                                                 @endphp
                                                 <tr class="fila-estudiante" data-texto="{{ strtolower($cedula . ' ' . $nombreCompleto) }}">
@@ -254,6 +289,18 @@
                                                                 @disabled(! $puedeEditar || ! auth()->user()->can('calificaciones.gestionar'))>
                                                             <small class="mensaje-error"></small>
                                                         @endif
+                                                    </td>
+                                                    <td style="text-align: center">
+                                                        <input type="number"
+                                                            class="form-control form-control-sm text-center input-inasistencia"
+                                                            style="max-width: 90px; margin: 0 auto;"
+                                                            name="notas[{{ $idx }}][inasistencias]"
+                                                            data-otros-cortes="{{ $inasOtros }}"
+                                                            min="0" max="255" step="1"
+                                                            value="{{ $inasMostrada }}"
+                                                            placeholder="—"
+                                                            @disabled(! $puedeEditar || ! auth()->user()->can('calificaciones.gestionar'))>
+                                                        <small class="d-block text-muted preview-ina" style="font-size: 0.72rem;"></small>
                                                     </td>
                                                     <td>
                                                         <input type="text"
@@ -421,6 +468,34 @@
                     return e;
                 });
             });
+
+            // Vista previa en vivo del % de inasistencias del lapso
+            const inputClases = document.getElementById('clases_impartidas');
+            const inputsIna = document.querySelectorAll('.input-inasistencia');
+
+            function actualizarPreviewInasistencias() {
+                const clases = parseInt(inputClases?.value || '', 10);
+                inputsIna.forEach((inp) => {
+                    const preview = inp.parentElement.querySelector('.preview-ina');
+                    if (!preview) return;
+                    const actual = parseInt(inp.value || '0', 10) || 0;
+                    const otros = parseInt(inp.dataset.otrosCortes || '0', 10) || 0;
+                    const totalLapso = actual + otros;
+
+                    if (totalLapso <= 0) {
+                        preview.textContent = '';
+                    } else if (!isNaN(clases) && clases > 0) {
+                        const pct = Math.min(100, Math.round((totalLapso * 10000) / clases) / 100);
+                        preview.textContent = `Ina. lapso: ${pct.toFixed(2).replace(/\.00$/, '')}% (${totalLapso}/${clases})`;
+                    } else {
+                        preview.textContent = `Total lapso: ${totalLapso}`;
+                    }
+                });
+            }
+
+            inputClases?.addEventListener('input', actualizarPreviewInasistencias);
+            inputsIna.forEach((inp) => inp.addEventListener('input', actualizarPreviewInasistencias));
+            actualizarPreviewInasistencias();
         });
     </script>
 @stop
