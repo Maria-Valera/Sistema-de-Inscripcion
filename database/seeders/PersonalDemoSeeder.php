@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\Persona;
 use App\Models\Personal;
+use App\Models\User;
 use Illuminate\Database\Seeder;
 
 class PersonalDemoSeeder extends Seeder
@@ -14,6 +15,20 @@ class PersonalDemoSeeder extends Seeder
 
         if ($personas->count() < 4) {
             return;
+        }
+
+        $emailsDemo = [
+            0 => 'carolina.ramos@ejemplo.com',
+            1 => 'lucia.castillo@ejemplo.com',
+            2 => 'enrique.pereira@ejemplo.com',
+            3 => null, // Humberto Silva sin correo para demostrar el caso "sin correo"
+        ];
+
+        foreach ($emailsDemo as $idx => $emailDemo) {
+            $personas[$idx]->update(['email' => $emailDemo]);
+            if ($emailDemo === null) {
+                User::where('persona_id', $personas[$idx]->id)->update(['persona_id' => null]);
+            }
         }
 
         $registros = [

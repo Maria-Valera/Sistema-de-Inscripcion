@@ -120,8 +120,12 @@ Route::middleware('permission:horario_laboral.gestionar')->group(function () {
         ->name('horario-laboral.personal.store');
     Route::post('horario-laboral/generar', [HorarioLaboralController::class, 'generar'])
         ->name('horario-laboral.generar');
+    Route::post('horario-laboral/enviar-correos-masivo', [HorarioLaboralController::class, 'enviarCorreosMasivo'])
+        ->name('horario-laboral.enviar-correos-masivo');
     Route::post('horario-laboral/default/{tipo}', [HorarioLaboralController::class, 'guardarDefault'])
         ->name('horario-laboral.default.guardar');
+    Route::post('horario-laboral/{personal_id}/enviar-correo', [HorarioLaboralController::class, 'enviarCorreo'])
+        ->name('horario-laboral.enviar-correo');
     Route::post('horario-laboral/{personal_id}/restablecer', [HorarioLaboralController::class, 'restablecerPersonal'])
         ->name('horario-laboral.restablecer');
     Route::post('horario-laboral/{personal_id}/limpiar-override', [HorarioLaboralController::class, 'limpiarOverride'])

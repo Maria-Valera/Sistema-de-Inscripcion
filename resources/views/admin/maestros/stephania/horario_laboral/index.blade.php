@@ -32,6 +32,10 @@
                         <i class="fas fa-magic"></i>
                         <span>Generar horarios del personal</span>
                     </button>
+                    <button type="button" class="btn-hero-white" data-bs-toggle="modal" data-bs-target="#modalEnviarCorreosMasivo" onclick="if(window.jQuery && !window.bootstrap) jQuery('#modalEnviarCorreosMasivo').modal('show');">
+                        <i class="fas fa-paper-plane"></i>
+                        <span>Enviar horarios por correo</span>
+                    </button>
                 </div>
             @endcan
         </div>
@@ -45,6 +49,18 @@
         @if(session('success'))
             <div class="alert alert-success alert-dismissible fade show shadow-sm mb-4" role="alert" style="border-radius: 10px;">
                 <i class="fas fa-check-circle me-2"></i>{{ session('success') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+            </div>
+        @endif
+
+        @if(session('resumen_envio_correos'))
+            @php $resEnvio = session('resumen_envio_correos'); @endphp
+            <div class="alert alert-info alert-dismissible fade show shadow-sm mb-4" role="alert" style="border-radius: 10px;">
+                <i class="fas fa-envelope-open-text me-2"></i>
+                <strong>Resumen de envío:</strong>
+                Enviados: {{ $resEnvio['enviados'] ?? 0 }} &middot;
+                Sin correo: {{ $resEnvio['sin_correo'] ?? 0 }} &middot;
+                Errores: {{ $resEnvio['errores'] ?? 0 }}
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
             </div>
         @endif
@@ -292,6 +308,15 @@
                                     <input type="text" name="telefono" id="reg_telefono" class="form-control form-control-modern" maxlength="20" placeholder="Ej. 04141234567">
                                 </div>
                                 <div class="col-6">
+                                    <label class="form-label-modern" for="reg_email">
+                                        <i class="fas fa-envelope text-primary me-1"></i> Correo electrónico (opcional)
+                                    </label>
+                                    <input type="email" name="email" id="reg_email" class="form-control form-control-modern" maxlength="150" placeholder="ej. carolina@liceo.edu.ve">
+                                    <small class="text-muted d-block mt-1" style="font-size: 0.72rem;">
+                                        Se usará para enviar el horario laboral. Si la persona tiene usuario, se usa su email de usuario como respaldo.
+                                    </small>
+                                </div>
+                                <div class="col-6">
                                     <label class="form-label-modern" for="reg_tipo">
                                         <i class="fas fa-user-tag text-primary me-1"></i> Tipo
                                     </label>
@@ -394,6 +419,37 @@
                 </div>
             </div>
         </div>
+        {{-- Modal Enviar Horarios por Correo (Bulk) --}}
+        <div class="modal fade" id="modalEnviarCorreosMasivo" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow" style="border-radius: 14px;">
+                    <div class="modal-header bg-light border-bottom">
+                        <h5 class="modal-title fw-bold" style="color: #1E293B;">
+                            <i class="fas fa-paper-plane text-primary me-2"></i>Enviar horarios por correo
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <form method="POST" action="{{ route('admin.horario-laboral.enviar-correos-masivo') }}">
+                        @csrf
+                        <div class="modal-body p-4">
+                            <p class="mb-2 text-dark">
+                                Se enviará el horario a todas las personas activas del año que tengan correo registrado. ¿Continuar?
+                            </p>
+                            <div class="alert alert-light border text-muted small mb-0">
+                                <i class="fas fa-info-circle text-primary me-1"></i>
+                                Las personas sin correo se omitirán y se reportarán.
+                            </div>
+                        </div>
+                        <div class="modal-footer bg-light border-top">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-primary" style="background-color: #4A6FC1; border-color: #4A6FC1;">
+                                <i class="fas fa-paper-plane me-1"></i> Enviar
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
     @endcan
 
     {{-- Modal Reporte PDF Individual por Filtros --}}
@@ -450,6 +506,7 @@
             const inputNombre = document.getElementById('reg_nombre');
             const inputApellido = document.getElementById('reg_apellido');
             const inputTel = document.getElementById('reg_telefono');
+            const inputEmail = document.getElementById('reg_email');
             const estadoEl = document.getElementById('reg_persona_estado');
 
             function consultarPersona() {
@@ -467,6 +524,7 @@
                         inputNombre.value = data.persona.primer_nombre || '';
                         inputApellido.value = data.persona.primer_apellido || '';
                         inputTel.value = data.persona.telefono || '';
+                        if (inputEmail) inputEmail.value = data.persona.email || '';
                         estadoEl.textContent = 'Persona encontrada y autocompletada.';
                         estadoEl.className = 'text-success d-block mt-1';
                     } else {

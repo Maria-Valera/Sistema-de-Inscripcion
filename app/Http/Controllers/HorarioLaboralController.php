@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Dia;
+use App\Mail\HorarioLaboralMailable;
 use App\Models\AnioEscolar;
 use App\Models\ConfiguracionHorario;
 use App\Models\Genero;
@@ -16,6 +17,7 @@ use App\Services\HorarioLaboralService;
 use App\Support\AnioEscolarSeleccionado;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 
 class HorarioLaboralController extends Controller
@@ -165,6 +167,7 @@ class HorarioLaboralController extends Controller
                 'primer_nombre'     => $persona->primer_nombre,
                 'primer_apellido'   => $persona->primer_apellido,
                 'telefono'          => $persona->telefono,
+                'email'             => $persona->email,
             ],
         ]);
     }
@@ -193,6 +196,7 @@ class HorarioLaboralController extends Controller
             'primer_nombre'     => 'nullable|string|max:50',
             'primer_apellido'   => 'nullable|string|max:50',
             'telefono'          => 'nullable|string|max:20',
+            'email'             => 'nullable|email|max:150',
         ], [
             'numero_documento.regex' => 'La cédula debe contener solo números y máximo 8 dígitos.',
         ]);
@@ -227,10 +231,13 @@ class HorarioLaboralController extends Controller
                 'primer_nombre'     => trim($validated['primer_nombre']),
                 'primer_apellido'   => trim($validated['primer_apellido']),
                 'telefono'          => $validated['telefono'] ?? null,
+                'email'             => !empty($validated['email']) ? trim($validated['email']) : null,
                 'fecha_nacimiento'  => '1990-01-01',
                 'genero_id'         => $genero->id,
                 'status'            => 1,
             ]);
+        } elseif (!empty($validated['email'])) {
+            $persona->update(['email' => trim($validated['email'])]);
         }
 
         $yaExiste = Personal::where('persona_id', $persona->id)
@@ -262,7 +269,7 @@ class HorarioLaboralController extends Controller
 
     public function show($personal_id, HorarioLaboralService $service)
     {
-        $personal = Personal::with(['persona.tipoDocumento'])->findOrFail($personal_id);
+        $personal = Personal::with(['persona.tipoDocumento', 'persona.user'])->findOrFail($personal_id);
 
         $anioId = AnioEscolarSeleccionado::id()
             ?? AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->value('id');
@@ -281,15 +288,20 @@ class HorarioLaboralController extends Controller
             ? (int) $datos['bloques']->keys()->max()
             : (int) (ConfiguracionHorario::first()?->numero_bloques ?? 8);
 
+        $correoDestino = $personal->persona?->email ?: $personal->persona?->user?->email;
+        $puedeEnviarCorreo = !empty($correoDestino);
+
         return view('admin.maestros.stephania.horario_laboral.show', [
-            'personal'        => $personal,
-            'anio'            => $anio,
-            'origen'          => $datos['origen'],
-            'bloques'         => $datos['bloques'],
-            'dias'            => $datos['dias'],
-            'asignacionesMap' => $asignacionesMap,
-            'totalAsignados'  => $datos['asignaciones']->count(),
-            'maxBloques'      => $maxBloques,
+            'personal'          => $personal,
+            'anio'              => $anio,
+            'origen'            => $datos['origen'],
+            'bloques'           => $datos['bloques'],
+            'dias'              => $datos['dias'],
+            'asignacionesMap'   => $asignacionesMap,
+            'totalAsignados'    => $datos['asignaciones']->count(),
+            'maxBloques'        => $maxBloques,
+            'correoDestino'     => $correoDestino,
+            'puedeEnviarCorreo' => $puedeEnviarCorreo,
         ]);
     }
 
@@ -505,14 +517,106 @@ class HorarioLaboralController extends Controller
             ->with('success', 'La persona volvió al horario predeterminado de su tipo.');
     }
 
-    public function pdfIndividual($personal_id, HorarioLaboralService $service)
+    public function pdfIndividual($personal_id)
     {
-        $personal = Personal::with(['persona.tipoDocumento'])->findOrFail($personal_id);
+        $construido = $this->construirPdfLaboral((int) $personal_id);
+
+        return $construido['pdf']->download($construido['filename']);
+    }
+
+    public function enviarCorreo(int $personal_id)
+    {
+        $personal = Personal::with(['persona.user', 'persona.tipoDocumento'])->findOrFail($personal_id);
+        $email = $personal->persona?->email ?: $personal->persona?->user?->email;
+
+        if (!$email) {
+            return redirect()
+                ->back()
+                ->with('error', 'La persona no tiene correo registrado. Agrégalo en el registro de personal o en su usuario.');
+        }
 
         $anioId = AnioEscolarSeleccionado::id()
             ?? AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->value('id');
         $anio = $anioId ? AnioEscolar::find($anioId) : null;
 
+        try {
+            $construido = $this->construirPdfLaboral($personal->id);
+            $mailable = new HorarioLaboralMailable(
+                $construido['personal'],
+                $construido['pdf']->output(),
+                $construido['filename'],
+                $anio
+            );
+            Mail::to($email)->send($mailable);
+        } catch (\Throwable $e) {
+            return redirect()
+                ->back()
+                ->with('error', 'Error al enviar el correo: ' . $e->getMessage());
+        }
+
+        return redirect()
+            ->back()
+            ->with('success', "Horario enviado a {$email}.");
+    }
+
+    public function enviarCorreosMasivo(Request $request)
+    {
+        $anioId = AnioEscolarSeleccionado::id()
+            ?? AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->value('id');
+        $anio = $anioId ? AnioEscolar::find($anioId) : null;
+
+        $personales = Personal::with(['persona.user', 'persona.tipoDocumento'])
+            ->where('status', true)
+            ->orderBy('id')
+            ->get();
+
+        $enviados = 0;
+        $sinCorreo = 0;
+        $errores = 0;
+
+        foreach ($personales as $personal) {
+            $email = $personal->persona?->email ?: $personal->persona?->user?->email;
+            if (!$email) {
+                $sinCorreo++;
+                continue;
+            }
+
+            try {
+                $construido = $this->construirPdfLaboral($personal->id);
+                $mailable = new HorarioLaboralMailable(
+                    $construido['personal'],
+                    $construido['pdf']->output(),
+                    $construido['filename'],
+                    $anio
+                );
+                Mail::to($email)->send($mailable);
+                $enviados++;
+            } catch (\Throwable $e) {
+                $errores++;
+            }
+        }
+
+        $resumen = [
+            'enviados'   => $enviados,
+            'sin_correo' => $sinCorreo,
+            'errores'    => $errores,
+        ];
+
+        return redirect()
+            ->back()
+            ->with('success', "Enviados: {$enviados}. Sin correo: {$sinCorreo}. Errores: {$errores}.")
+            ->with('resumen_envio_correos', $resumen);
+    }
+
+    private function construirPdfLaboral(int $personalId): array
+    {
+        $personal = Personal::with(['persona.tipoDocumento'])->findOrFail($personalId);
+
+        $anioId = AnioEscolarSeleccionado::id()
+            ?? AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->value('id');
+        $anio = $anioId ? AnioEscolar::find($anioId) : null;
+
+        $service = app(HorarioLaboralService::class);
         $datos = $anioId
             ? $service->matrizEfectiva((int) $personal->id, (int) $anioId)
             : ['origen' => 'sin_horario', 'bloques' => collect(), 'dias' => collect(), 'matriz' => []];
@@ -561,7 +665,12 @@ class HorarioLaboralController extends Controller
             ],
         ])->setPaper('letter', 'landscape');
 
-        return $pdf->download("horario-laboral-{$cedulaArchivo}.pdf");
+        return [
+            'pdf'      => $pdf,
+            'filename' => "horario-laboral-{$cedulaArchivo}.pdf",
+            'personal' => $personal,
+            'origen'   => $datos['origen'] ?? 'sin_horario',
+        ];
     }
 
     public function pdfConsolidado(Request $request, HorarioLaboralService $service, ConfiguracionHorarioService $configService)

@@ -95,6 +95,27 @@
                     <i class="fas fa-file-pdf"></i>
                     <span>Descargar PDF</span>
                 </a>
+                @can('horario_laboral.gestionar')
+                    @if(!empty($puedeEnviarCorreo))
+                        <button type="button"
+                            class="btn-hero-white"
+                            data-bs-toggle="modal"
+                            data-bs-target="#modalConfirmarEnvioCorreo"
+                            onclick="if(window.jQuery && !window.bootstrap) jQuery('#modalConfirmarEnvioCorreo').modal('show');">
+                            <i class="fas fa-envelope"></i>
+                            <span>Enviar por correo</span>
+                        </button>
+                    @else
+                        <button type="button"
+                            class="btn-hero-white"
+                            disabled
+                            style="opacity: 0.6; cursor: not-allowed;"
+                            title="Sin correo registrado. Agrégalo en el registro de personal o en su usuario.">
+                            <i class="fas fa-envelope"></i>
+                            <span>Enviar por correo</span>
+                        </button>
+                    @endif
+                @endcan
                 <a href="{{ route('admin.horario-laboral.index') }}" class="btn-hero-white">
                     <i class="fas fa-arrow-left"></i>
                     <span>Volver al Listado</span>
@@ -109,6 +130,13 @@
         @if(session('success'))
             <div class="alert alert-success alert-dismissible fade show shadow-sm mb-3" role="alert" style="border-radius: 10px;">
                 <i class="fas fa-check-circle me-2"></i>{{ session('success') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+            </div>
+        @endif
+
+        @if(session('error'))
+            <div class="alert alert-danger alert-dismissible fade show shadow-sm mb-3" role="alert" style="border-radius: 10px;">
+                <i class="fas fa-exclamation-circle me-2"></i>{{ session('error') }}
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
             </div>
         @endif
@@ -327,6 +355,39 @@
                 </div>
             </div>
         </div>
+        @if(!empty($puedeEnviarCorreo))
+            {{-- Modal Confirmar Envío por Correo --}}
+            <div class="modal fade" id="modalConfirmarEnvioCorreo" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content border-0 shadow" style="border-radius: 14px;">
+                        <div class="modal-header bg-light border-bottom">
+                            <h5 class="modal-title fw-bold" style="color: #1E293B;">
+                                <i class="fas fa-envelope text-primary me-2"></i>Enviar horario por correo
+                            </h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                        </div>
+                        <form method="POST" action="{{ route('admin.horario-laboral.enviar-correo', $personal->id) }}">
+                            @csrf
+                            <div class="modal-body p-4">
+                                <p class="mb-2 text-dark">
+                                    ¿Enviar el horario a <strong>{{ $correoDestino }}</strong>?
+                                </p>
+                                <div class="alert alert-light border text-muted small mb-0">
+                                    <i class="fas fa-file-pdf text-danger me-1"></i>
+                                    Se adjuntará el horario laboral en formato PDF.
+                                </div>
+                            </div>
+                            <div class="modal-footer bg-light border-top">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                <button type="submit" class="btn btn-primary" style="background-color: #4A6FC1; border-color: #4A6FC1;">
+                                    <i class="fas fa-paper-plane me-1"></i> Enviar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        @endif
     @endcan
 @stop
 
