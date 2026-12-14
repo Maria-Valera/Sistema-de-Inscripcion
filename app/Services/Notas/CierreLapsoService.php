@@ -155,6 +155,11 @@ class CierreLapsoService
         $cargaIds = $cargas->pluck('id')->all();
         $areaIds = $cargas->pluck('area_formacion_id')->filter()->unique()->values()->all();
 
+        // Precargar clases impartidas de cada carga en este lapso (1 sola consulta)
+        $clasesPorCarga = CargaLapso::whereIn('carga_academica_id', $cargaIds)
+            ->where('lapso_id', $lapso->id)
+            ->pluck('clases_impartidas', 'carga_academica_id');
+
         // Precargar todas las corte_notas de esta tanda en 1 sola consulta
         $corteNotasPorCarga = CorteNota::whereIn('carga_academica_id', $cargaIds)
             ->where('lapso_id', $lapso->id)
@@ -185,6 +190,8 @@ class CierreLapsoService
 
         foreach ($cargas as $carga) {
             $esCualitativa = $servicioCarga->esCargaCualitativa($carga);
+            $clasesImpartidas = $clasesPorCarga->get($carga->id);
+            $clasesImpartidas = $clasesImpartidas ? (int) $clasesImpartidas : null;
 
             if (! $esCualitativa) {
                 $notasPorEstudiante = ($corteNotasPorCarga->get($carga->id) ?? collect())->groupBy('inscripcion_id');
@@ -199,6 +206,10 @@ class CierreLapsoService
                         (int) $config->nota_maxima
                     );
 
+                    // Sumar inasistencias de todos los cortes del lapso y calcular % Ina. (null si tuvo 0)
+                    $totalInasistencias = (int) $corteNotas->sum('inasistencias');
+                    $porcentajeIna = CargaNotasService::calcularPorcentajeInasistencias($totalInasistencias, $clasesImpartidas);
+
                     Calificacion::updateOrCreate(
                         [
                             'carga_academica_id' => $carga->id,
@@ -208,6 +219,8 @@ class CierreLapsoService
                         [
                             'nota_calculada' => $notaCalculada,
                             'nota' => $notaEntera,
+                            'inasistencias' => $totalInasistencias,
+                            'porcentaje_inasistencias' => $porcentajeIna,
                             'cargado_por_id' => $usuario->id,
                             'cargado_at' => $ahora,
                         ]
@@ -216,9 +229,22 @@ class CierreLapsoService
                     $totalCalificaciones++;
                 }
             } else {
-                $totalCalificaciones += Calificacion::where('carga_academica_id', $carga->id)
+                $califsCual = Calificacion::where('carga_academica_id', $carga->id)
                     ->where('lapso_id', $lapso->id)
-                    ->count();
+                    ->get();
+
+                if ($clasesImpartidas !== null) {
+                    foreach ($califsCual as $cal) {
+                        $cal->update([
+                            'porcentaje_inasistencias' => CargaNotasService::calcularPorcentajeInasistencias(
+                                (int) $cal->inasistencias,
+                                $clasesImpartidas
+                            ),
+                        ]);
+                    }
+                }
+
+                $totalCalificaciones += $califsCual->count();
             }
 
             // Copiar y congelar en nota_lapsos (solo cargas de área de formación)
@@ -256,6 +282,7 @@ class CierreLapsoService
                         [
                             'calificacion_id' => $calificacion->id,
                             'inasistencias' => (int) $calificacion->inasistencias,
+                            'porcentaje_inasistencias' => $calificacion->porcentaje_inasistencias,
                             'nota_lapso' => $notaLapsoValor,
                             'nota_definitiva' => $notaDefinitiva,
                             'aprobada' => $aprobada,

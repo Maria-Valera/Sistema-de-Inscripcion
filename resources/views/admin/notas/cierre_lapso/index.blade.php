@@ -233,6 +233,7 @@
                                 <th style="text-align: center">Prom. Cortes</th>
                                 <th style="text-align: center">Nota Lapso {{ $lapso->numero }}</th>
                                 <th style="text-align: center">Nota Final Acum.</th>
+                                <th style="text-align: center">Ina. {{ $lapso->numero }}</th>
                                 <th style="text-align: center">Condición</th>
                                 <th style="text-align: center">Estado</th>
                             </tr>
@@ -255,6 +256,16 @@
                                     <td style="text-align: center"><strong>{{ $nota->nota_lapso }}</strong></td>
                                     <td style="text-align: center"><strong>{{ $nota->nota_definitiva }}</strong></td>
                                     <td style="text-align: center">
+                                        @if ($nota->inasistencias > 0 && $nota->porcentaje_inasistencias !== null)
+                                            <strong>{{ rtrim(rtrim(number_format((float) $nota->porcentaje_inasistencias, 2, ',', '.'), '0'), ',') }}%</strong>
+                                            <small class="d-block text-muted">({{ $nota->inasistencias }} inas.)</small>
+                                        @elseif ($nota->inasistencias > 0)
+                                            <span>{{ $nota->inasistencias }} inas.</span>
+                                        @else
+                                            <span class="text-muted">—</span>
+                                        @endif
+                                    </td>
+                                    <td style="text-align: center">
                                         <span class="badge-estado {{ $nota->aprobada ? 'badge-definitiva' : 'badge-reprobada' }}">
                                             {{ $nota->aprobada ? 'Aprobada' : 'Reprobada' }}
                                         </span>
@@ -265,7 +276,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8">
+                                    <td colspan="9">
                                         <div class="empty-state">
                                             <div class="empty-icon"><i class="fas fa-award"></i></div>
                                             <h4>Sin notas oficiales congeladas todavía en esta tanda</h4>
@@ -315,6 +326,37 @@
                                 <div class="small text-muted">Promedio de la Sección</div>
                                 <div class="h3 mb-0 fw-bold text-primary">{{ number_format($promedioSeccion['promedio_seccion'], 2, ',', '.') }}</div>
                             </div>
+                        </div>
+                    </div>
+                @endif
+
+                @if ($promediosPorArea->isNotEmpty())
+                    <div class="mb-4 p-3 rounded" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+                        <h6 class="fw-bold mb-2" style="color: #1e293b;">
+                            <i class="fas fa-book-open text-primary me-1"></i>
+                            Promedio de la Sección ({{ $tandaActual['etiqueta'] }}) por Área de Formación
+                        </h6>
+                        <div class="table-responsive">
+                            <table class="table table-sm table-bordered bg-white mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Área de Formación</th>
+                                        <th class="text-center">Estudiantes</th>
+                                        <th class="text-center">Promedio Lapso {{ $lapso->numero }} (Sección)</th>
+                                        <th class="text-center">Promedio Final (Sección)</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($promediosPorArea as $pa)
+                                        <tr>
+                                            <td><strong>{{ $pa['area_nombre'] }}</strong></td>
+                                            <td class="text-center">{{ $pa['cantidad_estudiantes'] }}</td>
+                                            <td class="text-center">{{ number_format($pa['promedio_lapso'], 2, ',', '.') }}</td>
+                                            <td class="text-center"><strong class="text-primary">{{ number_format($pa['promedio_final'], 2, ',', '.') }}</strong></td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 @endif

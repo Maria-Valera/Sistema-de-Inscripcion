@@ -37,6 +37,7 @@ use App\Models\NotaMateriaPendiente;
 use App\Models\Seccion;
 use App\Models\User;
 use App\Services\Notas\AlertaRendimientoService;
+use App\Services\Notas\CargaNotasService;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 
@@ -230,16 +231,20 @@ class MariaMaestrosSeeder extends Seeder
             return;
         }
 
-        // Asegurar las 7 cargas numéricas de 1er Año A
+        // Asegurar las 7 cargas numéricas de 1er Año A (Castellano asignada a Carolina Ramos para probar rol Docente completo)
         $cargasNumericas = $this->asegurarCargasNumericas($calendario->id, $gsPrincipal->id, $docenteDefault->id);
+        if (isset($cargasNumericas['Castellano'])) {
+            $cargasNumericas['Castellano']->update(['docente_id' => $carolinaRamos->id]);
+        }
 
-        // Asegurar Orientación y Convivencia (literal) en 1er Año A
+        // Asegurar Orientación y Convivencia (literal) en 1er Año A y estudiantes activos en todas las secciones de Carolina Ramos
         $cargaOyc = $this->asegurarCargaOyc($calendario->id, $gsPrincipal->id, $carolinaRamos->id);
+        $this->asegurarEstudiantesEnCargasDeDocente($anio->id, $calendario->id, $carolinaRamos->id);
 
         // Asegurar Grupo Estable "Ajedrez" asignado a Carolina Ramos (visible en Carga de Notas)
         $cargaAjedrez = $this->asegurarCargaGrupoEstable($calendario->id, $carolinaRamos->id, 'Ajedrez');
 
-        // Cargar notas enteras en Cortes 1, 2 y 3 (Cerrados) para las 7 materias numéricas
+        // Cargar notas enteras e inasistencias opcionales en Cortes 1, 2 y 3 (Cerrados) para las 7 materias numéricas
         $alertaService = new AlertaRendimientoService();
 
         // Notas de ejemplo por materia (5 estudiantes × 3 cortes cerrados)
@@ -296,10 +301,25 @@ class MariaMaestrosSeeder extends Seeder
             ],
         ];
 
+        $clasesPorArea = [
+            'Castellano' => 10,
+            'Matemáticas' => 12,
+            'Inglés y otras lenguas extranjeras' => 10,
+            'Educación Física' => 8,
+            'Arte y Patrimonio' => 8,
+            'Ciencias Naturales' => 10,
+            'Geografía, Historia y Ciudadanía' => 10,
+        ];
+
         foreach ($cargasNumericas as $nombreArea => $carga) {
+            $clasesArea = $clasesPorArea[$nombreArea] ?? 10;
+
             CargaLapso::updateOrCreate(
                 ['carga_academica_id' => $carga->id, 'lapso_id' => $lapso1->id],
-                ['estado' => EstadoCarga::EnCarga]
+                [
+                    'estado' => EstadoCarga::EnCarga,
+                    'clases_impartidas' => $clasesArea,
+                ]
             );
 
             $matriz = $notasPorMateria[$nombreArea] ?? [[14, 15, 13]];
@@ -307,6 +327,14 @@ class MariaMaestrosSeeder extends Seeder
                 $filaNotas = $matriz[$idxEst % count($matriz)];
                 foreach ([1, 2, 3] as $numCorte) {
                     $notaVal = $filaNotas[$numCorte - 1];
+                    // Est 0: 2 inasistencias en Corte 2 (20%); Est 1: 1 en C1 + 2 en C2 = 3 (30%); Est 2..4: sin inasistencias (null)
+                    $inasCorte = match (true) {
+                        $idxEst === 0 && $numCorte === 2 => 2,
+                        $idxEst === 1 && $numCorte === 1 => 1,
+                        $idxEst === 1 && $numCorte === 2 => 2,
+                        default => null,
+                    };
+
                     $cn = CorteNota::updateOrCreate(
                         [
                             'carga_academica_id' => $carga->id,
@@ -316,6 +344,7 @@ class MariaMaestrosSeeder extends Seeder
                         [
                             'lapso_id' => $lapso1->id,
                             'nota_corte' => $notaVal,
+                            'inasistencias' => $inasCorte,
                             'observacion' => "Corte {$numCorte} (seeder).",
                             'cargado_por_id' => $usuario->id,
                             'cargado_at' => now(),
@@ -349,18 +378,24 @@ class MariaMaestrosSeeder extends Seeder
         $letrasAjedrez = ['D', 'C', 'B', 'A', 'C'];
         $mapaValorLetra = ['A' => 20, 'B' => 18, 'C' => 15, 'D' => 11, 'E' => 9];
 
-        foreach ([[$cargaOyc, $letrasOyc], [$cargaAjedrez, $letrasAjedrez]] as [$cargaCual, $letras]) {
+        foreach ([[$cargaOyc, $letrasOyc, 6], [$cargaAjedrez, $letrasAjedrez, 5]] as [$cargaCual, $letras, $clasesCual]) {
             if (! $cargaCual) {
                 continue;
             }
             CargaLapso::updateOrCreate(
                 ['carga_academica_id' => $cargaCual->id, 'lapso_id' => $lapso1->id],
-                ['estado' => EstadoCarga::EnCarga]
+                [
+                    'estado' => EstadoCarga::EnCarga,
+                    'clases_impartidas' => $clasesCual,
+                ]
             );
 
             foreach ($inscripciones->values() as $idxEst => $inscripcion) {
                 $letra = $letras[$idxEst % count($letras)];
                 $valRep = $mapaValorLetra[$letra];
+                // Est 0 tiene 1 inasistencia (20% en Ajedrez); los demás sin inasistencias (porcentaje null)
+                $inasCual = $idxEst === 0 ? 1 : 0;
+                $porcCual = CargaNotasService::calcularPorcentajeInasistencias($inasCual, $clasesCual);
 
                 $calif = Calificacion::updateOrCreate(
                     [
@@ -372,6 +407,8 @@ class MariaMaestrosSeeder extends Seeder
                         'literal' => $letra,
                         'nota' => $valRep,
                         'nota_calculada' => $valRep,
+                        'inasistencias' => $inasCual,
+                        'porcentaje_inasistencias' => $porcCual,
                         'observacion' => 'Calificación cualitativa Lapso 1 (seeder).',
                         'cargado_por_id' => $usuario->id,
                         'cargado_at' => now(),
@@ -649,18 +686,29 @@ class MariaMaestrosSeeder extends Seeder
                     $lapso = $lapsos[$n];
                     $notas4Cortes = $lapsosEst[$n - 1];
 
+                    $clasesLapsoAnt = 10;
                     CargaLapso::updateOrCreate(
                         ['carga_academica_id' => $carga->id, 'lapso_id' => $lapso->id],
                         [
                             'estado' => EstadoCarga::Cerrada,
+                            'clases_impartidas' => $clasesLapsoAnt,
                             'entregada_at' => $lapso->cerrado_at,
                             'cerrada_por_id' => $usuario->id,
                             'cerrada_at' => $lapso->cerrado_at,
                         ]
                     );
 
+                    $totalInasLapso = 0;
                     foreach ($notas4Cortes as $idxCorte => $notaCorte) {
                         $corte = $cortesPorLapso[$n][$idxCorte + 1];
+                        // Est 0: 2 inasistencias en Corte 2 (20%); Est 1: 3 inasistencias en Corte 1 (30%); Est 2..4: 0 (vacío en boletín)
+                        $inasC = match (true) {
+                            $idxEst === 0 && $idxCorte === 1 => 2,
+                            $idxEst === 1 && $idxCorte === 0 => 3,
+                            default => null,
+                        };
+                        $totalInasLapso += (int) ($inasC ?? 0);
+
                         CorteNota::updateOrCreate(
                             [
                                 'carga_academica_id' => $carga->id,
@@ -670,6 +718,7 @@ class MariaMaestrosSeeder extends Seeder
                             [
                                 'lapso_id' => $lapso->id,
                                 'nota_corte' => $notaCorte,
+                                'inasistencias' => $inasC,
                                 'cargado_por_id' => $usuario->id,
                                 'cargado_at' => $corte->cerrado_at,
                                 'calculado_at' => $corte->cerrado_at,
@@ -677,6 +726,7 @@ class MariaMaestrosSeeder extends Seeder
                         );
                     }
 
+                    $porcInaAnt = CargaNotasService::calcularPorcentajeInasistencias($totalInasLapso, $clasesLapsoAnt);
                     $notaCalc = round(array_sum($notas4Cortes) / 4, 2);
                     $notaEntera = (int) round($notaCalc, 0, PHP_ROUND_HALF_UP);
                     $notasAcumuladas[] = $notaEntera;
@@ -691,7 +741,8 @@ class MariaMaestrosSeeder extends Seeder
                         [
                             'nota_calculada' => $notaCalc,
                             'nota' => $notaEntera,
-                            'inasistencias' => 0,
+                            'inasistencias' => $totalInasLapso,
+                            'porcentaje_inasistencias' => $porcInaAnt,
                             'cargado_por_id' => $usuario->id,
                             'cargado_at' => $lapso->cerrado_at,
                         ]
@@ -705,7 +756,8 @@ class MariaMaestrosSeeder extends Seeder
                         ],
                         [
                             'calificacion_id' => $calif->id,
-                            'inasistencias' => 0,
+                            'inasistencias' => $totalInasLapso,
+                            'porcentaje_inasistencias' => $porcInaAnt,
                             'nota_lapso' => $notaEntera,
                             'nota_definitiva' => $notaDefinitiva,
                             'aprobada' => $notaDefinitiva >= 10,
@@ -875,6 +927,31 @@ class MariaMaestrosSeeder extends Seeder
         }
 
         return $inscripciones;
+    }
+
+        /**
+     * Garantiza que todas las secciones asignadas a un docente (ej. Orientación y Convivencia de Carolina Ramos)
+     * tengan estudiantes activos en el año escolar para que nunca aparezcan vacías al probar con rol Docente.
+     */
+    private function asegurarEstudiantesEnCargasDeDocente(int $anioEscolarId, int $calendarioId, int $docenteId): void
+    {
+        $cargasDoc = CargaAcademica::with('gradoSeccion')
+            ->where('calendario_academico_id', $calendarioId)
+            ->where('docente_id', $docenteId)
+            ->where('activa', true)
+            ->whereNotNull('grado_seccion_id')
+            ->get();
+
+        foreach ($cargasDoc as $c) {
+            if ($c->gradoSeccion) {
+                $this->asegurarEstudiantesEnSeccion(
+                    $anioEscolarId,
+                    (int) $c->gradoSeccion->grado_id,
+                    (int) $c->gradoSeccion->seccion_id,
+                    5
+                );
+            }
+        }
     }
 
     /** @return array<string, CargaAcademica> */

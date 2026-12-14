@@ -144,6 +144,9 @@ class CierreLapsoController extends Controller
         $promedioSeccion = $seccionIdActiva !== null
             ? $promediosService->promedioSeccion($lapso, $seccionIdActiva, $promedios)
             : null;
+        $promediosPorArea = $seccionIdActiva !== null
+            ? $promediosService->promediosSeccionPorArea($lapso, $seccionIdActiva)
+            : collect();
 
         $tandasCompletas = $tandas->where('completa', true)->count();
 
@@ -159,7 +162,8 @@ class CierreLapsoController extends Controller
             'puedeCerrarLapso',
             'notasOficiales',
             'promedios',
-            'promedioSeccion'
+            'promedioSeccion',
+            'promediosPorArea'
         ));
     }
 

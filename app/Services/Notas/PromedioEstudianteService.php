@@ -162,6 +162,47 @@ class PromedioEstudianteService
     }
 
     /**
+     * Promedio de la sección discriminado por cada área de formación NUMÉRICA (2 decimales):
+     * Para cada área suma las notas de todos los estudiantes de esa sección y divide entre la cantidad de estudiantes.
+     *
+     * @return Collection<int, array{area_id: int, area_nombre: string, cantidad_estudiantes: int, suma_lapso: int, promedio_lapso: float, suma_final: int, promedio_final: float}>
+     */
+    public function promediosSeccionPorArea(Lapso $lapso, int $seccionId): Collection
+    {
+        $gradoId = (int) (Inscripcion::where('anio_escolar_id', $lapso->anio_escolar_id)
+            ->where('seccion_id', $seccionId)
+            ->value('grado_id') ?? 0);
+
+        $areasLiterales = $this->areasLiteralesDelGrado($gradoId);
+
+        $notas = NotaLapso::with('areaFormacion:id,nombre_area_formacion')
+            ->where('lapso_id', $lapso->id)
+            ->whereHas('inscripcion', fn ($q) => $q->where('seccion_id', $seccionId))
+            ->when($areasLiterales !== [], fn ($q) => $q->whereNotIn('area_formacion_id', $areasLiterales))
+            ->get();
+
+        return $notas
+            ->groupBy('area_formacion_id')
+            ->map(function (Collection $grupo, $areaId) {
+                $cantidad = $grupo->count();
+                $sumaLapso = (int) $grupo->sum('nota_lapso');
+                $sumaFinal = (int) $grupo->sum('nota_definitiva');
+
+                return [
+                    'area_id' => (int) $areaId,
+                    'area_nombre' => $grupo->first()?->areaFormacion?->nombre_area_formacion ?? 'Área',
+                    'cantidad_estudiantes' => $cantidad,
+                    'suma_lapso' => $sumaLapso,
+                    'promedio_lapso' => $cantidad > 0 ? round($sumaLapso / $cantidad, 2) : 0.00,
+                    'suma_final' => $sumaFinal,
+                    'promedio_final' => $cantidad > 0 ? round($sumaFinal / $cantidad, 2) : 0.00,
+                ];
+            })
+            ->sortBy(fn ($row) => mb_strtolower($row['area_nombre']))
+            ->values();
+    }
+
+    /**
      * IDs de áreas de formación marcadas como escala 'literal' para un grado (se excluyen del promedio numérico).
      *
      * @return array<int, int>

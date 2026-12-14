@@ -338,6 +338,82 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
         $this->assertSame(2, $promSeccion['cantidad_estudiantes']);
         $this->assertSame(18.14, $promSeccion['suma_promedios']);
         $this->assertSame(9.07, $promSeccion['promedio_seccion']);
+
+        // Promedio de la sección por área de formación (solo las 7 áreas numéricas, excluyendo OYC)
+        $porArea = $svc->promediosSeccionPorArea($lapso1, $this->seccion->id);
+        $this->assertCount(7, $porArea);
+
+        $castellano = $porArea->firstWhere('area_nombre', 'Castellano');
+        $matematicas = $porArea->firstWhere('area_nombre', 'Matemáticas');
+        // Castellano: Est0 final=1, Est1 final=14 -> (1+14)/2 = 7.50
+        $this->assertSame(7.5, $castellano['promedio_final']);
+        // Matemáticas: Est0 final=6, Est1 final=14 -> (6+14)/2 = 10.00
+        $this->assertSame(10.0, $matematicas['promedio_final']);
+    }
+
+    public function test_cierre_lapso_calcula_porcentaje_inasistencias_y_deja_vacio_si_es_cero(): void
+    {
+        $lapso = Lapso::create([
+            'anio_escolar_id' => $this->anioActivo->id,
+            'calendario_academico_id' => $this->calendario->id,
+            'numero' => 1,
+            'nombre' => 'Lapso 1',
+            'fecha_inicio' => now()->subDays(20)->toDateString(),
+            'fecha_fin' => now()->addDays(10)->toDateString(),
+            'fecha_limite_carga' => now()->addDays(15)->endOfDay(),
+            'estado' => EstadoLapso::Abierto,
+        ]);
+
+        CargaLapso::create([
+            'carga_academica_id' => $this->carga->id,
+            'lapso_id' => $lapso->id,
+            'estado' => EstadoCarga::EnCarga,
+            'clases_impartidas' => 10,
+        ]);
+
+        // 2 cortes cerrados: Est 0 tuvo 1 inasistencia en C1 + 2 en C2 = 3/10 (30.00%); Est 1 tuvo 0 (null)
+        foreach ([1 => 1, 2 => 2] as $numCorte => $inasEst0) {
+            $corte = Corte::create([
+                'lapso_id' => $lapso->id,
+                'numero' => $numCorte,
+                'nombre' => "Corte {$numCorte}",
+                'peso_lapso' => 20,
+                'fecha_limite_carga' => now()->addDays(10)->endOfDay(),
+                'estado' => EstadoCorte::Cerrado,
+            ]);
+
+            CorteNota::create([
+                'carga_academica_id' => $this->carga->id,
+                'corte_id' => $corte->id,
+                'lapso_id' => $lapso->id,
+                'inscripcion_id' => $this->inscripciones[0]->id,
+                'nota_corte' => 14,
+                'inasistencias' => $inasEst0,
+                'calculado_at' => now(),
+            ]);
+
+            CorteNota::create([
+                'carga_academica_id' => $this->carga->id,
+                'corte_id' => $corte->id,
+                'lapso_id' => $lapso->id,
+                'inscripcion_id' => $this->inscripciones[1]->id,
+                'nota_corte' => 16,
+                'inasistencias' => null,
+                'calculado_at' => now(),
+            ]);
+        }
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.cierre_lapso.cerrar_tanda', $lapso), ['tanda' => 'gs_' . $this->gs->id])
+            ->assertSessionHas('success');
+
+        $nl0 = NotaLapso::where('lapso_id', $lapso->id)->where('inscripcion_id', $this->inscripciones[0]->id)->first();
+        $nl1 = NotaLapso::where('lapso_id', $lapso->id)->where('inscripcion_id', $this->inscripciones[1]->id)->first();
+
+        $this->assertSame(3, $nl0->inasistencias);
+        $this->assertEquals(30.00, (float) $nl0->porcentaje_inasistencias);
+        $this->assertSame(0, $nl1->inasistencias);
+        $this->assertNull($nl1->porcentaje_inasistencias);
     }
 
     public function test_tm5_alertas_solo_consulta_cubre_seccion_corte_y_estudiante_2_cortes(): void

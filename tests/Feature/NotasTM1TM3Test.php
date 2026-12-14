@@ -471,4 +471,60 @@ class NotasTM1TM3Test extends TestCase
             'literal' => 'B',
         ]);
     }
+
+    public function test_clases_impartidas_e_inasistencias_opcionales_en_corte_y_cualitativa(): void
+    {
+        // Rechaza inasistencias > 0 sin indicar clases_impartidas
+        $this->actingAs($this->docenteUser)
+            ->post(route('admin.calificaciones.guardar_corte', [$this->cargaNumerica, $this->corte]), [
+                'notas' => [['inscripcion_id' => $this->inscripcion1->id, 'nota' => 15, 'inasistencias' => 2]],
+            ])
+            ->assertSessionHasErrors('clases_impartidas');
+
+        // Rechaza inasistencias mayores a clases_impartidas
+        $this->actingAs($this->docenteUser)
+            ->post(route('admin.calificaciones.guardar_corte', [$this->cargaNumerica, $this->corte]), [
+                'clases_impartidas' => 5,
+                'notas' => [['inscripcion_id' => $this->inscripcion1->id, 'nota' => 15, 'inasistencias' => 6]],
+            ])
+            ->assertSessionHasErrors('notas.0.inasistencias');
+
+        // Carga válida: Est 1 con 2 inasistencias de 10 clases; Est 2 sin inasistencias (vacío)
+        $this->actingAs($this->docenteUser)
+            ->post(route('admin.calificaciones.guardar_corte', [$this->cargaNumerica, $this->corte]), [
+                'clases_impartidas' => 10,
+                'notas' => [
+                    ['inscripcion_id' => $this->inscripcion1->id, 'nota' => 15, 'inasistencias' => 2],
+                    ['inscripcion_id' => $this->inscripcion2->id, 'nota' => 18, 'inasistencias' => ''],
+                ],
+            ])
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('carga_lapsos', [
+            'carga_academica_id' => $this->cargaNumerica->id,
+            'lapso_id' => $this->lapso->id,
+            'clases_impartidas' => 10,
+        ]);
+
+        $cn1 = CorteNota::where('corte_id', $this->corte->id)->where('inscripcion_id', $this->inscripcion1->id)->first();
+        $cn2 = CorteNota::where('corte_id', $this->corte->id)->where('inscripcion_id', $this->inscripcion2->id)->first();
+        $this->assertSame(2, $cn1->inasistencias);
+        $this->assertNull($cn2->inasistencias);
+
+        // En cualitativa: 1 inasistencia de 5 clases = 20.00%; sin inasistencias = null
+        $this->actingAs($this->docenteUser)
+            ->post(route('admin.calificaciones.guardar_literal', [$this->cargaLiteral, $this->lapso]), [
+                'clases_impartidas' => 5,
+                'notas' => [
+                    ['inscripcion_id' => $this->inscripcion1->id, 'literal' => 'B', 'inasistencias' => 1],
+                    ['inscripcion_id' => $this->inscripcion2->id, 'literal' => 'A', 'inasistencias' => ''],
+                ],
+            ])
+            ->assertSessionHas('success');
+
+        $cal1 = Calificacion::where('carga_academica_id', $this->cargaLiteral->id)->where('inscripcion_id', $this->inscripcion1->id)->first();
+        $cal2 = Calificacion::where('carga_academica_id', $this->cargaLiteral->id)->where('inscripcion_id', $this->inscripcion2->id)->first();
+        $this->assertEquals(20.00, (float) $cal1->porcentaje_inasistencias);
+        $this->assertNull($cal2->porcentaje_inasistencias);
+    }
 }
