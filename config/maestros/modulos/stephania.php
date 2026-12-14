@@ -92,4 +92,14 @@ return [
             'solicitudes_disponibilidad.gestionar',
         ],
     ],
+    'horario_laboral' => [
+        'nombre' => 'Horario Laboral',
+        'icono' => 'fas fa-user-clock',
+        'ruta' => 'admin.horario-laboral.index',
+        'grupo' => 'calendario',
+        'permisos' => [
+            'horario_laboral.ver',
+            'horario_laboral.gestionar',
+        ],
+    ],
 ];

@@ -68,6 +68,12 @@ class HomeController extends Controller
         $faltanHitos = $infoHitos['faltanHitos'];
         $calendarioActivo = $infoHitos['calendarioActivo'];
 
+        $personalSinHorario = $anioEscolar
+            ? \App\Models\Personal::where('status', true)
+                ->whereDoesntHave('horarioLaboral', fn ($q) => $q->where('anio_escolar_id', $anioEscolar->id))
+                ->count()
+            : 0;
+
         return view('home', compact(
             'totalUsuarios',
             'totalGrados',
@@ -76,7 +82,8 @@ class HomeController extends Controller
             'totalProsecucion',
             'anioEscolarActivo',
             'faltanHitos',
-            'calendarioActivo'
+            'calendarioActivo',
+            'personalSinHorario'
         ));
     }
 
@@ -121,6 +128,12 @@ class HomeController extends Controller
         $faltanHitos = $infoHitos['faltanHitos'];
         $calendarioActivo = $infoHitos['calendarioActivo'];
 
+        $personalSinHorario = $anioEscolar
+            ? \App\Models\Personal::where('status', true)
+                ->whereDoesntHave('horarioLaboral', fn ($q) => $q->where('anio_escolar_id', $anioEscolar->id))
+                ->count()
+            : 0;
+
         return view('dashboard.subdirectora.index', compact(
             'totalUsuarios',
             'totalGrados',
@@ -131,7 +144,8 @@ class HomeController extends Controller
             'ventanaDisponibilidad',
             'ventanasGrupos',
             'faltanHitos',
-            'calendarioActivo'
+            'calendarioActivo',
+            'personalSinHorario'
         ));
     }
 

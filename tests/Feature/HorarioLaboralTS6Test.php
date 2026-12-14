@@ -9,10 +9,12 @@ use App\Models\HorarioLaboral;
 use App\Models\Persona;
 use App\Models\Personal;
 use App\Models\TipoDocumento;
+use App\Models\User;
 use App\Services\HorarioLaboralService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Models\Permission;
 use Tests\TestCase;
 
 class HorarioLaboralTS6Test extends TestCase
@@ -50,6 +52,9 @@ class HorarioLaboralTS6Test extends TestCase
             ['id' => 1],
             ['genero' => 'Femenino', 'status' => 1]
         );
+
+        Permission::firstOrCreate(['name' => 'horario_laboral.ver', 'guard_name' => 'web']);
+        Permission::firstOrCreate(['name' => 'horario_laboral.gestionar', 'guard_name' => 'web']);
     }
 
     private function crearPersona(string $cedula): Persona
@@ -324,5 +329,160 @@ class HorarioLaboralTS6Test extends TestCase
             'bloque'          => 3,
         ]);
         $this->assertDatabaseCount('horario_laborals', 2);
+    }
+
+    public function test_index_requiere_permiso_horario_laboral_ver(): void
+    {
+        $persona = $this->crearPersona('20111007');
+        Personal::create([
+            'persona_id' => $persona->id,
+            'tipo'       => Personal::TIPO_ADMINISTRATIVO,
+            'status'     => true,
+        ]);
+
+        $sinPermiso = User::factory()->create(['activo' => true]);
+        $this->actingAs($sinPermiso)
+            ->get(route('admin.horario-laboral.index'))
+            ->assertStatus(403);
+
+        $conPermiso = User::factory()->create(['activo' => true]);
+        $conPermiso->givePermissionTo('horario_laboral.ver');
+
+        $this->actingAs($conPermiso)
+            ->get(route('admin.horario-laboral.index'))
+            ->assertStatus(200)
+            ->assertSee('Nombre20111007');
+    }
+
+    public function test_show_carga_persona_y_solo_bloques_del_anio_activo(): void
+    {
+        $persona = $this->crearPersona('20111008');
+        $personal = Personal::create([
+            'persona_id' => $persona->id,
+            'tipo'       => Personal::TIPO_OBRERO,
+            'status'     => true,
+        ]);
+
+        $otroAnio = AnioEscolar::create([
+            'inicio_anio_escolar' => '2025-09-15',
+            'cierre_anio_escolar' => '2026-07-15',
+            'status' => 'Inactivo',
+        ]);
+
+        HorarioLaboral::create([
+            'anio_escolar_id' => $this->anioActivo->id,
+            'personal_id'     => $personal->id,
+            'dia'             => 1,
+            'bloque'          => 1,
+            'turno'           => 'mañana',
+            'responsabilidad' => 'Responsabilidad Anio Activo',
+        ]);
+
+        HorarioLaboral::create([
+            'anio_escolar_id' => $otroAnio->id,
+            'personal_id'     => $personal->id,
+            'dia'             => 2,
+            'bloque'          => 2,
+            'turno'           => 'tarde',
+            'responsabilidad' => 'Responsabilidad Anio Pasado',
+        ]);
+
+        $usuario = User::factory()->create(['activo' => true]);
+        $usuario->givePermissionTo('horario_laboral.ver');
+
+        $this->actingAs($usuario)
+            ->withSession(['anio_escolar_id' => $this->anioActivo->id])
+            ->get(route('admin.horario-laboral.show', $personal->id))
+            ->assertStatus(200)
+            ->assertSee('Nombre20111008')
+            ->assertSee('Responsabilidad Anio Activo')
+            ->assertDontSee('Responsabilidad Anio Pasado');
+    }
+
+    public function test_asignar_con_permiso_crea_bloque_y_sin_permiso_retorna_403(): void
+    {
+        $persona = $this->crearPersona('20111009');
+        $personal = Personal::create([
+            'persona_id' => $persona->id,
+            'tipo'       => Personal::TIPO_ADMINISTRATIVO,
+            'status'     => true,
+        ]);
+
+        $sinPermiso = User::factory()->create(['activo' => true]);
+        $this->actingAs($sinPermiso)
+            ->post(route('admin.horario-laboral.asignar', $personal->id), [
+                'dia'             => 2,
+                'bloque'          => 3,
+                'turno'           => 'tarde',
+                'responsabilidad' => 'Archivo Central',
+            ])
+            ->assertStatus(403);
+        $this->assertDatabaseCount('horario_laborals', 0);
+
+        $conPermiso = User::factory()->create(['activo' => true]);
+        $conPermiso->givePermissionTo(['horario_laboral.ver', 'horario_laboral.gestionar']);
+
+        $this->actingAs($conPermiso)
+            ->post(route('admin.horario-laboral.asignar', $personal->id), [
+                'dia'             => 2,
+                'bloque'          => 3,
+                'turno'           => 'tarde',
+                'responsabilidad' => 'Archivo Central',
+            ])
+            ->assertRedirect(route('admin.horario-laboral.show', $personal->id));
+
+        $this->assertDatabaseHas('horario_laborals', [
+            'anio_escolar_id' => $this->anioActivo->id,
+            'personal_id'     => $personal->id,
+            'dia'             => 2,
+            'bloque'          => 3,
+            'turno'           => 'tarde',
+            'responsabilidad' => 'Archivo Central',
+        ]);
+        $this->assertDatabaseCount('horario_laborals', 1);
+    }
+
+    public function test_liberar_elimina_bloque_correcto_y_sin_permiso_retorna_403(): void
+    {
+        $persona = $this->crearPersona('20111010');
+        $personal = Personal::create([
+            'persona_id' => $persona->id,
+            'tipo'       => Personal::TIPO_OBRERO,
+            'status'     => true,
+        ]);
+
+        $bloque1 = HorarioLaboral::create([
+            'anio_escolar_id' => $this->anioActivo->id,
+            'personal_id'     => $personal->id,
+            'dia'             => 1,
+            'bloque'          => 1,
+            'turno'           => 'mañana',
+            'responsabilidad' => 'Limpieza Patio',
+        ]);
+        $bloque2 = HorarioLaboral::create([
+            'anio_escolar_id' => $this->anioActivo->id,
+            'personal_id'     => $personal->id,
+            'dia'             => 1,
+            'bloque'          => 2,
+            'turno'           => 'mañana',
+            'responsabilidad' => 'Portería',
+        ]);
+
+        $sinPermiso = User::factory()->create(['activo' => true]);
+        $this->actingAs($sinPermiso)
+            ->delete(route('admin.horario-laboral.liberar', $bloque1->id))
+            ->assertStatus(403);
+        $this->assertDatabaseCount('horario_laborals', 2);
+
+        $conPermiso = User::factory()->create(['activo' => true]);
+        $conPermiso->givePermissionTo(['horario_laboral.ver', 'horario_laboral.gestionar']);
+
+        $this->actingAs($conPermiso)
+            ->delete(route('admin.horario-laboral.liberar', $bloque1->id))
+            ->assertRedirect(route('admin.horario-laboral.show', $personal->id));
+
+        $this->assertDatabaseMissing('horario_laborals', ['id' => $bloque1->id]);
+        $this->assertDatabaseHas('horario_laborals', ['id' => $bloque2->id]);
+        $this->assertDatabaseCount('horario_laborals', 1);
     }
 }

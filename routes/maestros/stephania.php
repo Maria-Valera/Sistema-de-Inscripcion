@@ -16,6 +16,7 @@ use App\Http\Controllers\SeccionController;
 use App\Http\Controllers\DocenteDisponibilidadController;
 use App\Http\Controllers\SolicitudDisponibilidadController;
 use App\Http\Controllers\CalendarioAcademicoController;
+use App\Http\Controllers\HorarioLaboralController;
 
 Route::middleware(['permission:anio_escolar.cambiar'])->group(function () {
     Route::get('seleccionar-anio', [SeleccionarAnioEscolarController::class, 'index'])
@@ -107,4 +108,18 @@ Route::middleware('permission:solicitudes_disponibilidad.gestionar')->group(func
 Route::middleware('permission:calendario_academico.gestionar')->group(function () {
     Route::post('calendario_academico/{calendarioAcademico}/hitos', [CalendarioAcademicoController::class, 'updateHitos'])
         ->name('calendario_academico.update-hitos');
+});
+
+// TS6: Horario Laboral (Administrativo y Obrero)
+Route::middleware('permission:horario_laboral.ver')->group(function () {
+    Route::get('horario-laboral', [HorarioLaboralController::class, 'index'])
+        ->name('horario-laboral.index');
+    Route::get('horario-laboral/{personal_id}', [HorarioLaboralController::class, 'show'])
+        ->name('horario-laboral.show');
+});
+Route::middleware('permission:horario_laboral.gestionar')->group(function () {
+    Route::post('horario-laboral/{personal_id}/asignar', [HorarioLaboralController::class, 'asignarBloque'])
+        ->name('horario-laboral.asignar');
+    Route::delete('horario-laboral/{id}', [HorarioLaboralController::class, 'liberarBloque'])
+        ->name('horario-laboral.liberar');
 });

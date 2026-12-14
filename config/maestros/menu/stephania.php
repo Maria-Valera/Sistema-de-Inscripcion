@@ -37,6 +37,12 @@ return [
             'icon' => 'fas fa-user-clock',
             'can'  => 'solicitudes_disponibilidad.ver',
         ],
+        [
+            'text' => 'Horario Laboral',
+            'url'  => 'admin/horario-laboral',
+            'icon' => 'fas fa-user-clock',
+            'can'  => 'horario_laboral.ver',
+        ],
     ],
     'institucion' => [
         [

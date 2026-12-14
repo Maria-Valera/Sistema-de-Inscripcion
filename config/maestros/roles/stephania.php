@@ -12,6 +12,7 @@ return [
         'inscripciones_listas' => '*',
         'secciones' => '*',
         'solicitudes_disponibilidad' => '*',
+        'horario_laboral' => '*',
     ],
     'Subdirectora' => [
         'anio_escolar' => '*',
@@ -20,6 +21,7 @@ return [
         'inscripciones_listas' => '*',
         'secciones' => '*',
         'solicitudes_disponibilidad' => '*',
+        'horario_laboral' => '*',
     ],
     'Docente' => [
         'carga_academica' => ['ver'],
