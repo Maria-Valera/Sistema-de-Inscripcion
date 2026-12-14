@@ -101,4 +101,14 @@ return [
             'materia_pendiente.gestionar',
         ],
     ],
+
+    'reportes_notas' => [
+        'nombre' => 'Boletines y Sábana de Notas',
+        'icono' => 'fas fa-file-pdf',
+        'ruta' => 'admin.reportes_notas.index',
+        'grupo' => 'notas',
+        'permisos' => [
+            'reportes_notas.ver',
+        ],
+    ],
 ];

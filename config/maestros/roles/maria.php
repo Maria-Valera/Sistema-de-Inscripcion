@@ -14,6 +14,7 @@ return [
         'cierre_lapso' => '*',
         'alertas_rendimiento' => '*',
         'materia_pendiente' => '*',
+        'reportes_notas' => '*',
     ],
     'Subdirectora' => [
         'calendario_academico' => '*',
@@ -25,10 +26,12 @@ return [
         'cierre_lapso' => '*',
         'alertas_rendimiento' => '*',
         'materia_pendiente' => '*',
+        'reportes_notas' => '*',
     ],
     'Docente' => [
         'calificaciones' => '*',
         'cierre_lapso' => ['ver'],
         'materia_pendiente' => '*',
+        'reportes_notas' => '*',
     ],
 ];

@@ -50,6 +50,13 @@ return [
             'can' => 'alertas_rendimiento.ver',
         ],
         [
+            'text' => 'Boletines y Sábana',
+            'url' => 'admin/reportes_notas',
+            'icon' => 'fas fa-fw fa-file-pdf',
+            'active' => ['admin/reportes_notas*'],
+            'can' => 'reportes_notas.ver',
+        ],
+        [
             'text' => 'Seriales de Título',
             'url' => 'admin/titulo_seriales',
             'icon' => 'fas fa-fw fa-barcode',

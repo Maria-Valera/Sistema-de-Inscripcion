@@ -83,7 +83,7 @@
                                 <select id="filtro_lapso" name="lapso_id" class="form-control-modern" onchange="this.form.submit()">
                                     @foreach ($lapsos as $lapso)
                                         <option value="{{ $lapso->id }}" @selected($lapsoSeleccionado?->id === $lapso->id)>
-                                            Lapso {{ $lapso->numero }} — {{ $lapso->nombre }} ({{ $lapso->estado->label() }})
+                                            {{ $lapso->nombre }} ({{ $lapso->estado->label() }})
                                         </option>
                                     @endforeach
                                 </select>

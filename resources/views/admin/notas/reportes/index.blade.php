@@ -1,0 +1,156 @@
+@extends('adminlte::page')
+
+@section('title', 'Boletines y Sábana de Notas')
+
+@section('css')
+    <link rel="stylesheet" href="{{ asset('css/index.css') }}">
+@stop
+
+@section('content_header')
+    <div class="content-header-modern">
+        <div class="header-content">
+            <div class="header-title">
+                <div class="icon-wrapper"><i class="fas fa-file-pdf"></i></div>
+                <div>
+                    <h1 class="title-main">Boletines de Calificaciones y Sábana de Notas</h1>
+                    <p class="title-subtitle">
+                        @if ($anio)
+                            Año escolar {{ $anio->inicio_anio_escolar->format('Y') }} - {{ $anio->cierre_anio_escolar->format('Y') }}
+                            · Reportes PDF individuales, por tanda (sección completa) y Sábana de Notas
+                        @else
+                            No hay un año escolar seleccionado
+                        @endif
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+@stop
+
+@section('content')
+    <div class="main-container">
+        @include('partials.alerta-modo-consulta')
+
+        @if ($secciones->isEmpty())
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle me-1"></i>
+                No hay secciones con estudiantes inscritos activos en el año escolar seleccionado.
+            </div>
+        @else
+            <div class="card-modern mb-4">
+                <div class="card-body-modern">
+                    <form method="GET" action="{{ route('admin.reportes_notas.index') }}" class="row g-3 align-items-end">
+                        <div class="col-md-4">
+                            <label for="filtro_seccion" class="form-label-modern">Año y Sección</label>
+                            <select id="filtro_seccion" name="seccion_id" class="form-control-modern" onchange="this.form.submit()">
+                                @foreach ($secciones as $sec)
+                                    <option value="{{ $sec->id }}" @selected($seccionSeleccionada?->id === $sec->id)>
+                                        {{ $sec->grado?->nombre_grado }} {{ $sec->nombre }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label for="filtro_lapso_boletin" class="form-label-modern">Boletín hasta el Lapso</label>
+                            <select id="filtro_lapso_boletin" name="lapso" class="form-control-modern" onchange="this.form.submit()">
+                                @foreach ([1 => 'Lapso 1', 2 => 'Lapso 2', 3 => 'Lapso 3 (Final)'] as $numL => $etiqL)
+                                    <option value="{{ $numL }}" @selected($hastaLapso === $numL)>{{ $etiqL }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="col-md-5 d-flex flex-wrap gap-2 justify-content-md-end">
+                            @if ($seccionSeleccionada)
+                                <a href="{{ route('admin.reportes_notas.boletin_seccion', ['seccion' => $seccionSeleccionada->id, 'lapso' => $hastaLapso]) }}"
+                                    target="_blank" class="btn btn-primary">
+                                    <i class="fas fa-layer-group me-1"></i> Boletines de toda la sección (PDF)
+                                </a>
+                                <a href="{{ route('admin.reportes_notas.sabana', $seccionSeleccionada) }}"
+                                    target="_blank" class="btn btn-danger">
+                                    <i class="fas fa-table me-1"></i> Sábana de Notas (PDF)
+                                </a>
+                            @endif
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card-modern">
+                <div class="card-header-modern d-flex align-items-center justify-content-between flex-wrap gap-3">
+                    <div class="header-left d-flex align-items-center gap-3">
+                        <div class="header-icon"><i class="fas fa-user-graduate"></i></div>
+                        <div>
+                            <h3 class="mb-0">
+                                Boletín individual · {{ $seccionSeleccionada?->grado?->nombre_grado }} {{ $seccionSeleccionada?->nombre }}
+                            </h3>
+                            <p class="mb-0 text-muted">{{ $estudiantes->count() }} estudiantes activos en la sección</p>
+                        </div>
+                    </div>
+                    <div style="min-width: 260px;">
+                        <input type="search" id="buscarEstudianteReporte" class="form-control form-control-sm"
+                            placeholder="Buscar estudiante por nombre o cédula...">
+                    </div>
+                </div>
+
+                <div class="card-body-modern">
+                    <div class="table-wrapper">
+                        <table class="table-modern">
+                            <thead>
+                                <tr>
+                                    <th style="text-align: center; width: 65px">N°</th>
+                                    <th>Cédula</th>
+                                    <th>Apellidos y Nombres</th>
+                                    <th style="text-align: center; width: 220px">Boletín Individual</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse ($estudiantes as $idx => $insc)
+                                    @php
+                                        $p = $insc->alumno?->persona;
+                                        $ced = $p?->numero_documento ?? '—';
+                                        $nom = trim(($p?->primer_apellido ?? '') . ' ' . ($p?->segundo_apellido ?? '') . ', ' . ($p?->primer_nombre ?? '') . ' ' . ($p?->segundo_nombre ?? ''));
+                                    @endphp
+                                    <tr class="fila-est-rep" data-texto="{{ strtolower($ced . ' ' . $nom) }}">
+                                        <td style="text-align: center"><strong>{{ $insc->numero_lista ?? ($idx + 1) }}</strong></td>
+                                        <td>{{ $ced }}</td>
+                                        <td><strong>{{ $nom }}</strong></td>
+                                        <td style="text-align: center">
+                                            <a href="{{ route('admin.reportes_notas.boletin_individual', ['inscripcion' => $insc->id, 'lapso' => $hastaLapso]) }}"
+                                                target="_blank" class="btn btn-sm btn-outline-primary">
+                                                <i class="fas fa-file-pdf me-1"></i> Descargar Boletín (Lapso {{ $hastaLapso }})
+                                            </a>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="4">
+                                            <div class="empty-state">
+                                                <div class="empty-icon"><i class="fas fa-user-slash"></i></div>
+                                                <h4>No hay estudiantes activos en esta sección</h4>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        @endif
+    </div>
+@stop
+
+@section('js')
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const buscador = document.getElementById('buscarEstudianteReporte');
+            buscador?.addEventListener('input', () => {
+                const q = buscador.value.trim().toLowerCase();
+                document.querySelectorAll('tr.fila-est-rep').forEach((tr) => {
+                    tr.style.display = tr.dataset.texto.includes(q) ? '' : 'none';
+                });
+            });
+        });
+    </script>
+@stop

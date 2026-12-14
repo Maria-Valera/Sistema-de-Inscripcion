@@ -12,6 +12,7 @@ use App\Http\Controllers\ConfiguracionEvaluacionController;
 use App\Http\Controllers\CorteController;
 use App\Http\Controllers\LapsoController;
 use App\Http\Controllers\NotaMateriaPendienteController;
+use App\Http\Controllers\ReporteNotasController;
 use App\Http\Controllers\TituloSerialController;
 use Illuminate\Support\Facades\Route;
 
@@ -127,4 +128,13 @@ Route::get('materia_pendiente', [NotaMateriaPendienteController::class, 'index']
 Route::middleware(['permission:materia_pendiente.gestionar'])->group(function () {
     Route::post('materia_pendiente', [NotaMateriaPendienteController::class, 'guardar'])->name('materia_pendiente.guardar');
     Route::delete('materia_pendiente/{notaMateriaPendiente}', [NotaMateriaPendienteController::class, 'destroy'])->name('materia_pendiente.destroy');
+});
+
+
+// ===== Reportes PDF: Boletín de Calificaciones (individual y por tanda de sección) y Sábana de Notas =====
+Route::middleware(['permission:reportes_notas.ver'])->prefix('reportes_notas')->name('reportes_notas.')->group(function () {
+    Route::get('/', [ReporteNotasController::class, 'index'])->name('index');
+    Route::get('boletin/{inscripcion}', [ReporteNotasController::class, 'boletinIndividual'])->name('boletin_individual');
+    Route::get('boletin-seccion/{seccion}', [ReporteNotasController::class, 'boletinSeccion'])->name('boletin_seccion');
+    Route::get('sabana/{seccion}', [ReporteNotasController::class, 'sabana'])->name('sabana');
 });
