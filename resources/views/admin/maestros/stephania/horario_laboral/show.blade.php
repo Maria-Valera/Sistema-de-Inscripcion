@@ -58,8 +58,13 @@
 @php
     $persona = $personal->persona;
     $nombre = trim(($persona?->primer_nombre ?? '') . ' ' . ($persona?->primer_apellido ?? ''));
-    $tipoDoc = $persona?->tipoDocumento?->nombre ?? 'V';
-    $cedula = $persona?->numero_documento ? "{$tipoDoc}-{$persona->numero_documento}" : 'Sin cédula';
+    $cedula = $persona?->cedula_formateada ?? 'S/D';
+    $jornada = $personal->tipo_jornada ?: 'completa';
+    $jornadaTexto = match ($jornada) {
+        'parcial'  => 'Jornada Parcial' . ($personal->bloques_por_dia ? " ({$personal->bloques_por_dia} bloques/día)" : ''),
+        'rotativa' => 'Jornada Rotativa',
+        default    => 'Jornada Completa',
+    };
 @endphp
 
 @section('content_header')
@@ -72,14 +77,24 @@
                 <div>
                     <h1 class="title-main">{{ $nombre !== '' ? $nombre : 'Personal' }}</h1>
                     <p class="title-subtitle">
-                        {{ ucfirst($personal->tipo) }} &bull; {{ $cedula }}
+                        {{ ucfirst($personal->tipo) }}
+                        @if(!empty($personal->cargo))
+                            ({{ $personal->cargo }})
+                        @endif
+                        &bull; {{ $cedula }} &bull; {{ $jornadaTexto }}
                         @if($anio)
                             &bull; Año {{ $anio->inicio_anio_escolar->format('Y') }} - {{ $anio->cierre_anio_escolar->format('Y') }}
                         @endif
                     </p>
                 </div>
             </div>
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                @can('horario_laboral.gestionar')
+                    <button type="button" class="btn-hero-white" data-bs-toggle="modal" data-bs-target="#modalHorarioCompletoPersona" onclick="if(window.jQuery && !window.bootstrap) jQuery('#modalHorarioCompletoPersona').modal('show');">
+                        <i class="fas fa-calendar-check"></i>
+                        <span>Asignar Horario Completo a esta persona</span>
+                    </button>
+                @endcan
                 <a href="{{ route('admin.horario-laboral.index') }}" class="btn-hero-white">
                     <i class="fas fa-arrow-left"></i>
                     <span>Volver al Listado</span>
@@ -155,13 +170,12 @@
                                                          data-dia="{{ $diaEnum->label() }}"
                                                          data-bloque="Bloque {{ $numBloque }} ({{ $infoBloque['inicio'] }} - {{ $infoBloque['fin'] }})"
                                                          data-turno="{{ $asig->turno ? ucfirst($asig->turno) : 'Sin turno definido' }}"
-                                                         data-responsabilidad="{{ $asig->responsabilidad ?: 'Sin responsabilidad específica' }}"
                                                          data-liberar-url="{{ route('admin.horario-laboral.liberar', $asig->id) }}">
                                                         <span class="badge rounded-pill" style="background-color: #4A6FC1; color: #FFFFFF; font-size: 0.68rem;">
                                                             {{ $asig->turno ? ucfirst($asig->turno) : 'Asignado' }}
                                                         </span>
-                                                        <span class="celda-laboral-resp" title="{{ $asig->responsabilidad ?? '' }}">
-                                                            {{ $asig->responsabilidad ?: 'Jornada laboral' }}
+                                                        <span class="celda-laboral-resp">
+                                                            Jornada laboral
                                                         </span>
                                                     </div>
                                                 @else
@@ -205,7 +219,7 @@
                             <div class="alert alert-light border mb-3 py-2 px-3 small">
                                 <strong>Horario seleccionado:</strong> <span id="asignar_resumen" class="text-primary fw-semibold"></span>
                             </div>
-                            <div class="mb-3">
+                            <div class="mb-0">
                                 <label for="asignar_turno" class="form-label fw-semibold small text-secondary">Turno (opcional)</label>
                                 <select name="turno" id="asignar_turno" class="form-select">
                                     <option value="">Sin turno específico</option>
@@ -214,15 +228,49 @@
                                     <option value="noche">Noche</option>
                                 </select>
                             </div>
-                            <div class="mb-2">
-                                <label for="asignar_responsabilidad" class="form-label fw-semibold small text-secondary">Responsabilidad institucional (opcional)</label>
-                                <input type="text" name="responsabilidad" id="asignar_responsabilidad" class="form-control" maxlength="150" placeholder="Ej. Atención en Control de Estudios, Mantenimiento...">
-                            </div>
                         </div>
                         <div class="modal-footer bg-light border-top">
                             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
                             <button type="submit" class="btn btn-primary" style="background-color: #4A6FC1; border-color: #4A6FC1;">
                                 <i class="fas fa-save me-1"></i> Guardar Asignación
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        {{-- Modal Horario Completo Individual --}}
+        <div class="modal fade" id="modalHorarioCompletoPersona" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow" style="border-radius: 14px;">
+                    <div class="modal-header bg-light border-bottom">
+                        <h5 class="modal-title fw-bold" style="color: #1E293B;">
+                            <i class="fas fa-calendar-check text-primary me-2"></i>Asignar Horario Completo
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <form method="POST" action="{{ route('admin.horario-laboral.asignar-completo') }}">
+                        @csrf
+                        <input type="hidden" name="personal_id" value="{{ $personal->id }}">
+                        <div class="modal-body p-4">
+                            <div class="alert alert-light border small mb-3">
+                                Se asignarán todos los bloques de <strong>Lunes a Viernes</strong> a <strong>{{ $nombre }}</strong> (omitiendo los bloques ya ocupados).
+                            </div>
+                            <div class="mb-0">
+                                <label for="completo_turno" class="form-label fw-semibold small text-secondary">Turno (opcional)</label>
+                                <select name="turno" id="completo_turno" class="form-select">
+                                    <option value="">Sin turno específico</option>
+                                    <option value="mañana">Mañana</option>
+                                    <option value="tarde">Tarde</option>
+                                    <option value="noche">Noche</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="modal-footer bg-light border-top">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-primary" style="background-color: #4A6FC1; border-color: #4A6FC1;">
+                                <i class="fas fa-check-double me-1"></i> Confirmar
                             </button>
                         </div>
                     </form>
@@ -243,8 +291,7 @@
                     <div class="modal-body p-4">
                         <div class="mb-2"><strong class="text-secondary small">Día:</strong> <span id="det_dia" class="fw-semibold"></span></div>
                         <div class="mb-2"><strong class="text-secondary small">Bloque:</strong> <span id="det_bloque" class="fw-semibold"></span></div>
-                        <div class="mb-2"><strong class="text-secondary small">Turno:</strong> <span id="det_turno" class="badge bg-primary"></span></div>
-                        <div class="mb-0"><strong class="text-secondary small">Responsabilidad:</strong> <span id="det_responsabilidad" class="fw-semibold"></span></div>
+                        <div class="mb-0"><strong class="text-secondary small">Turno:</strong> <span id="det_turno" class="badge bg-primary"></span></div>
                     </div>
                     <div class="modal-footer bg-light border-top d-flex justify-content-between">
                         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
@@ -269,7 +316,6 @@
             document.getElementById('asignar_bloque').value = bloque;
             document.getElementById('asignar_resumen').textContent = `${diaLabel} - Bloque ${bloque} (${rangoHora})`;
             document.getElementById('asignar_turno').value = '';
-            document.getElementById('asignar_responsabilidad').value = '';
 
             const modalEl = document.getElementById('modalAsignarBloque');
             if (window.bootstrap && bootstrap.Modal) {
@@ -286,7 +332,6 @@
             document.getElementById('det_dia').textContent = el.dataset.dia;
             document.getElementById('det_bloque').textContent = el.dataset.bloque;
             document.getElementById('det_turno').textContent = el.dataset.turno;
-            document.getElementById('det_responsabilidad').textContent = el.dataset.responsabilidad;
             document.getElementById('formLiberarBloque').action = el.dataset.liberarUrl;
 
             if (window.bootstrap && bootstrap.Modal) {

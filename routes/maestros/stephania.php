@@ -111,15 +111,23 @@ Route::middleware('permission:calendario_academico.gestionar')->group(function (
 });
 
 // TS6: Horario Laboral (Administrativo y Obrero)
+Route::middleware('permission:horario_laboral.gestionar')->group(function () {
+    Route::get('horario-laboral/buscar-persona', [HorarioLaboralController::class, 'buscarPersona'])
+        ->name('horario-laboral.buscar-persona');
+    Route::get('horario-laboral/personal/crear', [HorarioLaboralController::class, 'createPersonal'])
+        ->name('horario-laboral.personal.create');
+    Route::post('horario-laboral/personal', [HorarioLaboralController::class, 'storePersonal'])
+        ->name('horario-laboral.personal.store');
+    Route::post('horario-laboral/asignar-completo', [HorarioLaboralController::class, 'asignarCompleto'])
+        ->name('horario-laboral.asignar-completo');
+    Route::post('horario-laboral/{personal_id}/asignar', [HorarioLaboralController::class, 'asignarBloque'])
+        ->name('horario-laboral.asignar');
+    Route::delete('horario-laboral/{id}', [HorarioLaboralController::class, 'liberarBloque'])
+        ->name('horario-laboral.liberar');
+});
 Route::middleware('permission:horario_laboral.ver')->group(function () {
     Route::get('horario-laboral', [HorarioLaboralController::class, 'index'])
         ->name('horario-laboral.index');
     Route::get('horario-laboral/{personal_id}', [HorarioLaboralController::class, 'show'])
         ->name('horario-laboral.show');
-});
-Route::middleware('permission:horario_laboral.gestionar')->group(function () {
-    Route::post('horario-laboral/{personal_id}/asignar', [HorarioLaboralController::class, 'asignarBloque'])
-        ->name('horario-laboral.asignar');
-    Route::delete('horario-laboral/{id}', [HorarioLaboralController::class, 'liberarBloque'])
-        ->name('horario-laboral.liberar');
 });

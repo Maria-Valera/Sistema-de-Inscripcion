@@ -369,17 +369,6 @@ Breadcrumbs::for('admin.bloque_horario.index', function (Trail $trail) {
     $trail->push('Gestión de Bloques Horarios', route('admin.bloque_horario.index'));
 });
 
-// Horario Laboral
-Breadcrumbs::for('admin.horario-laboral.index', function (Trail $trail) {
-    $trail->parent('home');
-    $trail->push('Horario Laboral', route('admin.horario-laboral.index'));
-});
-
-Breadcrumbs::for('admin.horario-laboral.show', function (Trail $trail, $personal_id) {
-    $trail->parent('admin.horario-laboral.index');
-    $trail->push('Detalle de Horario', route('admin.horario-laboral.show', $personal_id));
-});
-
 // ===== MAESTROS DE NOTAS Y CALENDARIO (un archivo por persona) =====
 require __DIR__ . '/breadcrumbs/stephania.php';
 require __DIR__ . '/breadcrumbs/maria.php';

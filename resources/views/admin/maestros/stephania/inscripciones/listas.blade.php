@@ -197,7 +197,7 @@
                                 $esRetirado = $inscripcion->fecha_retiro !== null || $inscripcion->status === 'Retirado';
                                 $apellidos = trim(($persona->primer_apellido ?? '') . ' ' . ($persona->segundo_apellido ?? ''));
                                 $nombres = trim(($persona->primer_nombre ?? '') . ' ' . ($persona->segundo_nombre ?? ''));
-                                $doc = trim(($persona?->tipoDocumento?->abreviatura ?? '') . ' ' . ($persona->numero_documento ?? 'N/A'));
+                                $doc = $persona?->cedula_formateada ?? 'N/A';
                             @endphp
                             <tr class="{{ $esRetirado ? 'table-secondary text-muted' : '' }}">
                                 <td class="text-center fw-bold">

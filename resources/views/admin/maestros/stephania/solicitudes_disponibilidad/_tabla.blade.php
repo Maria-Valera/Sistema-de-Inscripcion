@@ -14,15 +14,7 @@
                     $nombreDocente = $persona
                         ? trim(($persona->primer_apellido ?? '') . ' ' . ($persona->primer_nombre ?? ''))
                         : 'Docente #' . $docente->id;
-                    $numDoc = trim((string) ($persona?->numero_documento ?? ''));
-                    $tipoDoc = trim((string) ($persona?->tipoDocumento?->nombre ?? 'V'));
-                    if ($numDoc !== '' && preg_match('/^[VEJPG]-/i', $numDoc)) {
-                        $cedulaFormateada = $numDoc;
-                    } elseif ($numDoc !== '') {
-                        $cedulaFormateada = ($tipoDoc !== '' ? $tipoDoc . '-' : '') . $numDoc;
-                    } else {
-                        $cedulaFormateada = 'S/D';
-                    }
+                    $cedulaFormateada = $persona?->cedula_formateada ?? 'S/D';
                     $totalSolicitudes = $docente->noDisponibilidades->count();
                 @endphp
                 <tr>

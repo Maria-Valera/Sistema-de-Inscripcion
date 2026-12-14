@@ -132,6 +132,23 @@ class Persona extends Model
         return $this->fecha_nacimiento ? $this->fecha_nacimiento->age : null;
     }
 
+    public function getCedulaFormateadaAttribute(): string
+    {
+        $numDoc = trim((string) ($this->numero_documento ?? ''));
+        if ($numDoc === '') {
+            return 'S/D';
+        }
+
+        if (preg_match('/^[VEJPG]-/i', $numDoc)) {
+            return strtoupper(substr($numDoc, 0, 2)) . substr($numDoc, 2);
+        }
+
+        $tipoDoc = trim((string) ($this->tipoDocumento?->nombre ?? 'V'));
+        $prefijo = $tipoDoc !== '' ? strtoupper($tipoDoc) . '-' : '';
+
+        return $prefijo . $numDoc;
+    }
+
     public function getTelefonoCompletoAttribute()
     {
         if (!$this->telefono) {

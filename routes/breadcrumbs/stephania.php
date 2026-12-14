@@ -85,3 +85,14 @@ Breadcrumbs::for('admin.inscripciones.grupo-estable.create', function (Trail $tr
     $trail->parent('home');
     $trail->push('Inscribir a Grupo Estable');
 });
+
+// TS6: Horario del Personal
+Breadcrumbs::for('admin.horario-laboral.index', function (Trail $trail) {
+    $trail->parent('home');
+    $trail->push('Horario del Personal', route('admin.horario-laboral.index'));
+});
+
+Breadcrumbs::for('admin.horario-laboral.show', function (Trail $trail, $personal_id) {
+    $trail->parent('admin.horario-laboral.index');
+    $trail->push('Detalle de Horario', route('admin.horario-laboral.show', $personal_id));
+});

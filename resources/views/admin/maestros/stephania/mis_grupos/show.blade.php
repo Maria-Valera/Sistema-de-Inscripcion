@@ -108,7 +108,7 @@
                                     $apellidos = trim(($persona->primer_apellido ?? '') . ' ' . ($persona->segundo_apellido ?? ''));
                                     $nombres = trim(($persona->primer_nombre ?? '') . ' ' . ($persona->segundo_nombre ?? ''));
                                     $nombreCompleto = trim($apellidos . ', ' . $nombres, ', ');
-                                    $cedula = trim(($persona?->tipoDocumento?->abreviatura ?? '') . ' ' . ($persona->numero_documento ?? 'N/A'));
+                                    $cedula = $persona?->cedula_formateada ?? 'N/A';
                                 @endphp
                                 <tr class="row-12">
                                     <td class="text-center fw-bold">{{ $inscripcion?->numero_lista ?? '—' }}</td>

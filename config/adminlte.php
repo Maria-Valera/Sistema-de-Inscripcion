@@ -282,6 +282,13 @@ return [
                     'active' => ['admin/horario/configuracion*', 'admin/horario/posiciones*'],
                     'can' => 'horarios.gestionar',
                 ],
+                [
+                    'text' => 'Horario del Personal',
+                    'url' => 'admin/horario-laboral',
+                    'icon' => 'fas fa-user-clock',
+                    'active' => ['admin/horario-laboral*'],
+                    'can' => 'horario_laboral.ver',
+                ],
             ],
         ],
 
