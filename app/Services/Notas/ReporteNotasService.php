@@ -3,9 +3,14 @@
 namespace App\Services\Notas;
 
 use App\Enums\TipoAsignacionNota;
+use App\Models\Alumno;
 use App\Models\AnioEscolar;
 use App\Models\Calificacion;
+use App\Models\CargaAcademica;
+use App\Models\CargaLapso;
 use App\Models\ConfiguracionEvaluacion;
+use App\Models\CorteNota;
+use Illuminate\Support\Str;
 use App\Models\EscalaLiteral;
 use App\Models\GradoAreaFormacion;
 use App\Models\Inscripcion;
@@ -374,6 +379,7 @@ class ReporteNotasService
 
             $boletinesTodos->push([
                 'inscripcion' => $insc,
+                'codigo_estudiante' => $this->generarCodigoEstudiante($insc),
                 'numero_lista' => $insc->numero_lista ?? ($idx + 1),
                 'filas_areas' => array_merge($filasNumericas, $filasCualitativas),
                 'grupos_estables' => $gruposEstableFilas,
@@ -560,6 +566,328 @@ class ReporteNotasService
             'fecha_emision' => now()->format('d/m/Y'),
             'columnas' => $columnas,
             'filas' => $filas,
+        ];
+    }
+
+        /**
+     * Genera el código único del estudiante por iniciales (primer/segundo apellido + primer/segundo nombre)
+     * más consecutivo de 3 dígitos (000, 001, 002...) cuando existen estudiantes con las mismas iniciales.
+     * Ej.: "Valera Castillo Maria Alejandra" -> VCMA000 (el segundo con mismas iniciales -> VCMA001).
+     */
+    public function generarCodigoEstudiante(Inscripcion $inscripcion): string
+    {
+        $persona = $inscripcion->alumno?->persona;
+        if (! $persona) {
+            return 'EST000';
+        }
+
+        $inicialesDe = function ($p): string {
+            $partes = [
+                $p?->primer_apellido,
+                $p?->segundo_apellido,
+                $p?->primer_nombre,
+                $p?->segundo_nombre,
+            ];
+
+            $siglas = '';
+            foreach ($partes as $parte) {
+                $limpia = trim((string) $parte);
+                if ($limpia === '') {
+                    continue;
+                }
+                $ascii = Str::upper(Str::ascii($limpia));
+                $soloLetras = preg_replace('/[^A-Z]/', '', $ascii);
+                if ($soloLetras !== '') {
+                    $siglas .= substr($soloLetras, 0, 1);
+                }
+            }
+
+            return $siglas !== '' ? $siglas : 'EST';
+        };
+
+        $prefijo = $inicialesDe($persona);
+
+        // Contar cuántos alumnos con ID menor tienen exactamente las mismas iniciales (000, 001, 002...)
+        $consecutivo = 0;
+        $otros = Alumno::with('persona:id,primer_apellido,segundo_apellido,primer_nombre,segundo_nombre')
+            ->where('id', '<', $inscripcion->alumno_id)
+            ->get(['id', 'persona_id']);
+
+        foreach ($otros as $otro) {
+            if ($inicialesDe($otro->persona) === $prefijo) {
+                $consecutivo++;
+            }
+        }
+
+        return $prefijo . str_pad((string) $consecutivo, 3, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Construye los datos de la Planilla del Docente ("Registro Informativo de los Procesos de Aprendizaje"):
+     * 4 cortes + promedio + definitiva cuantitativa y cualitativa + asistencia/inasistencia/% asistencia.
+     */
+    public function datosPlanillaDocente(CargaAcademica $carga, Lapso $lapso): array
+    {
+        $carga->loadMissing([
+            'docente.persona',
+            'areaFormacion',
+            'gradoSeccion.grado',
+            'gradoSeccion.seccion',
+            'grupoEstable',
+            'calendarioAcademico.anioEscolar',
+        ]);
+        $lapso->loadMissing(['anioEscolar', 'cortes' => fn ($q) => $q->orderBy('numero')]);
+
+        $anio = $lapso->anioEscolar;
+        $config = $this->obtenerConfiguracion($anio->id);
+        $escalas = EscalaLiteral::delAnio($anio->id)->orderBy('letra')->get();
+        $institucion = Institucion::plantelActivo();
+        $logoPath = $this->resolverLogoPath($institucion);
+
+        $cargaService = new CargaNotasService();
+        $esCualitativa = $cargaService->esCargaCualitativa($carga);
+        $estudiantes = $cargaService->estudiantesElegibles($carga, $anio->id);
+        $inscripcionIds = $estudiantes->pluck('id')->all();
+
+        $clasesImpartidas = CargaLapso::where('carga_academica_id', $carga->id)
+            ->where('lapso_id', $lapso->id)
+            ->value('clases_impartidas');
+        $clasesImpartidas = $clasesImpartidas ? (int) $clasesImpartidas : null;
+
+        $corteNotas = ($inscripcionIds !== [])
+            ? CorteNota::where('carga_academica_id', $carga->id)
+                ->where('lapso_id', $lapso->id)
+                ->whereIn('inscripcion_id', $inscripcionIds)
+                ->get()
+                ->groupBy('inscripcion_id')
+            : collect();
+
+        $calificaciones = ($inscripcionIds !== [])
+            ? Calificacion::where('carga_academica_id', $carga->id)
+                ->where('lapso_id', $lapso->id)
+                ->whereIn('inscripcion_id', $inscripcionIds)
+                ->get()
+                ->keyBy('inscripcion_id')
+            : collect();
+
+        $cortes = $lapso->cortes->take(4)->values();
+        $cantidadCortes = max(1, $cortes->count());
+
+        $filas = [];
+        foreach ($estudiantes as $idx => $insc) {
+            $p = $insc->alumno?->persona;
+            $cedula = $p?->numero_documento ?? '—';
+            $nombre = mb_strtoupper(trim(
+                ($p?->primer_apellido ?? '') . ' ' . ($p?->segundo_apellido ?? '') . ' ' . ($p?->primer_nombre ?? '') . ' ' . ($p?->segundo_nombre ?? '')
+            ));
+
+            $notasEst = ($corteNotas->get($insc->id) ?? collect())->keyBy('corte_id');
+            $calif = $calificaciones->get($insc->id);
+
+            $valoresCortes = [];
+            $sumaCortes = 0;
+            $tieneCortes = false;
+            $inasistenciasCortes = 0;
+
+            for ($c = 0; $c < 4; $c++) {
+                $corteObj = $cortes->get($c);
+                $cn = $corteObj ? $notasEst->get($corteObj->id) : null;
+                if ($cn) {
+                    $valoresCortes[$c + 1] = (int) $cn->nota_corte;
+                    $sumaCortes += (int) $cn->nota_corte;
+                    $tieneCortes = true;
+                    $inasistenciasCortes += (int) ($cn->inasistencias ?? 0);
+                } else {
+                    $valoresCortes[$c + 1] = null;
+                }
+            }
+
+            $promedio = null;
+            $defCuantitativa = null;
+            $defCualitativa = null;
+
+            if ($esCualitativa) {
+                $defCualitativa = $calif?->literal ? strtoupper($calif->literal) : null;
+                $defCuantitativa = $calif?->nota !== null ? (int) $calif->nota : null;
+            } else {
+                if ($calif && $calif->nota_calculada !== null) {
+                    $promedio = (float) $calif->nota_calculada;
+                    $defCuantitativa = (int) $calif->nota;
+                } elseif ($tieneCortes) {
+                    $promedio = round($sumaCortes / $cantidadCortes, 2);
+                    $defCuantitativa = $this->redondeo->redondear(
+                        $promedio,
+                        $config->regla_redondeo,
+                        (int) $config->nota_minima,
+                        (int) $config->nota_maxima
+                    );
+                }
+
+                if ($defCuantitativa !== null) {
+                    $esc = $escalas->first(fn (EscalaLiteral $e) => $defCuantitativa >= (int) $e->nota_desde && $defCuantitativa <= (int) $e->nota_hasta);
+                    $defCualitativa = $esc ? strtoupper($esc->letra) : null;
+                }
+            }
+
+            $totalInas = $calif && $calif->inasistencias > 0
+                ? (int) $calif->inasistencias
+                : $inasistenciasCortes;
+
+            $asistencias = $clasesImpartidas !== null ? max(0, $clasesImpartidas - $totalInas) : null;
+            $porcAsistencia = ($clasesImpartidas !== null && $clasesImpartidas > 0)
+                ? round(($asistencias * 100) / $clasesImpartidas, 1)
+                : null;
+
+            $filas[] = [
+                'numero' => $insc->numero_lista ?? ($idx + 1),
+                'cedula' => $cedula,
+                'nombre' => $nombre,
+                'cortes' => $valoresCortes,
+                'promedio' => $promedio,
+                'def_cuantitativa' => $defCuantitativa,
+                'def_cualitativa' => $defCualitativa,
+                'asistencias' => $asistencias,
+                'inasistencias' => $totalInas > 0 ? $totalInas : null,
+                'porc_asistencia' => $porcAsistencia,
+            ];
+        }
+
+        return [
+            'anio' => $anio,
+            'lapso' => $lapso,
+            'carga' => $carga,
+            'cortes' => $cortes,
+            'es_cualitativa' => $esCualitativa,
+            'clases_impartidas' => $clasesImpartidas,
+            'institucion' => $institucion,
+            'logo_path' => $logoPath,
+            'escalas' => $escalas,
+            'nota_aprobatoria' => (int) ($config->nota_aprobatoria ?? 10),
+            'filas' => $filas,
+            'fecha_emision' => now()->format('d/m/Y'),
+        ];
+    }
+
+    /**
+     * Reporte Estadístico de Promedios Académicos por Sección y por Área de Formación.
+     */
+    public function datosEstadisticaPromedios(AnioEscolar $anio, int $hastaLapsoNumero = 3, ?int $soloSeccionId = null): array
+    {
+        $config = $this->obtenerConfiguracion($anio->id);
+        $notaAprobatoria = (int) ($config->nota_aprobatoria ?? 10);
+        $institucion = Institucion::plantelActivo();
+        $logoPath = $this->resolverLogoPath($institucion);
+
+        $lapsoRef = Lapso::where('anio_escolar_id', $anio->id)
+            ->where('numero', '<=', $hastaLapsoNumero)
+            ->orderByDesc('numero')
+            ->first();
+
+        $seccionesQuery = Seccion::with('grado')
+            ->whereHas('grado')
+            ->whereIn('id', Inscripcion::where('anio_escolar_id', $anio->id)
+                ->whereIn('status', ['Activo', '1', 1])
+                ->distinct()
+                ->pluck('seccion_id'));
+
+        if ($soloSeccionId !== null) {
+            $seccionesQuery->where('id', $soloSeccionId);
+        }
+
+        $secciones = $seccionesQuery->get()
+            ->sortBy(function (Seccion $s) {
+                $numG = (int) preg_replace('/\D+/', '', (string) ($s->grado?->numero_grado ?? '99'));
+
+                return sprintf('%02d_%s', $numG, mb_strtolower($s->nombre ?? ''));
+            })
+            ->values();
+
+        $promSvc = new PromedioEstudianteService();
+        $porSeccion = collect();
+        $porAreaGlobal = [];
+        $detalleSeccionArea = collect();
+
+        if ($lapsoRef) {
+            foreach ($secciones as $sec) {
+                $resumenEst = $promSvc->resumenPorLapso($lapsoRef, $sec->id);
+                if ($resumenEst->isEmpty()) {
+                    continue;
+                }
+
+                $promSec = $promSvc->promedioSeccion($lapsoRef, $sec->id, $resumenEst);
+                $aprobados = $resumenEst->filter(fn ($f) => (float) $f['general']['promedio'] >= $notaAprobatoria)->count();
+                $reprobados = $resumenEst->count() - $aprobados;
+                $maxProm = (float) $resumenEst->max(fn ($f) => (float) $f['general']['promedio']);
+                $minProm = (float) $resumenEst->min(fn ($f) => (float) $f['general']['promedio']);
+                $etiquetaSec = trim(($sec->grado?->nombre_grado ?? '') . ' ' . $sec->nombre);
+
+                $porSeccion->push([
+                    'seccion_id' => $sec->id,
+                    'etiqueta' => $etiquetaSec,
+                    'estudiantes' => $resumenEst->count(),
+                    'promedio_lapso' => $promSec['promedio_lapso_seccion'],
+                    'promedio_final' => $promSec['promedio_seccion'],
+                    'aprobados' => $aprobados,
+                    'reprobados' => $reprobados,
+                    'pct_aprobados' => round(($aprobados * 100) / $resumenEst->count(), 2),
+                    'max_promedio' => round($maxProm, 2),
+                    'min_promedio' => round($minProm, 2),
+                ]);
+
+                // Rendimiento por área dentro de esta sección
+                $areasSec = $promSvc->promediosSeccionPorArea($lapsoRef, $sec->id);
+                foreach ($areasSec as $a) {
+                    $detalleSeccionArea->push([
+                        'seccion' => $etiquetaSec,
+                        'area_nombre' => $a['area_nombre'],
+                        'estudiantes' => $a['cantidad_estudiantes'],
+                        'promedio_lapso' => $a['promedio_lapso'],
+                        'promedio_final' => $a['promedio_final'],
+                    ]);
+
+                    $k = $a['area_nombre'];
+                    if (! isset($porAreaGlobal[$k])) {
+                        $porAreaGlobal[$k] = ['area_nombre' => $k, 'estudiantes' => 0, 'suma_lapso' => 0, 'suma_final' => 0];
+                    }
+                    $porAreaGlobal[$k]['estudiantes'] += $a['cantidad_estudiantes'];
+                    $porAreaGlobal[$k]['suma_lapso'] += $a['suma_lapso'];
+                    $porAreaGlobal[$k]['suma_final'] += $a['suma_final'];
+                }
+            }
+        }
+
+        $resumenAreas = collect($porAreaGlobal)->map(function ($a) {
+            $n = max(1, $a['estudiantes']);
+
+            return [
+                'area_nombre' => $a['area_nombre'],
+                'estudiantes' => $a['estudiantes'],
+                'promedio_lapso' => round($a['suma_lapso'] / $n, 2),
+                'promedio_final' => round($a['suma_final'] / $n, 2),
+            ];
+        })->sortBy(fn ($a) => mb_strtolower($a['area_nombre']))->values();
+
+        $totalEstudiantes = (int) $porSeccion->sum('estudiantes');
+        $totalAprobados = (int) $porSeccion->sum('aprobados');
+        $promedioInstitucional = $porSeccion->isNotEmpty()
+            ? round((float) $porSeccion->avg('promedio_final'), 2)
+            : 0.00;
+
+        return [
+            'anio' => $anio,
+            'lapso_ref' => $lapsoRef,
+            'hasta_lapso' => $hastaLapsoNumero,
+            'nota_aprobatoria' => $notaAprobatoria,
+            'institucion' => $institucion,
+            'logo_path' => $logoPath,
+            'por_seccion' => $porSeccion,
+            'por_area' => $resumenAreas,
+            'detalle_seccion_area' => $detalleSeccionArea,
+            'total_estudiantes' => $totalEstudiantes,
+            'total_aprobados' => $totalAprobados,
+            'pct_aprobacion_global' => $totalEstudiantes > 0 ? round(($totalAprobados * 100) / $totalEstudiantes, 2) : 0.00,
+            'promedio_institucional' => $promedioInstitucional,
+            'fecha_emision' => now()->format('d/m/Y'),
         ];
     }
 

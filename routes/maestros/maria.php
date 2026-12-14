@@ -131,10 +131,13 @@ Route::middleware(['permission:materia_pendiente.gestionar'])->group(function ()
 });
 
 
-// ===== Reportes PDF: Boletín de Calificaciones (individual y por tanda de sección) y Sábana de Notas =====
+// ===== Reportes PDF: Boletín, Sábana, Planilla del Docente y Estadística de Promedios =====
 Route::middleware(['permission:reportes_notas.ver'])->prefix('reportes_notas')->name('reportes_notas.')->group(function () {
     Route::get('/', [ReporteNotasController::class, 'index'])->name('index');
     Route::get('boletin/{inscripcion}', [ReporteNotasController::class, 'boletinIndividual'])->name('boletin_individual');
     Route::get('boletin-seccion/{seccion}', [ReporteNotasController::class, 'boletinSeccion'])->name('boletin_seccion');
     Route::get('sabana/{seccion}', [ReporteNotasController::class, 'sabana'])->name('sabana');
+    Route::get('planilla-docente/{cargaAcademica}/{lapso}', [ReporteNotasController::class, 'planillaDocente'])->name('planilla_docente');
+    Route::get('estadistica', [ReporteNotasController::class, 'estadistica'])->name('estadistica');
+    Route::get('estadistica/pdf', [ReporteNotasController::class, 'estadisticaPdf'])->name('estadistica_pdf');
 });

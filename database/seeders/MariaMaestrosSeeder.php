@@ -852,6 +852,48 @@ class MariaMaestrosSeeder extends Seeder
                 }
             }
         }
+
+        // Sembrar Materia Pendiente en el primer estudiante de 2025-2026 para probar el Boletín completo (3 lapsos + materia pendiente)
+        $estBoletinMp = $inscripciones->first();
+        $areaCast = AreaFormacion::where('nombre_area_formacion', 'Castellano')->first();
+        $areaGeo = AreaFormacion::where('nombre_area_formacion', 'Geografía, Historia y Ciudadanía')->first();
+
+        if ($estBoletinMp && $areaCast) {
+            foreach ([1 => 5, 2 => 7, 3 => 1, 4 => 1] as $m => $notaMp) {
+                NotaMateriaPendiente::updateOrCreate(
+                    ['inscripcion_id' => $estBoletinMp->id, 'area_formacion_id' => $areaCast->id, 'momento' => $m],
+                    [
+                        'grado_origen_id' => $grado1->id,
+                        'carga_academica_id' => $cargasNumericas['Castellano']->id ?? null,
+                        'nota' => $notaMp,
+                        'estado' => NotaMateriaPendiente::ESTADO_REPROBADA,
+                        'observacion' => 'Demo boletín con materia pendiente (seeder 2025-2026).',
+                        'cargado_por_id' => $usuario->id,
+                        'cargado_at' => now(),
+                    ]
+                );
+            }
+        }
+
+        if ($estBoletinMp && $areaGeo) {
+            NotaMateriaPendiente::where('inscripcion_id', $estBoletinMp->id)
+                ->where('area_formacion_id', $areaGeo->id)
+                ->where('momento', '>', 1)
+                ->delete();
+
+            NotaMateriaPendiente::updateOrCreate(
+                ['inscripcion_id' => $estBoletinMp->id, 'area_formacion_id' => $areaGeo->id, 'momento' => 1],
+                [
+                    'grado_origen_id' => $grado1->id,
+                    'carga_academica_id' => $cargasNumericas['Geografía, Historia y Ciudadanía']->id ?? null,
+                    'nota' => 10,
+                    'estado' => NotaMateriaPendiente::ESTADO_APROBADA,
+                    'observacion' => 'Aprobó en 1° momento (demo boletín 2025-2026).',
+                    'cargado_por_id' => $usuario->id,
+                    'cargado_at' => now(),
+                ]
+            );
+        }
     }
 
     private function asegurarEscalaLiteral(int $anioEscolarId): void

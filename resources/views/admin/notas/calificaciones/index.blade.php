@@ -129,13 +129,23 @@
                             </span>
                         @endif
                     </div>
-                    <small class="text-muted">
-                        @if (! $esCualitativa && $corteSeleccionado?->fecha_limite_carga)
-                            Fecha límite del corte: <strong>{{ $corteSeleccionado->fecha_limite_carga->format('d/m/Y') }}</strong>
-                        @elseif ($lapsoSeleccionado->fecha_limite_carga)
-                            Fecha límite del lapso: <strong>{{ $lapsoSeleccionado->fecha_limite_carga->format('d/m/Y') }}</strong>
-                        @endif
-                    </small>
+                    <div class="d-flex align-items-center gap-3 flex-wrap">
+                        <small class="text-muted">
+                            @if (! $esCualitativa && $corteSeleccionado?->fecha_limite_carga)
+                                Fecha límite del corte: <strong>{{ $corteSeleccionado->fecha_limite_carga->format('d/m/Y') }}</strong>
+                            @elseif ($lapsoSeleccionado->fecha_limite_carga)
+                                Fecha límite del lapso: <strong>{{ $lapsoSeleccionado->fecha_limite_carga->format('d/m/Y') }}</strong>
+                            @endif
+                        </small>
+                        @can('reportes_notas.ver')
+                            @if ($cargaSeleccionada)
+                                <a href="{{ route('admin.reportes_notas.planilla_docente', [$cargaSeleccionada, $lapsoSeleccionado]) }}"
+                                    target="_blank" class="btn btn-sm btn-outline-danger">
+                                    <i class="fas fa-file-pdf me-1"></i> Planilla del Docente (Lapso {{ $lapsoSeleccionado->numero }})
+                                </a>
+                            @endif
+                        @endcan
+                    </div>
                 </div>
             @endif
 

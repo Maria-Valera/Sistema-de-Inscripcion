@@ -42,3 +42,9 @@ Breadcrumbs::for('admin.reportes_notas.index', function (Trail $trail) {
     $trail->parent('home');
     $trail->push('Boletines y Sábana de Notas', route('admin.reportes_notas.index'));
 });
+
+
+Breadcrumbs::for('admin.reportes_notas.estadistica', function (Trail $trail) {
+    $trail->parent('admin.reportes_notas.index');
+    $trail->push('Estadística de Promedios', route('admin.reportes_notas.estadistica'));
+});

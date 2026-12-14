@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CargaAcademica;
 use App\Models\Inscripcion;
 use App\Models\Lapso;
 use App\Models\Seccion;
+use App\Services\Notas\CargaNotasService;
 use App\Services\Notas\ReporteNotasService;
 use App\Support\AnioEscolarSeleccionado;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -12,12 +14,13 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
 
-// Reportes PDF de María: Boletín de Calificaciones (individual y por tanda de sección) + Sábana de Notas.
+// Reportes PDF de María: Boletín, Sábana, Planilla del Docente (4 cortes) y Estadística de Promedios.
 class ReporteNotasController extends Controller
 {
     public function index(Request $request): View
     {
         $anio = AnioEscolarSeleccionado::modelo();
+        $user = auth()->user();
 
         $secciones = $anio
             ? Seccion::with('grado')
@@ -60,13 +63,25 @@ class ReporteNotasController extends Controller
                 ->values()
             : collect();
 
+        // Cargas disponibles para descargar la Planilla del Docente (filtrada automáticamente si es rol Docente)
+        $cargasDocente = $anio
+            ? CargaAcademica::with(['docente.persona', 'areaFormacion', 'gradoSeccion.grado', 'gradoSeccion.seccion', 'grupoEstable'])
+                ->where('activa', true)
+                ->whereHas('calendarioAcademico', fn ($q) => $q->where('anio_escolar_id', $anio->id))
+                ->when($user->esSoloDocente(), fn ($q) => $q->where('docente_id', $user->docente?->id ?? -1))
+                ->orderBy('tipo')
+                ->orderBy('id')
+                ->get()
+            : collect();
+
         return view('admin.notas.reportes.index', compact(
             'anio',
             'secciones',
             'seccionSeleccionada',
             'lapsos',
             'hastaLapso',
-            'estudiantes'
+            'estudiantes',
+            'cargasDocente'
         ));
     }
 
@@ -121,5 +136,72 @@ class ReporteNotasController extends Controller
         return Pdf::loadView('admin.notas.reportes.pdf.sabana', $datos)
             ->setPaper('legal', 'landscape')
             ->stream($nombreArchivo);
+    }
+
+    /** Planilla del Docente ("Registro Informativo de los Procesos de Aprendizaje") en PDF. */
+    public function planillaDocente(
+        CargaAcademica $cargaAcademica,
+        Lapso $lapso,
+        ReporteNotasService $service,
+        CargaNotasService $cargaService
+    ): Response {
+        abort_unless($cargaService->puedeAcceder($cargaAcademica, auth()->user()), 403, 'Solo puedes descargar la planilla de tus propias cargas académicas.');
+
+        $datos = $service->datosPlanillaDocente($cargaAcademica, $lapso);
+
+        $areaSlug = preg_replace('/\W+/', '', $cargaAcademica->areaFormacion?->siglas ?? $cargaAcademica->grupoEstable?->nombre_grupo_estable ?? 'carga');
+        $nombreArchivo = "planilla_docente_{$areaSlug}_lapso{$lapso->numero}.pdf";
+
+        return Pdf::loadView('admin.notas.reportes.pdf.planilla_docente', $datos)
+            ->setPaper('legal', 'landscape')
+            ->stream($nombreArchivo);
+    }
+
+    /** Pantalla interactiva de Estadística de Promedios Académicos por Sección y Área. */
+    public function estadistica(Request $request, ReporteNotasService $service): View
+    {
+        $anio = AnioEscolarSeleccionado::modelo();
+        $hastaLapso = max(1, min(3, (int) $request->query('lapso', 3)));
+        $seccionId = $request->query('seccion_id') ? (int) $request->query('seccion_id') : null;
+
+        $secciones = $anio
+            ? Seccion::with('grado')
+                ->whereHas('grado')
+                ->whereIn('id', Inscripcion::where('anio_escolar_id', $anio->id)
+                    ->whereIn('status', ['Activo', '1', 1])
+                    ->distinct()
+                    ->pluck('seccion_id'))
+                ->get()
+                ->sortBy(fn (Seccion $s) => sprintf('%02d_%s', (int) preg_replace('/\D+/', '', (string) ($s->grado?->numero_grado ?? '99')), mb_strtolower($s->nombre ?? '')))
+                ->values()
+            : collect();
+
+        $datos = $anio
+            ? $service->datosEstadisticaPromedios($anio, $hastaLapso, $seccionId)
+            : null;
+
+        return view('admin.notas.reportes.estadistica', compact(
+            'anio',
+            'secciones',
+            'seccionId',
+            'hastaLapso',
+            'datos'
+        ));
+    }
+
+    /** Exportación PDF del Reporte Estadístico de Promedios Académicos. */
+    public function estadisticaPdf(Request $request, ReporteNotasService $service): Response
+    {
+        $anio = AnioEscolarSeleccionado::modelo();
+        abort_if(! $anio, 404, 'No hay un año escolar seleccionado.');
+
+        $hastaLapso = max(1, min(3, (int) $request->query('lapso', 3)));
+        $seccionId = $request->query('seccion_id') ? (int) $request->query('seccion_id') : null;
+
+        $datos = $service->datosEstadisticaPromedios($anio, $hastaLapso, $seccionId);
+
+        return Pdf::loadView('admin.notas.reportes.pdf.estadistica', $datos)
+            ->setPaper('letter', 'portrait')
+            ->stream("estadistica_promedios_lapso{$hastaLapso}.pdf");
     }
 }

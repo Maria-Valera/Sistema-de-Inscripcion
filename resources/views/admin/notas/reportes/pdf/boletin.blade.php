@@ -137,7 +137,7 @@
             ($p?->primer_apellido ?? '') . ' ' . ($p?->segundo_apellido ?? '') . ' ' . ($p?->primer_nombre ?? '') . ' ' . ($p?->segundo_nombre ?? '')
         ));
         $cedula = $p?->numero_documento ?? '—';
-        $codigoEst = $insc->alumno?->codigo ?? ('EST-' . str_pad((string) $insc->alumno_id, 4, '0', STR_PAD_LEFT));
+        $codigoEst = $b['codigo_estudiante'] ?? 'EST000';
         $esUltimo = $loop->last;
     @endphp
 

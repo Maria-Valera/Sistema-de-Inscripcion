@@ -23,6 +23,16 @@
                     </p>
                 </div>
             </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a href="{{ route('admin.reportes_notas.estadistica', ['lapso' => $hastaLapso]) }}" class="btn btn-outline-primary">
+                    <i class="fas fa-chart-bar me-1"></i> Reporte Estadístico de Promedios
+                </a>
+                @can('institucion.ver')
+                    <a href="{{ route('admin.institucion.index') }}" class="btn btn-outline-secondary" title="Configurar nombre, dirección y teléfono del plantel para los boletines">
+                        <i class="fas fa-phone-alt me-1"></i> Teléfono / Datos del Plantel
+                    </a>
+                @endcan
+            </div>
         </div>
     </div>
 @stop
@@ -137,6 +147,61 @@
                     </div>
                 </div>
             </div>
+
+            {{-- Planilla del Docente (Registro Informativo de los Procesos de Aprendizaje: 4 cortes + definitiva) --}}
+            @if ($cargasDocente->isNotEmpty() && $lapsos->isNotEmpty())
+                <div class="card-modern mt-4">
+                    <div class="card-header-modern d-flex align-items-center justify-content-between flex-wrap gap-3">
+                        <div class="header-left d-flex align-items-center gap-3">
+                            <div class="header-icon"><i class="fas fa-chalkboard-teacher"></i></div>
+                            <div>
+                                <h3 class="mb-0">Planilla del Docente (Registro Informativo · 4 Cortes)</h3>
+                                <p class="mb-0 text-muted">Descarga la planilla oficial por Año, Sección, Área de Formación y Lapso</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-body-modern">
+                        <div class="table-wrapper">
+                            <table class="table-modern">
+                                <thead>
+                                    <tr>
+                                        <th>Área / Grupo Estable</th>
+                                        <th>Año y Sección</th>
+                                        <th>Docente</th>
+                                        <th style="text-align: center">Descargar por Lapso</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($cargasDocente as $cDoc)
+                                        @php
+                                            $nomArea = $cDoc->areaFormacion?->nombre_area_formacion
+                                                ?? ('[Grupo Estable] ' . ($cDoc->grupoEstable?->nombre_grupo_estable ?? '—'));
+                                            $nomSec = $cDoc->gradoSeccion
+                                                ? trim(($cDoc->gradoSeccion->grado?->nombre_grado ?? '') . ' ' . ($cDoc->gradoSeccion->seccion?->nombre ?? ''))
+                                                : 'Grupo Estable';
+                                        @endphp
+                                        <tr>
+                                            <td><strong>{{ $nomArea }}</strong></td>
+                                            <td>{{ $nomSec }}</td>
+                                            <td>{{ $cDoc->docente?->nombre_completo ?? '—' }}</td>
+                                            <td style="text-align: center">
+                                                <div class="d-flex justify-content-center gap-1 flex-wrap">
+                                                    @foreach ($lapsos as $lap)
+                                                        <a href="{{ route('admin.reportes_notas.planilla_docente', [$cDoc, $lap]) }}"
+                                                            target="_blank" class="btn btn-sm btn-outline-danger">
+                                                            <i class="fas fa-file-pdf me-1"></i> L{{ $lap->numero }}
+                                                        </a>
+                                                    @endforeach
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            @endif
         @endif
     </div>
 @stop
