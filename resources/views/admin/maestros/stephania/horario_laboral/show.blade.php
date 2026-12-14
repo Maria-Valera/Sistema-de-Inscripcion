@@ -60,8 +60,9 @@
     $nombre = trim(($persona?->primer_nombre ?? '') . ' ' . ($persona?->primer_apellido ?? ''));
     $cedula = $persona?->cedula_formateada ?? 'S/D';
     $jornada = $personal->tipo_jornada ?: 'completa';
+    $rangoParcial = $jornada === 'parcial' ? $personal->rangoParcial($maxBloques ?? 8) : null;
     $jornadaTexto = match ($jornada) {
-        'parcial'  => 'Jornada Parcial' . ($personal->bloques_por_dia ? " ({$personal->bloques_por_dia} bloques/día)" : ''),
+        'parcial'  => "Jornada Parcial · B{$rangoParcial['inicio']}–B{$rangoParcial['fin']}",
         'rotativa' => 'Jornada Rotativa',
         default    => 'Jornada Completa',
     };
@@ -85,16 +86,15 @@
                         @if($anio)
                             &bull; Año {{ $anio->inicio_anio_escolar->format('Y') }} - {{ $anio->cierre_anio_escolar->format('Y') }}
                         @endif
+                        &bull; {{ ($origen ?? '') === 'personalizado' ? 'Horario generado' : 'Sin horario generado' }}
                     </p>
                 </div>
             </div>
             <div class="d-flex align-items-center gap-2 flex-wrap">
-                @can('horario_laboral.gestionar')
-                    <button type="button" class="btn-hero-white" data-bs-toggle="modal" data-bs-target="#modalHorarioCompletoPersona" onclick="if(window.jQuery && !window.bootstrap) jQuery('#modalHorarioCompletoPersona').modal('show');">
-                        <i class="fas fa-calendar-check"></i>
-                        <span>Asignar Horario Completo a esta persona</span>
-                    </button>
-                @endcan
+                <a href="{{ route('admin.horario-laboral.pdf.individual', $personal->id) }}" target="_blank" class="btn-hero-white">
+                    <i class="fas fa-file-pdf"></i>
+                    <span>Descargar PDF</span>
+                </a>
                 <a href="{{ route('admin.horario-laboral.index') }}" class="btn-hero-white">
                     <i class="fas fa-arrow-left"></i>
                     <span>Volver al Listado</span>
@@ -120,12 +120,37 @@
             </div>
         @endif
 
+        @if($jornada === 'rotativa')
+            <div class="alert alert-info shadow-sm mb-3 py-2 px-3 d-flex align-items-center gap-2" role="alert" style="border-radius: 10px;">
+                <i class="fas fa-sync-alt"></i>
+                <span><strong>Rotativa:</strong> asignar manualmente bloque a bloque.</span>
+            </div>
+        @endif
+
+        @if(($origen ?? '') === 'default')
+            <div class="alert alert-secondary shadow-sm mb-3 py-2 px-3 d-flex align-items-center gap-2" role="alert" style="border-radius: 10px;">
+                <i class="fas fa-info-circle"></i>
+                <span>Sin generar &mdash; se muestra la plantilla como referencia.</span>
+            </div>
+        @endif
+
         <div class="card-modern shadow-sm">
             <div class="card-header-modern d-flex align-items-center justify-content-between flex-wrap gap-2" style="background-color: #F8FAFC; border-bottom: 1px solid #E2E8F0; padding: 1.15rem 1.5rem;">
                 <div>
                     <h3 class="fw-bold mb-0" style="font-size: 1.05rem; color: #1E293B;">Cuadrícula Semanal de Horario Laboral</h3>
                     <p class="text-muted mb-0" style="font-size: 0.85rem;">
                         Haz clic en un bloque vacío (+) para asignar o en un bloque ocupado para ver detalles y liberar.
+                        @if(($origen ?? '') === 'personalizado')
+                            @can('horario_laboral.gestionar')
+                                <button type="button"
+                                    class="btn btn-link btn-sm p-0 ms-2 align-baseline text-decoration-underline text-secondary"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#modalRestablecerHorario"
+                                    onclick="if(window.jQuery && !window.bootstrap) jQuery('#modalRestablecerHorario').modal('show');">
+                                    Restablecer al horario tipo
+                                </button>
+                            @endcan
+                        @endif
                     </p>
                 </div>
                 <span class="badge rounded-pill px-3 py-2" style="background-color: #EFF6FF; color: #1E3A8A; border: 1px solid #BFDBFE; font-weight: 600;">
@@ -164,18 +189,20 @@
                                             @endphp
                                             <td class="p-2" style="min-width: 150px;">
                                                 @if($asig)
+                                                    @php $esReferencia = ($origen ?? '') === 'default'; @endphp
                                                     <div class="celda-laboral-ocupada"
+                                                         @if($esReferencia) style="background-color: #F1F5F9; border-color: #CBD5E1; color: #64748B;" @endif
                                                          onclick="abrirModalDetalle(this)"
                                                          data-id="{{ $asig->id }}"
                                                          data-dia="{{ $diaEnum->label() }}"
                                                          data-bloque="Bloque {{ $numBloque }} ({{ $infoBloque['inicio'] }} - {{ $infoBloque['fin'] }})"
                                                          data-turno="{{ $asig->turno ? ucfirst($asig->turno) : 'Sin turno definido' }}"
                                                          data-liberar-url="{{ route('admin.horario-laboral.liberar', $asig->id) }}">
-                                                        <span class="badge rounded-pill" style="background-color: #4A6FC1; color: #FFFFFF; font-size: 0.68rem;">
+                                                        <span class="badge rounded-pill" style="background-color: {{ $esReferencia ? '#94A3B8' : '#4A6FC1' }}; color: #FFFFFF; font-size: 0.68rem;">
                                                             {{ $asig->turno ? ucfirst($asig->turno) : 'Asignado' }}
                                                         </span>
-                                                        <span class="celda-laboral-resp">
-                                                            Jornada laboral
+                                                        <span class="celda-laboral-resp" @if($esReferencia) style="color: #64748B;" @endif>
+                                                            {{ $esReferencia ? 'Referencia' : 'Jornada laboral' }}
                                                         </span>
                                                     </div>
                                                 @else
@@ -240,44 +267,6 @@
             </div>
         </div>
 
-        {{-- Modal Horario Completo Individual --}}
-        <div class="modal fade" id="modalHorarioCompletoPersona" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content border-0 shadow" style="border-radius: 14px;">
-                    <div class="modal-header bg-light border-bottom">
-                        <h5 class="modal-title fw-bold" style="color: #1E293B;">
-                            <i class="fas fa-calendar-check text-primary me-2"></i>Asignar Horario Completo
-                        </h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-                    </div>
-                    <form method="POST" action="{{ route('admin.horario-laboral.asignar-completo') }}">
-                        @csrf
-                        <input type="hidden" name="personal_id" value="{{ $personal->id }}">
-                        <div class="modal-body p-4">
-                            <div class="alert alert-light border small mb-3">
-                                Se asignarán todos los bloques de <strong>Lunes a Viernes</strong> a <strong>{{ $nombre }}</strong> (omitiendo los bloques ya ocupados).
-                            </div>
-                            <div class="mb-0">
-                                <label for="completo_turno" class="form-label fw-semibold small text-secondary">Turno (opcional)</label>
-                                <select name="turno" id="completo_turno" class="form-select">
-                                    <option value="">Sin turno específico</option>
-                                    <option value="mañana">Mañana</option>
-                                    <option value="tarde">Tarde</option>
-                                    <option value="noche">Noche</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="modal-footer bg-light border-top">
-                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                            <button type="submit" class="btn btn-primary" style="background-color: #4A6FC1; border-color: #4A6FC1;">
-                                <i class="fas fa-check-double me-1"></i> Confirmar
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-
         {{-- Modal Detalle / Liberar Bloque --}}
         <div class="modal fade" id="modalDetalleBloque" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
@@ -298,11 +287,43 @@
                         <form id="formLiberarBloque" method="POST" action="">
                             @csrf
                             @method('DELETE')
+                            <input type="hidden" name="personal_id" value="{{ $personal->id }}">
                             <button type="submit" class="btn btn-danger">
                                 <i class="fas fa-trash-alt me-1"></i> Liberar Bloque
                             </button>
                         </form>
                     </div>
+                </div>
+            </div>
+        </div>
+        {{-- Modal Confirmar Restablecer al Horario Tipo --}}
+        <div class="modal fade" id="modalRestablecerHorario" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content border-0 shadow" style="border-radius: 14px;">
+                    <div class="modal-header bg-light border-bottom">
+                        <h5 class="modal-title fw-bold" style="color: #1E293B;">
+                            <i class="fas fa-undo-alt text-primary me-2"></i>Restablecer al horario tipo
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <form method="POST" action="{{ route('admin.horario-laboral.restablecer', $personal->id) }}">
+                        @csrf
+                        <div class="modal-body p-4">
+                            <p class="mb-2 text-dark">
+                                ¿Restablecer el horario de <strong>{{ $nombre !== '' ? $nombre : 'esta persona' }}</strong> al horario tipo?
+                            </p>
+                            <div class="alert alert-light border text-muted small mb-0">
+                                <i class="fas fa-info-circle text-primary me-1"></i>
+                                Se reemplazarán los ajustes propios por la plantilla del tipo <strong>{{ ucfirst($personal->tipo) }}</strong>.
+                            </div>
+                        </div>
+                        <div class="modal-footer bg-light border-top">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn btn-primary" style="background-color: #4A6FC1; border-color: #4A6FC1;">
+                                <i class="fas fa-check me-1"></i> Sí, restablecer
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </div>
         </div>

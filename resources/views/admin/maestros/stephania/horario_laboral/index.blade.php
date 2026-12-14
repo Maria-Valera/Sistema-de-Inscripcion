@@ -28,13 +28,9 @@
             </div>
             @can('horario_laboral.gestionar')
                 <div class="d-flex align-items-center flex-wrap gap-2">
-                    <button type="button" class="btn-hero-white" data-bs-toggle="modal" data-bs-target="#modalRegistrarPersonal" onclick="if(window.jQuery && !window.bootstrap) jQuery('#modalRegistrarPersonal').modal('show');">
-                        <i class="fas fa-user-plus"></i>
-                        <span>Registrar Personal</span>
-                    </button>
-                    <button type="button" class="btn-hero-white" data-bs-toggle="modal" data-bs-target="#modalHorarioCompletoMasivo" onclick="if(window.jQuery && !window.bootstrap) jQuery('#modalHorarioCompletoMasivo').modal('show');">
-                        <i class="fas fa-calendar-check"></i>
-                        <span>Asignar Horario Completo</span>
+                    <button type="button" class="btn-hero-white" data-bs-toggle="modal" data-bs-target="#modalGenerarHorarios" onclick="if(window.jQuery && !window.bootstrap) jQuery('#modalGenerarHorarios').modal('show');">
+                        <i class="fas fa-magic"></i>
+                        <span>Generar horarios del personal</span>
                     </button>
                 </div>
             @endcan
@@ -60,136 +56,184 @@
             </div>
         @endif
 
-        {{-- Filtros --}}
-        <div class="card-modern shadow-sm mb-4">
-            <div class="p-3 p-md-4">
-                <form method="GET" action="{{ route('admin.horario-laboral.index') }}" class="row g-3 align-items-end">
-                    <div class="col-12 col-md-4">
-                        <label class="form-label fw-semibold small text-muted" for="buscar">Buscar personal</label>
-                        <input type="text" id="buscar" name="buscar" value="{{ $buscar }}" class="form-control" placeholder="Nombre, apellido o cédula...">
-                    </div>
-                    <div class="col-12 col-md-3">
-                        <label class="form-label fw-semibold small text-muted" for="tipo">Tipo de personal</label>
-                        <select id="tipo" name="tipo" class="form-select select-modern w-100">
-                            <option value="">Todos los tipos</option>
-                            <option value="administrativo" {{ $tipo === 'administrativo' ? 'selected' : '' }}>Administrativo</option>
-                            <option value="obrero" {{ $tipo === 'obrero' ? 'selected' : '' }}>Obrero</option>
-                        </select>
-                    </div>
-                    <div class="col-12 col-md-3">
-                        <div class="form-check mb-2">
-                            <input class="form-check-input" type="checkbox" id="solo_asignados" name="solo_asignados" value="1" {{ $soloAsignados ? 'checked' : '' }}>
-                            <label class="form-check-label small fw-semibold text-secondary" for="solo_asignados">
-                                Solo con bloques asignados
-                            </label>
-                        </div>
-                    </div>
-                    <div class="col-12 col-md-2 d-flex gap-2">
-                        <button type="submit" class="btn btn-primary w-100" style="background-color: #4A6FC1; border-color: #4A6FC1; border-radius: 8px; font-weight: 600;">
-                            <i class="fas fa-search me-1"></i> Filtrar
-                        </button>
-                        @if($buscar !== '' || $tipo !== '' || $soloAsignados)
-                            <a href="{{ route('admin.horario-laboral.index') }}" class="btn btn-outline-secondary" style="border-radius: 8px;" title="Limpiar filtros">
-                                <i class="fas fa-times"></i>
-                            </a>
-                        @endif
-                    </div>
-                </form>
-            </div>
-        </div>
+        @php
+            $activeFiltersCount = $tipo !== '' ? 1 : 0;
+            $personalFilterFields = [
+                [
+                    'name'        => 'tipo',
+                    'label'       => 'Tipo de personal',
+                    'icon'        => 'fas fa-user-tag',
+                    'placeholder' => 'Todos los tipos',
+                    'value'       => $tipo,
+                    'options'     => [
+                        ['value' => 'administrativo', 'label' => 'Administrativo'],
+                        ['value' => 'obrero', 'label' => 'Obrero'],
+                    ],
+                ],
+            ];
 
-        {{-- Tabla de Personal --}}
-        <div class="card-modern shadow-sm">
-            <div class="card-header-modern d-flex align-items-center justify-content-between" style="background-color: #F8FAFC; border-bottom: 1px solid #E2E8F0; padding: 1.15rem 1.5rem;">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="icon-wrapper" style="background: white; border: 1px solid #E2E8F0; border-radius: 8px; padding: 10px; color: #4A6FC1;">
-                        <i class="fas fa-list"></i>
-                    </div>
-                    <div>
-                        <h3 class="fw-bold mb-0" style="font-size: 1.05rem; color: #1E293B;">Listado de Personal</h3>
-                        <p class="text-muted mb-0" style="font-size: 0.85rem;">{{ $personales->total() }} registros encontrados</p>
-                    </div>
-                </div>
-            </div>
+            $activeChips = [];
+            if ($buscar !== '') {
+                $activeChips[] = ['name' => 'buscar', 'label' => 'Búsqueda: ' . $buscar];
+            }
+            if ($tipo !== '') {
+                $activeChips[] = ['name' => 'tipo', 'label' => 'Tipo: ' . ucfirst($tipo)];
+            }
+        @endphp
 
-            <div class="table-responsive">
-                <table class="table table-hover align-middle mb-0">
-                    <thead style="background-color: #F8FAFC; border-bottom: 1px solid #E2E8F0;">
-                        <tr>
-                            <th class="text-center py-3 text-muted fw-semibold" style="width: 60px;">#</th>
-                            <th class="py-3 text-muted fw-semibold">Personal</th>
-                            <th class="py-3 text-center text-muted fw-semibold">Tipo</th>
-                            <th class="py-3 text-center text-muted fw-semibold">Jornada</th>
-                            <th class="py-3 text-center text-muted fw-semibold">Bloques Asignados</th>
-                            <th class="py-3 text-center text-muted fw-semibold" style="width: 190px;">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @forelse($personales as $idx => $item)
-                            @php
-                                $persona = $item->persona;
-                                $nombre = trim(($persona?->primer_nombre ?? '') . ' ' . ($persona?->primer_apellido ?? ''));
-                                $cedula = $persona?->cedula_formateada ?? 'S/D';
-                                $esAdmin = $item->tipo === 'administrativo';
-                                $jornada = $item->tipo_jornada ?: 'completa';
-                                $jornadaBadge = match ($jornada) {
-                                    'parcial'  => ['bg' => '#FEF3C7', 'color' => '#92400E', 'border' => '#FDE68A', 'label' => 'Parcial' . ($item->bloques_por_dia ? " ({$item->bloques_por_dia}/día)" : '')],
-                                    'rotativa' => ['bg' => '#DBEAFE', 'color' => '#1E40AF', 'border' => '#BFDBFE', 'label' => 'Rotativa'],
-                                    default    => ['bg' => '#DCFCE7', 'color' => '#166534', 'border' => '#BBF7D0', 'label' => 'Completa'],
-                                };
-                            @endphp
-                            <tr>
-                                <td class="text-center text-muted fw-semibold">
-                                    {{ $personales->firstItem() + $idx }}
-                                </td>
-                                <td>
-                                    <div class="fw-bold" style="color: #1E293B;">{{ $nombre !== '' ? $nombre : 'Sin nombre' }}</div>
-                                    <div class="small text-muted">
-                                        {{ $cedula }}
-                                        @if(!empty($item->cargo))
-                                            &bull; <span class="fw-semibold text-secondary">{{ $item->cargo }}</span>
-                                        @endif
-                                    </div>
-                                </td>
-                                <td class="text-center">
-                                    <span class="badge rounded-pill px-3 py-2" style="background-color: {{ $esAdmin ? '#EFF6FF' : '#F1F5F9' }}; color: {{ $esAdmin ? '#1E3A8A' : '#334155' }}; border: 1px solid {{ $esAdmin ? '#BFDBFE' : '#CBD5E1' }}; font-weight: 600;">
-                                        {{ ucfirst($item->tipo) }}
-                                    </span>
-                                </td>
-                                <td class="text-center">
-                                    <span class="badge rounded-pill px-3 py-2" style="background-color: {{ $jornadaBadge['bg'] }}; color: {{ $jornadaBadge['color'] }}; border: 1px solid {{ $jornadaBadge['border'] }}; font-weight: 600;">
-                                        {{ $jornadaBadge['label'] }}
-                                    </span>
-                                </td>
-                                <td class="text-center">
-                                    <span class="badge rounded-pill px-3 py-2 {{ $item->bloques_count > 0 ? 'bg-success bg-opacity-10 text-success border border-success' : 'bg-secondary bg-opacity-10 text-secondary border border-secondary' }}">
-                                        {{ $item->bloques_count }} {{ $item->bloques_count === 1 ? 'bloque' : 'bloques' }}
-                                    </span>
-                                </td>
-                                <td class="text-center">
-                                    <a href="{{ route('admin.horario-laboral.show', $item->id) }}" class="btn btn-sm btn-outline-primary" style="border-radius: 8px; font-weight: 600;">
-                                        <i class="fas fa-calendar-alt me-1"></i> Ver / Asignar
-                                    </a>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="6" class="text-center py-5 text-muted">
-                                    <i class="fas fa-user-clock fa-2x mb-2 opacity-50"></i>
-                                    <p class="mb-0">No se encontró personal activo con los filtros seleccionados.</p>
-                                </td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
+        <x-ui.filter-panel
+            id="personalFilterPanel"
+            title="Filtros de Personal"
+            :action="route('admin.horario-laboral.index')"
+            external-search-selector="#personalQuickSearch"
+            :filters="$personalFilterFields"
+            results-target="#personalResultadosWrapper"
+        />
 
-            @if($personales->hasPages())
-                <div class="p-3 border-top bg-white">
-                    {{ $personales->links() }}
+        <div data-filter-sync-id="personalActiveChips">
+            @if(!empty($activeChips))
+                <div class="d-flex align-items-center flex-wrap gap-2 mb-3">
+                    <span class="text-muted fw-semibold" style="font-size: 0.82rem;">Filtros aplicados:</span>
+                    @foreach($activeChips as $chip)
+                        <span class="filter-chip-saas">
+                            <span>{{ $chip['label'] }}</span>
+                            <button type="button"
+                                class="filter-chip-remove"
+                                data-panel-id="personalFilterPanel"
+                                data-quick-remove-filter="{{ $chip['name'] }}"
+                                aria-label="Quitar {{ $chip['label'] }}">
+                                &times;
+                            </button>
+                        </span>
+                    @endforeach
+                    <button type="button"
+                        class="btn-clear-chips ms-1"
+                        data-panel-id="personalFilterPanel"
+                        data-quick-remove-filter="__all__">
+                        Limpiar todo
+                    </button>
                 </div>
             @endif
         </div>
+
+        {{-- Tabla de Personal --}}
+        <x-ui.data-table
+            title="Listado de Personal"
+            :subtitle="$personales->total() . ' registros encontrados'"
+            sync-count-id="personalTotalCount"
+            icon="fas fa-list"
+            search-id="personalQuickSearch"
+            search-name="buscar"
+            :search-value="$buscar"
+            search-placeholder="Nombre, apellido o cédula..."
+            results-wrapper-id="personalResultadosWrapper"
+        >
+            <x-slot:headerActions>
+                <x-ui.filter-bar target="personalFilterPanel" label="Filtrar" :active-count="$activeFiltersCount" />
+                @can('horario_laboral.gestionar')
+                    <button type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" style="border-radius: 8px; font-weight: 600;" data-bs-toggle="modal" data-bs-target="#modalRegistrarPersonal" onclick="if(window.jQuery && !window.bootstrap) jQuery('#modalRegistrarPersonal').modal('show');">
+                        <i class="fas fa-user-plus"></i>
+                        <span>Registrar Personal</span>
+                    </button>
+                @endcan
+                <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" style="border-radius: 8px; font-weight: 600;" data-bs-toggle="modal" data-bs-target="#modalReportePdfLaboral" onclick="if(window.jQuery && !window.bootstrap) jQuery('#modalReportePdfLaboral').modal('show');">
+                    <i class="fas fa-file-pdf"></i>
+                    <span>Reporte PDF</span>
+                </button>
+            </x-slot:headerActions>
+
+            <x-slot:thead>
+                <tr>
+                    <th class="text-center" style="width: 60px;">#</th>
+                    <th class="text-start">Personal</th>
+                    <th class="text-center">Tipo</th>
+                    <th class="text-center">Jornada</th>
+                    <th class="text-center">Bloques Asignados</th>
+                    <th class="text-center" style="width: 190px;">Acciones</th>
+                </tr>
+            </x-slot:thead>
+
+            @forelse($personales as $idx => $item)
+                @php
+                    $persona = $item->persona;
+                    $nombre = trim(($persona?->primer_nombre ?? '') . ' ' . ($persona?->primer_apellido ?? ''));
+                    $cedula = $persona?->cedula_formateada ?? 'S/D';
+                    $esAdmin = $item->tipo === 'administrativo';
+                    $jornada = $item->tipo_jornada ?: 'completa';
+                    $rangoParcial = $jornada === 'parcial' ? $item->rangoParcial($maxBloques ?? 8) : null;
+                    $jornadaBadge = match ($jornada) {
+                        'parcial'  => ['bg' => '#FEF3C7', 'color' => '#92400E', 'border' => '#FDE68A', 'label' => "Parcial · B{$rangoParcial['inicio']}–B{$rangoParcial['fin']}"],
+                        'rotativa' => ['bg' => '#DBEAFE', 'color' => '#1E40AF', 'border' => '#BFDBFE', 'label' => 'Rotativa'],
+                        default    => ['bg' => '#DCFCE7', 'color' => '#166534', 'border' => '#BBF7D0', 'label' => 'Completa'],
+                    };
+                @endphp
+                <tr>
+                    <td class="text-center text-muted fw-semibold">
+                        {{ $personales->firstItem() + $idx }}
+                    </td>
+                    <td class="text-start">
+                        <div class="fw-bold" style="color: #1E293B;">
+                            {{ $nombre !== '' ? $nombre : 'Sin nombre' }}
+                            @if(isset($modificadosIds) && $modificadosIds->has($item->id))
+                                <span class="text-primary fw-normal small ms-1">&bull; Horario modificado</span>
+                            @elseif(isset($overridesIds) && $overridesIds->has($item->id))
+                                <span class="text-muted fw-normal small ms-1">&bull; Generado</span>
+                            @elseif($jornada === 'rotativa')
+                                <span class="text-muted fw-normal small ms-1">&bull; Pendiente por rotativa</span>
+                            @else
+                                <span class="text-muted fw-normal small ms-1">&bull; Sin generar</span>
+                            @endif
+                        </div>
+                        <div class="small text-muted">
+                            {{ $cedula }}
+                            @if(!empty($item->cargo))
+                                &bull; <span class="fw-semibold text-secondary">{{ $item->cargo }}</span>
+                            @endif
+                        </div>
+                    </td>
+                    <td class="text-center">
+                        <span class="badge rounded-pill px-3 py-2" style="background-color: {{ $esAdmin ? '#EFF6FF' : '#F1F5F9' }}; color: {{ $esAdmin ? '#1E3A8A' : '#334155' }}; border: 1px solid {{ $esAdmin ? '#BFDBFE' : '#CBD5E1' }}; font-weight: 600;">
+                            {{ ucfirst($item->tipo) }}
+                        </span>
+                    </td>
+                    <td class="text-center">
+                        <span class="badge rounded-pill px-3 py-2" style="background-color: {{ $jornadaBadge['bg'] }}; color: {{ $jornadaBadge['color'] }}; border: 1px solid {{ $jornadaBadge['border'] }}; font-weight: 600;">
+                            {{ $jornadaBadge['label'] }}
+                        </span>
+                    </td>
+                    <td class="text-center">
+                        <span class="badge rounded-pill px-3 py-2 {{ $item->bloques_count > 0 ? 'bg-success bg-opacity-10 text-success border border-success' : 'bg-secondary bg-opacity-10 text-secondary border border-secondary' }}">
+                            {{ $item->bloques_count }} {{ $item->bloques_count === 1 ? 'bloque' : 'bloques' }}
+                        </span>
+                    </td>
+                    <td class="text-center">
+                        <div class="d-inline-flex align-items-center gap-1">
+                            <a href="{{ route('admin.horario-laboral.show', $item->id) }}" class="btn btn-sm btn-outline-primary" style="border-radius: 8px;" title="Ver / Asignar" aria-label="Ver / Asignar">
+                                <i class="fas fa-calendar-alt"></i>
+                            </a>
+                            @if(isset($modificadosIds) && $modificadosIds->has($item->id))
+                                <a href="{{ route('admin.horario-laboral.pdf.individual', $item->id) }}" target="_blank" class="btn btn-sm btn-outline-danger" style="border-radius: 8px;" title="Descargar PDF individual (horario modificado)">
+                                    <i class="fas fa-file-pdf"></i>
+                                </a>
+                            @endif
+                        </div>
+                    </td>
+                </tr>
+            @empty
+                <tr class="row-empty">
+                    <td colspan="6" class="text-center py-5 text-muted">
+                        <i class="fas fa-user-clock fa-2x mb-2 opacity-50"></i>
+                        <p class="mb-0">No se encontró personal activo con los filtros seleccionados.</p>
+                    </td>
+                </tr>
+            @endforelse
+        </x-ui.data-table>
+
+        @if($personales->hasPages())
+            <div class="mt-3 d-flex justify-content-end">
+                {{ $personales->links() }}
+            </div>
+        @endif
     </div>
 
     @can('horario_laboral.gestionar')
@@ -208,45 +252,59 @@
                         <div class="modal-body p-4">
                             <div class="row g-3">
                                 <div class="col-4">
-                                    <label class="form-label fw-semibold small text-secondary" for="reg_tipo_doc">Doc.</label>
-                                    <select name="tipo_documento_id" id="reg_tipo_doc" class="form-select" required>
+                                    <label class="form-label-modern" for="reg_tipo_doc">
+                                        <i class="fas fa-id-card text-primary me-1"></i> Doc.
+                                    </label>
+                                    <select name="tipo_documento_id" id="reg_tipo_doc" class="form-select select-modern w-100" required>
                                         @foreach($tiposDocumento as $td)
                                             <option value="{{ $td->id }}">{{ $td->nombre }}</option>
                                         @endforeach
                                     </select>
                                 </div>
                                 <div class="col-8">
-                                    <label class="form-label fw-semibold small text-secondary" for="reg_cedula">Cédula</label>
+                                    <label class="form-label-modern" for="reg_cedula">
+                                        <i class="fas fa-hashtag text-primary me-1"></i> Cédula
+                                    </label>
                                     <div class="input-group">
-                                        <input type="text" name="numero_documento" id="reg_cedula" class="form-control" placeholder="Ej. 21000048" required>
-                                        <button type="button" id="btnBuscarCedulaPersonal" class="btn btn-outline-primary" title="Buscar persona existente">
+                                        <input type="text" name="numero_documento" id="reg_cedula" class="form-control form-control-modern" maxlength="8" inputmode="numeric" pattern="[0-9]{1,8}" placeholder="Ej. 21000048" required>
+                                        <button type="button" id="btnBuscarCedulaPersonal" class="btn btn-outline-primary" style="border-radius: 0 10px 10px 0;" title="Buscar persona existente">
                                             <i class="fas fa-search"></i>
                                         </button>
                                     </div>
                                     <small id="reg_persona_estado" class="text-muted d-block mt-1"></small>
                                 </div>
                                 <div class="col-6">
-                                    <label class="form-label fw-semibold small text-secondary" for="reg_nombre">Nombre</label>
-                                    <input type="text" name="primer_nombre" id="reg_nombre" class="form-control" maxlength="50">
+                                    <label class="form-label-modern" for="reg_nombre">
+                                        <i class="fas fa-user text-primary me-1"></i> Nombre
+                                    </label>
+                                    <input type="text" name="primer_nombre" id="reg_nombre" class="form-control form-control-modern" maxlength="50" placeholder="Ej. María">
                                 </div>
                                 <div class="col-6">
-                                    <label class="form-label fw-semibold small text-secondary" for="reg_apellido">Apellido</label>
-                                    <input type="text" name="primer_apellido" id="reg_apellido" class="form-control" maxlength="50">
+                                    <label class="form-label-modern" for="reg_apellido">
+                                        <i class="fas fa-user text-primary me-1"></i> Apellido
+                                    </label>
+                                    <input type="text" name="primer_apellido" id="reg_apellido" class="form-control form-control-modern" maxlength="50" placeholder="Ej. Pérez">
                                 </div>
                                 <div class="col-6">
-                                    <label class="form-label fw-semibold small text-secondary" for="reg_telefono">Teléfono (opcional)</label>
-                                    <input type="text" name="telefono" id="reg_telefono" class="form-control" maxlength="20">
+                                    <label class="form-label-modern" for="reg_telefono">
+                                        <i class="fas fa-phone text-primary me-1"></i> Teléfono (opcional)
+                                    </label>
+                                    <input type="text" name="telefono" id="reg_telefono" class="form-control form-control-modern" maxlength="20" placeholder="Ej. 04141234567">
                                 </div>
                                 <div class="col-6">
-                                    <label class="form-label fw-semibold small text-secondary" for="reg_tipo">Tipo</label>
-                                    <select name="tipo" id="reg_tipo" class="form-select" required>
+                                    <label class="form-label-modern" for="reg_tipo">
+                                        <i class="fas fa-user-tag text-primary me-1"></i> Tipo
+                                    </label>
+                                    <select name="tipo" id="reg_tipo" class="form-select select-modern w-100" required>
                                         <option value="administrativo">Administrativo</option>
                                         <option value="obrero">Obrero</option>
                                     </select>
                                 </div>
                                 <div class="col-6">
-                                    <label class="form-label fw-semibold small text-secondary" for="reg_cargo">Cargo (opcional)</label>
-                                    <select name="cargo" id="reg_cargo" class="form-select">
+                                    <label class="form-label-modern" for="reg_cargo">
+                                        <i class="fas fa-briefcase text-primary me-1"></i> Cargo (opcional)
+                                    </label>
+                                    <select name="cargo" id="reg_cargo" class="form-select select-modern w-100">
                                         <option value="">Sin cargo específico</option>
                                         @foreach(\App\Models\Personal::CARGOS as $cargoOpt)
                                             <option value="{{ $cargoOpt }}">{{ $cargoOpt }}</option>
@@ -254,16 +312,31 @@
                                     </select>
                                 </div>
                                 <div class="col-6">
-                                    <label class="form-label fw-semibold small text-secondary" for="reg_jornada">Tipo de jornada</label>
-                                    <select name="tipo_jornada" id="reg_jornada" class="form-select" required>
+                                    <label class="form-label-modern" for="reg_jornada">
+                                        <i class="fas fa-clock text-primary me-1"></i> Tipo de jornada
+                                    </label>
+                                    <select name="tipo_jornada" id="reg_jornada" class="form-select select-modern w-100" required>
                                         <option value="completa">Completa</option>
                                         <option value="parcial">Parcial</option>
                                         <option value="rotativa">Rotativa</option>
                                     </select>
                                 </div>
                                 <div class="col-6 d-none" id="grupo_bloques_por_dia">
-                                    <label class="form-label fw-semibold small text-secondary" for="reg_bloques_dia">Bloques por día</label>
-                                    <input type="number" name="bloques_por_dia" id="reg_bloques_dia" class="form-control" min="1" max="20" placeholder="Ej. 4">
+                                    <label class="form-label-modern" for="reg_bloques_dia">
+                                        <i class="fas fa-layer-group text-primary me-1"></i> Bloques por día
+                                    </label>
+                                    <input type="number" name="bloques_por_dia" id="reg_bloques_dia" class="form-control form-control-modern" min="1" max="20" placeholder="Ej. 4">
+                                </div>
+                                <div class="col-6 d-none" id="grupo_bloque_inicio">
+                                    <label class="form-label-modern" for="reg_bloque_inicio">
+                                        <i class="fas fa-hourglass-start text-primary me-1"></i> Bloque de inicio
+                                    </label>
+                                    <select name="bloque_inicio" id="reg_bloque_inicio" class="form-select select-modern w-100">
+                                        <option value="">Bloque 1 (por defecto)</option>
+                                        @foreach(($bloquesConfig ?? collect()) as $numB => $infoB)
+                                            <option value="{{ $numB }}">Bloque {{ $numB }} ({{ $infoB['inicio'] }} - {{ $infoB['fin'] }})</option>
+                                        @endforeach
+                                    </select>
                                 </div>
                             </div>
                         </div>
@@ -278,52 +351,43 @@
             </div>
         </div>
 
-        {{-- Modal Asignar Horario Completo (Masivo) --}}
-        <div class="modal fade" id="modalHorarioCompletoMasivo" tabindex="-1" aria-hidden="true">
+        {{-- Modal Generar Horarios del Personal --}}
+        <div class="modal fade" id="modalGenerarHorarios" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content border-0 shadow" style="border-radius: 14px;">
                     <div class="modal-header bg-light border-bottom">
                         <h5 class="modal-title fw-bold" style="color: #1E293B;">
-                            <i class="fas fa-calendar-check text-primary me-2"></i>Asignar Horario Completo
+                            <i class="fas fa-magic text-primary me-2"></i>Generar horarios del personal
                         </h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                     </div>
-                    <form method="POST" action="{{ route('admin.horario-laboral.asignar-completo') }}">
+                    <form method="POST" action="{{ route('admin.horario-laboral.generar') }}">
                         @csrf
                         <div class="modal-body p-4">
-                            <div class="alert alert-light border small mb-3">
-                                Se asignarán todos los bloques configurados de <strong>Lunes a Viernes</strong>. Los bloques que ya existan serán omitidos sin sobrescribir.
-                            </div>
                             <div class="mb-3">
-                                <label class="form-label fw-semibold small text-secondary" for="masivo_tipo">Aplicar a</label>
-                                <select name="tipo" id="masivo_tipo" class="form-select">
-                                    <option value="">Todo el personal activo (Administrativo y Obrero)</option>
-                                    <option value="administrativo">Solo personal Administrativo</option>
-                                    <option value="obrero">Solo personal Obrero</option>
-                                </select>
+                                <label class="form-label fw-semibold small text-secondary d-block">Modo de generación</label>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="radio" name="modo" id="modo_faltantes" value="faltantes" checked>
+                                    <label class="form-check-label fw-semibold text-dark" for="modo_faltantes">
+                                        Solo personas sin horario (recomendado)
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="modo" id="modo_sobrescribir" value="sobrescribir">
+                                    <label class="form-check-label fw-semibold text-dark" for="modo_sobrescribir">
+                                        Sobrescribir todos
+                                    </label>
+                                </div>
                             </div>
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold small text-secondary" for="masivo_jornada">Filtrar por jornada (opcional)</label>
-                                <select name="tipo_jornada" id="masivo_jornada" class="form-select">
-                                    <option value="">Todas (excepto rotativa)</option>
-                                    <option value="completa">Solo jornada Completa</option>
-                                    <option value="parcial">Solo jornada Parcial</option>
-                                </select>
-                            </div>
-                            <div class="mb-0">
-                                <label class="form-label fw-semibold small text-secondary" for="masivo_turno">Turno (opcional)</label>
-                                <select name="turno" id="masivo_turno" class="form-select">
-                                    <option value="">Sin turno específico</option>
-                                    <option value="mañana">Mañana</option>
-                                    <option value="tarde">Tarde</option>
-                                    <option value="noche">Noche</option>
-                                </select>
+                            <div class="alert alert-light border text-muted small mb-0">
+                                <i class="fas fa-info-circle text-primary me-1"></i>
+                                Los rotativos se omiten; los parciales se generan con sus bloques por día.
                             </div>
                         </div>
                         <div class="modal-footer bg-light border-top">
                             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
                             <button type="submit" class="btn btn-primary" style="background-color: #4A6FC1; border-color: #4A6FC1;">
-                                <i class="fas fa-check-double me-1"></i> Confirmar Asignación
+                                <i class="fas fa-check me-1"></i> Generar
                             </button>
                         </div>
                     </form>
@@ -331,6 +395,50 @@
             </div>
         </div>
     @endcan
+
+    {{-- Modal Reporte PDF Individual por Filtros --}}
+    <div class="modal fade" id="modalReportePdfLaboral" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow" style="border-radius: 14px;">
+                <div class="modal-header bg-light border-bottom">
+                    <h5 class="modal-title fw-bold" style="color: #1E293B;">
+                        <i class="fas fa-file-pdf text-danger me-2"></i>Generar Reporte PDF de Horario Laboral
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+                <form method="GET" action="{{ route('admin.horario-laboral.pdf.consolidado') }}" target="_blank">
+                    <div class="modal-body p-4">
+                        <div class="mb-3">
+                            <label class="form-label-modern" for="pdf_tipo">
+                                <i class="fas fa-user-tag text-primary me-1"></i> Tipo de personal
+                            </label>
+                            <select name="tipo" id="pdf_tipo" class="form-select select-modern w-100" required>
+                                <option value="administrativo" {{ $tipo === 'administrativo' ? 'selected' : '' }}>Administrativo</option>
+                                <option value="obrero" {{ $tipo === 'obrero' ? 'selected' : '' }}>Obrero</option>
+                            </select>
+                        </div>
+                        <div class="mb-0">
+                            <label class="form-label-modern" for="pdf_jornada">
+                                <i class="fas fa-clock text-primary me-1"></i> Tipo de jornada
+                            </label>
+                            <select name="tipo_jornada" id="pdf_jornada" class="form-select select-modern w-100">
+                                <option value="">Todas las jornadas</option>
+                                <option value="completa">Tiempo Completo</option>
+                                <option value="parcial">Medio Tiempo (Parcial)</option>
+                                <option value="rotativa">Rotativa</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="modal-footer bg-light border-top">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-danger" style="border-radius: 8px; font-weight: 600;">
+                            <i class="fas fa-download me-1"></i> Descargar PDF
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 @stop
 
 @section('js')
@@ -370,18 +478,29 @@
             }
 
             if (btnBuscar) btnBuscar.addEventListener('click', consultarPersona);
-            if (inputCedula) inputCedula.addEventListener('blur', consultarPersona);
+            if (inputCedula) {
+                inputCedula.addEventListener('input', function () {
+                    this.value = this.value.replace(/\D/g, '').slice(0, 8);
+                });
+                inputCedula.addEventListener('blur', consultarPersona);
+            }
 
             const selectJornada = document.getElementById('reg_jornada');
             const grupoBloques = document.getElementById('grupo_bloques_por_dia');
+            const grupoBloqueInicio = document.getElementById('grupo_bloque_inicio');
             const inputBloquesDia = document.getElementById('reg_bloques_dia');
+            const inputBloqueInicio = document.getElementById('reg_bloque_inicio');
 
             function toggleBloquesPorDia() {
                 if (!selectJornada || !grupoBloques || !inputBloquesDia) return;
                 const esParcial = selectJornada.value === 'parcial';
                 grupoBloques.classList.toggle('d-none', !esParcial);
+                if (grupoBloqueInicio) grupoBloqueInicio.classList.toggle('d-none', !esParcial);
                 inputBloquesDia.required = esParcial;
-                if (!esParcial) inputBloquesDia.value = '';
+                if (!esParcial) {
+                    inputBloquesDia.value = '';
+                    if (inputBloqueInicio) inputBloqueInicio.value = '';
+                }
             }
 
             if (selectJornada) {

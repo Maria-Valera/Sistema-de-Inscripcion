@@ -15,6 +15,7 @@ class HorarioLaboral extends Model
     protected $fillable = [
         'anio_escolar_id',
         'personal_id',
+        'tipo_personal',
         'dia',
         'bloque',
         'turno',
@@ -25,6 +26,21 @@ class HorarioLaboral extends Model
         'dia' => 'integer',
         'bloque' => 'integer',
     ];
+
+    public function scopeDefault($query)
+    {
+        return $query->whereNull('personal_id')->whereNotNull('tipo_personal');
+    }
+
+    public function scopeOverride($query)
+    {
+        return $query->whereNotNull('personal_id');
+    }
+
+    public function scopeDelTipo($query, string $tipo)
+    {
+        return $query->where('tipo_personal', $tipo);
+    }
 
     public function anioEscolar(): BelongsTo
     {

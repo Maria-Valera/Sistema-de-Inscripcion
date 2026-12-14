@@ -118,8 +118,14 @@ Route::middleware('permission:horario_laboral.gestionar')->group(function () {
         ->name('horario-laboral.personal.create');
     Route::post('horario-laboral/personal', [HorarioLaboralController::class, 'storePersonal'])
         ->name('horario-laboral.personal.store');
-    Route::post('horario-laboral/asignar-completo', [HorarioLaboralController::class, 'asignarCompleto'])
-        ->name('horario-laboral.asignar-completo');
+    Route::post('horario-laboral/generar', [HorarioLaboralController::class, 'generar'])
+        ->name('horario-laboral.generar');
+    Route::post('horario-laboral/default/{tipo}', [HorarioLaboralController::class, 'guardarDefault'])
+        ->name('horario-laboral.default.guardar');
+    Route::post('horario-laboral/{personal_id}/restablecer', [HorarioLaboralController::class, 'restablecerPersonal'])
+        ->name('horario-laboral.restablecer');
+    Route::post('horario-laboral/{personal_id}/limpiar-override', [HorarioLaboralController::class, 'limpiarOverride'])
+        ->name('horario-laboral.limpiar-override');
     Route::post('horario-laboral/{personal_id}/asignar', [HorarioLaboralController::class, 'asignarBloque'])
         ->name('horario-laboral.asignar');
     Route::delete('horario-laboral/{id}', [HorarioLaboralController::class, 'liberarBloque'])
@@ -128,6 +134,10 @@ Route::middleware('permission:horario_laboral.gestionar')->group(function () {
 Route::middleware('permission:horario_laboral.ver')->group(function () {
     Route::get('horario-laboral', [HorarioLaboralController::class, 'index'])
         ->name('horario-laboral.index');
+    Route::get('horario-laboral/pdf/consolidado', [HorarioLaboralController::class, 'pdfConsolidado'])
+        ->name('horario-laboral.pdf.consolidado');
+    Route::get('horario-laboral/{personal_id}/pdf', [HorarioLaboralController::class, 'pdfIndividual'])
+        ->name('horario-laboral.pdf.individual');
     Route::get('horario-laboral/{personal_id}', [HorarioLaboralController::class, 'show'])
         ->name('horario-laboral.show');
 });

@@ -483,75 +483,6 @@ class HorarioLaboralTS6Test extends TestCase
         $this->assertDatabaseCount('horario_laborals', 1);
     }
 
-    public function test_asignar_completo_a_una_persona_crea_5_por_n_y_no_duplica(): void
-    {
-        $persona = $this->crearPersona('20111011');
-        $personal = Personal::create([
-            'persona_id' => $persona->id,
-            'tipo'       => Personal::TIPO_ADMINISTRATIVO,
-            'status'     => true,
-        ]);
-
-        $usuario = User::factory()->create(['activo' => true]);
-        $usuario->givePermissionTo(['horario_laboral.ver', 'horario_laboral.gestionar']);
-
-        $this->actingAs($usuario)
-            ->post(route('admin.horario-laboral.asignar-completo'), [
-                'personal_id'     => $personal->id,
-                'turno'           => 'mañana',
-                'responsabilidad' => 'Jornada Completa',
-            ])
-            ->assertRedirect();
-
-        // 5 días * 6 bloques = 30
-        $this->assertDatabaseCount('horario_laborals', 30);
-
-        // Segunda ejecución vía JSON no duplica
-        $resp = $this->actingAs($usuario)
-            ->postJson(route('admin.horario-laboral.asignar-completo'), [
-                'personal_id' => $personal->id,
-            ])
-            ->assertStatus(200)
-            ->json();
-
-        $this->assertSame(1, $resp['resumen']['personas_procesadas']);
-        $this->assertSame(0, $resp['resumen']['bloques_creados']);
-        $this->assertSame(30, $resp['resumen']['bloques_omitidos']);
-        $this->assertDatabaseCount('horario_laborals', 30);
-    }
-
-    public function test_asignar_completo_a_todos_omite_existentes(): void
-    {
-        $p1 = Personal::create(['persona_id' => $this->crearPersona('20111012')->id, 'tipo' => Personal::TIPO_ADMINISTRATIVO, 'status' => true]);
-        $p2 = Personal::create(['persona_id' => $this->crearPersona('20111013')->id, 'tipo' => Personal::TIPO_OBRERO, 'status' => true]);
-
-        // Pre-asignar 1 bloque a p1
-        HorarioLaboral::create([
-            'anio_escolar_id' => $this->anioActivo->id,
-            'personal_id'     => $p1->id,
-            'dia'             => 1,
-            'bloque'          => 1,
-            'turno'           => 'mañana',
-            'responsabilidad' => 'Previo',
-        ]);
-
-        $usuario = User::factory()->create(['activo' => true]);
-        $usuario->givePermissionTo(['horario_laboral.ver', 'horario_laboral.gestionar']);
-
-        $resp = $this->actingAs($usuario)
-            ->postJson(route('admin.horario-laboral.asignar-completo'), [
-                'turno'           => 'mañana',
-                'responsabilidad' => 'Jornada General',
-            ])
-            ->assertStatus(200)
-            ->json();
-
-        $this->assertSame(2, $resp['resumen']['personas_procesadas']);
-        $this->assertSame(59, $resp['resumen']['bloques_creados']);
-        $this->assertSame(1, $resp['resumen']['bloques_omitidos']);
-        $this->assertDatabaseCount('horario_laborals', 60);
-    }
-
     public function test_store_personal_crea_persona_y_rechaza_duplicado_tipo(): void
     {
         $usuario = User::factory()->create(['activo' => true]);
@@ -658,66 +589,6 @@ class HorarioLaboralTS6Test extends TestCase
         ]);
     }
 
-    public function test_asignar_completo_con_jornada_parcial_crea_bloques_por_dia_por_5(): void
-    {
-        $personal = Personal::create([
-            'persona_id'      => $this->crearPersona('20111016')->id,
-            'tipo'            => Personal::TIPO_ADMINISTRATIVO,
-            'tipo_jornada'    => Personal::JORNADA_PARCIAL,
-            'bloques_por_dia' => 4,
-            'cargo'           => 'Coordinador',
-            'status'          => true,
-        ]);
-
-        $usuario = User::factory()->create(['activo' => true]);
-        $usuario->givePermissionTo(['horario_laboral.ver', 'horario_laboral.gestionar']);
-
-        $resp = $this->actingAs($usuario)
-            ->postJson(route('admin.horario-laboral.asignar-completo'), [
-                'personal_id' => $personal->id,
-                'turno'       => 'mañana',
-            ])
-            ->assertStatus(200)
-            ->json();
-
-        // 4 bloques/día * 5 días = 20 (no 6 * 5 = 30)
-        $this->assertSame(1, $resp['resumen']['personas_procesadas']);
-        $this->assertSame(20, $resp['resumen']['bloques_creados']);
-        $this->assertDatabaseCount('horario_laborals', 20);
-        $this->assertDatabaseMissing('horario_laborals', [
-            'personal_id' => $personal->id,
-            'bloque'      => 5,
-        ]);
-    }
-
-    public function test_asignar_completo_con_jornada_rotativa_omite_persona_y_reporta(): void
-    {
-        $rotativa = Personal::create([
-            'persona_id'   => $this->crearPersona('20111017')->id,
-            'tipo'         => Personal::TIPO_OBRERO,
-            'tipo_jornada' => Personal::JORNADA_ROTATIVA,
-            'cargo'        => 'Vigilante',
-            'status'       => true,
-        ]);
-
-        $usuario = User::factory()->create(['activo' => true]);
-        $usuario->givePermissionTo(['horario_laboral.ver', 'horario_laboral.gestionar']);
-
-        $resp = $this->actingAs($usuario)
-            ->postJson(route('admin.horario-laboral.asignar-completo'), [
-                'turno' => 'noche',
-            ])
-            ->assertStatus(200)
-            ->json();
-
-        $this->assertSame(0, $resp['resumen']['personas_procesadas']);
-        $this->assertSame(0, $resp['resumen']['bloques_creados']);
-        $this->assertSame(1, $resp['resumen']['personas_omitidas_rotativa']);
-        $this->assertStringContainsString('omitida', $resp['mensaje']);
-        $this->assertDatabaseCount('horario_laborals', 0);
-        $this->assertDatabaseMissing('horario_laborals', ['personal_id' => $rotativa->id]);
-    }
-
     public function test_asignar_bloque_funciona_sin_responsabilidad(): void
     {
         $personal = Personal::create([
@@ -780,5 +651,277 @@ class HorarioLaboralTS6Test extends TestCase
             ->assertStatus(200)
             ->assertSee('V-21000048')
             ->assertDontSee('V-V-');
+    }
+
+    public function test_a_guardar_default_crea_filas_con_personal_id_null_y_tipo_personal(): void
+    {
+        $service = app(HorarioLaboralService::class);
+        $creados = $service->guardarDefault(Personal::TIPO_ADMINISTRATIVO, $this->anioActivo->id, [
+            ['dia' => 1, 'bloque' => 1, 'turno' => 'mañana'],
+            ['dia' => 1, 'bloque' => 2, 'turno' => 'mañana'],
+            ['dia' => 2, 'bloque' => 1, 'turno' => 'tarde'],
+        ]);
+
+        $this->assertSame(3, $creados);
+        $this->assertDatabaseCount('horario_laborals', 3);
+        $this->assertDatabaseHas('horario_laborals', [
+            'anio_escolar_id' => $this->anioActivo->id,
+            'personal_id'     => null,
+            'tipo_personal'   => Personal::TIPO_ADMINISTRATIVO,
+            'dia'             => 1,
+            'bloque'          => 1,
+            'turno'           => 'mañana',
+        ]);
+    }
+
+    public function test_b_matriz_efectiva_de_administrativo_sin_override_usa_default(): void
+    {
+        $personal = Personal::create([
+            'persona_id' => $this->crearPersona('20222001')->id,
+            'tipo'       => Personal::TIPO_ADMINISTRATIVO,
+            'status'     => true,
+        ]);
+
+        $service = app(HorarioLaboralService::class);
+        $service->guardarDefault(Personal::TIPO_ADMINISTRATIVO, $this->anioActivo->id, [
+            ['dia' => 1, 'bloque' => 1, 'turno' => 'mañana'],
+            ['dia' => 3, 'bloque' => 2, 'turno' => null],
+        ]);
+
+        $efectiva = $service->matrizEfectiva($personal->id, $this->anioActivo->id);
+
+        $this->assertSame('default', $efectiva['origen']);
+        $this->assertArrayHasKey(1, $efectiva['matriz'][1]);
+        $this->assertArrayHasKey(2, $efectiva['matriz'][3]);
+    }
+
+    public function test_c_tras_asignar_manual_matriz_efectiva_devuelve_personalizado(): void
+    {
+        $personal = Personal::create([
+            'persona_id' => $this->crearPersona('20222002')->id,
+            'tipo'       => Personal::TIPO_ADMINISTRATIVO,
+            'status'     => true,
+        ]);
+
+        $service = app(HorarioLaboralService::class);
+        $service->guardarDefault(Personal::TIPO_ADMINISTRATIVO, $this->anioActivo->id, [
+            ['dia' => 1, 'bloque' => 1],
+        ]);
+
+        $service->asignar([
+            'anio_escolar_id' => $this->anioActivo->id,
+            'personal_id'     => $personal->id,
+            'dia'             => 2,
+            'bloque'          => 3,
+            'turno'           => 'tarde',
+        ]);
+
+        $efectiva = $service->matrizEfectiva($personal->id, $this->anioActivo->id);
+
+        $this->assertSame('personalizado', $efectiva['origen']);
+        $this->assertArrayHasKey(3, $efectiva['matriz'][2]);
+        $this->assertArrayNotHasKey(1, $efectiva['matriz']);
+    }
+
+    public function test_d_limpiar_override_borra_filas_personales_y_vuelve_a_default(): void
+    {
+        $personal = Personal::create([
+            'persona_id' => $this->crearPersona('20222003')->id,
+            'tipo'       => Personal::TIPO_ADMINISTRATIVO,
+            'status'     => true,
+        ]);
+
+        $service = app(HorarioLaboralService::class);
+        $service->guardarDefault(Personal::TIPO_ADMINISTRATIVO, $this->anioActivo->id, [
+            ['dia' => 1, 'bloque' => 1],
+        ]);
+        $service->asignar([
+            'anio_escolar_id' => $this->anioActivo->id,
+            'personal_id'     => $personal->id,
+            'dia'             => 4,
+            'bloque'          => 2,
+        ]);
+
+        $eliminados = $service->limpiarOverride($personal->id, $this->anioActivo->id);
+
+        $this->assertSame(1, $eliminados);
+        $this->assertDatabaseMissing('horario_laborals', ['personal_id' => $personal->id]);
+
+        $efectiva = $service->matrizEfectiva($personal->id, $this->anioActivo->id);
+        $this->assertSame('default', $efectiva['origen']);
+        $this->assertArrayHasKey(1, $efectiva['matriz'][1]);
+    }
+
+    public function test_e_persona_obrero_sin_default_devuelve_sin_horario(): void
+    {
+        $obrero = Personal::create([
+            'persona_id' => $this->crearPersona('20222004')->id,
+            'tipo'       => Personal::TIPO_OBRERO,
+            'status'     => true,
+        ]);
+
+        $service = app(HorarioLaboralService::class);
+        $service->guardarDefault(Personal::TIPO_ADMINISTRATIVO, $this->anioActivo->id, [
+            ['dia' => 1, 'bloque' => 1],
+        ]);
+
+        $efectiva = $service->matrizEfectiva($obrero->id, $this->anioActivo->id);
+
+        $this->assertSame('sin_horario', $efectiva['origen']);
+        $this->assertEmpty($efectiva['matriz']);
+    }
+
+    public function test_f_check_rechaza_ambos_null_o_ambos_set(): void
+    {
+        $personal = Personal::create([
+            'persona_id' => $this->crearPersona('20222005')->id,
+            'tipo'       => Personal::TIPO_ADMINISTRATIVO,
+            'status'     => true,
+        ]);
+
+        $ambosNull = false;
+        try {
+            HorarioLaboral::create([
+                'anio_escolar_id' => $this->anioActivo->id,
+                'personal_id'     => null,
+                'tipo_personal'   => null,
+                'dia'             => 1,
+                'bloque'          => 1,
+            ]);
+        } catch (QueryException $e) {
+            $ambosNull = true;
+        }
+        $this->assertTrue($ambosNull, 'CHECK debió rechazar personal_id=NULL y tipo_personal=NULL');
+
+        $ambosSet = false;
+        try {
+            HorarioLaboral::create([
+                'anio_escolar_id' => $this->anioActivo->id,
+                'personal_id'     => $personal->id,
+                'tipo_personal'   => Personal::TIPO_ADMINISTRATIVO,
+                'dia'             => 1,
+                'bloque'          => 2,
+            ]);
+        } catch (QueryException $e) {
+            $ambosSet = true;
+        }
+        $this->assertTrue($ambosSet, 'CHECK debió rechazar personal_id y tipo_personal ambos con valor');
+    }
+
+    public function test_g_pdf_individual_de_persona_con_override_devuelve_200_pdf(): void
+    {
+        $personal = Personal::create([
+            'persona_id' => $this->crearPersona('20333001')->id,
+            'tipo'       => Personal::TIPO_ADMINISTRATIVO,
+            'status'     => true,
+        ]);
+
+        $service = app(HorarioLaboralService::class);
+        $service->asignar([
+            'anio_escolar_id' => $this->anioActivo->id,
+            'personal_id'     => $personal->id,
+            'dia'             => 1,
+            'bloque'          => 1,
+            'turno'           => 'mañana',
+        ]);
+
+        $usuario = User::factory()->create(['activo' => true]);
+        $usuario->givePermissionTo('horario_laboral.ver');
+
+        $response = $this->actingAs($usuario)
+            ->withSession(['anio_escolar_id' => $this->anioActivo->id])
+            ->get(route('admin.horario-laboral.pdf.individual', $personal->id));
+
+        $response->assertStatus(200);
+        $response->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_h_pdf_consolidado_con_tipo_administrativo_devuelve_200_pdf(): void
+    {
+        $admin = Personal::create([
+            'persona_id' => $this->crearPersona('20333002')->id,
+            'tipo'       => Personal::TIPO_ADMINISTRATIVO,
+            'status'     => true,
+        ]);
+
+        $service = app(HorarioLaboralService::class);
+        $service->guardarDefault(Personal::TIPO_ADMINISTRATIVO, $this->anioActivo->id, [
+            ['dia' => 1, 'bloque' => 1, 'turno' => 'mañana'],
+        ]);
+
+        $usuario = User::factory()->create(['activo' => true]);
+        $usuario->givePermissionTo('horario_laboral.ver');
+
+        $response = $this->actingAs($usuario)
+            ->withSession(['anio_escolar_id' => $this->anioActivo->id])
+            ->get(route('admin.horario-laboral.pdf.consolidado', ['tipo' => 'administrativo']));
+
+        $response->assertStatus(200);
+        $response->assertHeader('Content-Type', 'application/pdf');
+    }
+
+    public function test_i_guardar_default_desde_controlador_crea_default_y_se_refleja_en_matriz_efectiva(): void
+    {
+        $personal = Personal::create([
+            'persona_id' => $this->crearPersona('20333003')->id,
+            'tipo'       => Personal::TIPO_ADMINISTRATIVO,
+            'status'     => true,
+        ]);
+
+        $usuario = User::factory()->create(['activo' => true]);
+        $usuario->givePermissionTo(['horario_laboral.ver', 'horario_laboral.gestionar']);
+
+        $this->actingAs($usuario)
+            ->withSession(['anio_escolar_id' => $this->anioActivo->id])
+            ->post(route('admin.horario-laboral.default.guardar', 'administrativo'), [
+                'celdas' => ['1_1', '1_2', '2_1'],
+            ])
+            ->assertRedirect(route('admin.horario-laboral.index'));
+
+        $this->assertDatabaseHas('horario_laborals', [
+            'anio_escolar_id' => $this->anioActivo->id,
+            'personal_id'     => null,
+            'tipo_personal'   => Personal::TIPO_ADMINISTRATIVO,
+            'dia'             => 1,
+            'bloque'          => 2,
+        ]);
+
+        $efectiva = app(HorarioLaboralService::class)->matrizEfectiva($personal->id, $this->anioActivo->id);
+        $this->assertSame('default', $efectiva['origen']);
+        $this->assertArrayHasKey(2, $efectiva['matriz'][1]);
+    }
+
+    public function test_j_limpiar_override_desde_controlador_devuelve_persona_al_default(): void
+    {
+        $personal = Personal::create([
+            'persona_id' => $this->crearPersona('20333004')->id,
+            'tipo'       => Personal::TIPO_OBRERO,
+            'status'     => true,
+        ]);
+
+        $service = app(HorarioLaboralService::class);
+        $service->guardarDefault(Personal::TIPO_OBRERO, $this->anioActivo->id, [
+            ['dia' => 1, 'bloque' => 1],
+        ]);
+        $service->asignar([
+            'anio_escolar_id' => $this->anioActivo->id,
+            'personal_id'     => $personal->id,
+            'dia'             => 3,
+            'bloque'          => 2,
+        ]);
+
+        $usuario = User::factory()->create(['activo' => true]);
+        $usuario->givePermissionTo(['horario_laboral.ver', 'horario_laboral.gestionar']);
+
+        $this->actingAs($usuario)
+            ->withSession(['anio_escolar_id' => $this->anioActivo->id])
+            ->post(route('admin.horario-laboral.limpiar-override', $personal->id))
+            ->assertRedirect(route('admin.horario-laboral.show', $personal->id));
+
+        $this->assertDatabaseMissing('horario_laborals', ['personal_id' => $personal->id]);
+
+        $efectiva = $service->matrizEfectiva($personal->id, $this->anioActivo->id);
+        $this->assertSame('default', $efectiva['origen']);
+        $this->assertArrayHasKey(1, $efectiva['matriz'][1]);
     }
 }

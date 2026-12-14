@@ -35,14 +35,38 @@ class Personal extends Model
         'tipo',
         'tipo_jornada',
         'bloques_por_dia',
+        'bloque_inicio',
         'cargo',
         'status',
     ];
 
     protected $casts = [
         'bloques_por_dia' => 'integer',
+        'bloque_inicio'   => 'integer',
         'status'          => 'boolean',
     ];
+
+    /**
+     * Calcula el rango efectivo [inicio, fin] de bloques para jornada parcial.
+     *
+     * @return array{inicio: int, fin: int, k: int, recortado: bool}
+     */
+    public function rangoParcial(int $maxBloques): array
+    {
+        $k = $this->bloques_por_dia
+            ? max(1, (int) $this->bloques_por_dia)
+            : max(1, intdiv($maxBloques, 2));
+        $inicio = $this->bloque_inicio ? max(1, min((int) $this->bloque_inicio, $maxBloques)) : 1;
+        $finTeorico = $inicio + $k - 1;
+        $fin = min($finTeorico, $maxBloques);
+
+        return [
+            'inicio'    => $inicio,
+            'fin'       => $fin,
+            'k'         => $k,
+            'recortado' => $finTeorico > $maxBloques,
+        ];
+    }
 
     public function persona(): BelongsTo
     {

@@ -4,20 +4,23 @@ namespace App\Http\Controllers;
 
 use App\Enums\Dia;
 use App\Models\AnioEscolar;
+use App\Models\ConfiguracionHorario;
 use App\Models\Genero;
 use App\Models\HorarioLaboral;
+use App\Models\Institucion;
 use App\Models\Persona;
 use App\Models\Personal;
 use App\Models\TipoDocumento;
 use App\Services\ConfiguracionHorarioService;
 use App\Services\HorarioLaboralService;
 use App\Support\AnioEscolarSeleccionado;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 class HorarioLaboralController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, ConfiguracionHorarioService $configService)
     {
         $anioId = AnioEscolarSeleccionado::id()
             ?? AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->value('id');
@@ -25,7 +28,6 @@ class HorarioLaboralController extends Controller
 
         $tipo = $request->query('tipo', '');
         $buscar = trim((string) $request->query('buscar', ''));
-        $soloAsignados = $request->boolean('solo_asignados');
 
         $personales = Personal::with(['persona.tipoDocumento'])
             ->withCount([
@@ -42,23 +44,94 @@ class HorarioLaboralController extends Controller
                         ->orWhere('numero_documento', 'like', "%{$buscar}%");
                 });
             })
-            ->when($soloAsignados && $anioId, function ($q) use ($anioId) {
-                $q->whereHas('horarioLaboral', fn ($sub) => $sub->where('anio_escolar_id', $anioId));
-            })
             ->orderBy('tipo')
             ->orderBy('id')
             ->paginate(10)
             ->withQueryString();
 
+        $overridesIds = ($anioId && $personales->isNotEmpty())
+            ? HorarioLaboral::override()
+                ->where('anio_escolar_id', $anioId)
+                ->whereIn('personal_id', $personales->pluck('id'))
+                ->distinct()
+                ->pluck('personal_id')
+                ->flip()
+            : collect();
+
+        $maxBloques = $configService->actual()?->numero_bloques ?? 8;
+        $modificadosIds = collect();
+
+        if ($anioId && $personales->isNotEmpty()) {
+            $defaultsPorTipo = HorarioLaboral::default()
+                ->where('anio_escolar_id', $anioId)
+                ->get()
+                ->groupBy('tipo_personal');
+
+            $overridesPorPersonal = HorarioLaboral::override()
+                ->where('anio_escolar_id', $anioId)
+                ->whereIn('personal_id', $personales->pluck('id'))
+                ->get()
+                ->groupBy('personal_id');
+
+            foreach ($personales as $p) {
+                $filasPropias = $overridesPorPersonal->get($p->id);
+                if (!$filasPropias || $filasPropias->isEmpty()) {
+                    continue;
+                }
+
+                $jornadaP = $p->tipo_jornada ?: Personal::JORNADA_COMPLETA;
+                if ($jornadaP === Personal::JORNADA_ROTATIVA) {
+                    $modificadosIds->put($p->id, true);
+                    continue;
+                }
+
+                $plantillaTipo = $defaultsPorTipo->get($p->tipo, collect());
+                if ($plantillaTipo->isEmpty()) {
+                    $modificadosIds->put($p->id, true);
+                    continue;
+                }
+
+                if ($jornadaP === Personal::JORNADA_PARCIAL) {
+                    $rangoP = $p->rangoParcial((int) $maxBloques);
+                    $esperadas = $plantillaTipo
+                        ->filter(fn ($d) => (int) $d->bloque >= $rangoP['inicio'] && (int) $d->bloque <= $rangoP['fin']);
+                } else {
+                    $esperadas = $plantillaTipo;
+                }
+
+                $firmaActual = $filasPropias
+                    ->map(fn ($r) => "{$r->dia}_{$r->bloque}_" . ($r->turno ?? ''))
+                    ->sort()
+                    ->values()
+                    ->all();
+
+                $firmaEsperada = $esperadas
+                    ->map(fn ($r) => "{$r->dia}_{$r->bloque}_" . ($r->turno ?? ''))
+                    ->sort()
+                    ->values()
+                    ->all();
+
+                if ($firmaActual !== $firmaEsperada) {
+                    $modificadosIds->put($p->id, true);
+                }
+            }
+        }
+
         $tiposDocumento = TipoDocumento::where('status', 1)->orderBy('id')->get();
+        $config = $configService->actual();
+        $bloquesConfig = $config ? $configService->bloques($config) : collect();
+        $maxBloques = $config ? (int) $config->numero_bloques : 8;
 
         return view('admin.maestros.stephania.horario_laboral.index', [
             'personales'     => $personales,
             'anio'           => $anio,
             'tipo'           => $tipo,
             'buscar'         => $buscar,
-            'soloAsignados'  => $soloAsignados,
             'tiposDocumento' => $tiposDocumento,
+            'overridesIds'   => $overridesIds,
+            'modificadosIds' => $modificadosIds,
+            'maxBloques'     => $maxBloques,
+            'bloquesConfig'  => $bloquesConfig,
         ]);
     }
 
@@ -107,16 +180,21 @@ class HorarioLaboralController extends Controller
 
     public function storePersonal(Request $request)
     {
+        $maxBloques = (int) (ConfiguracionHorario::first()?->numero_bloques ?? 8);
+
         $validated = $request->validate([
             'tipo_documento_id' => 'required|integer|exists:tipo_documentos,id',
-            'numero_documento'  => 'required|string|max:20',
+            'numero_documento'  => ['required', 'regex:/^\d{1,8}$/'],
             'tipo'              => 'required|string|in:administrativo,obrero',
             'tipo_jornada'      => 'nullable|string|in:completa,parcial,rotativa',
             'bloques_por_dia'   => 'required_if:tipo_jornada,parcial|nullable|integer|min:1|max:20',
+            'bloque_inicio'     => "nullable|integer|min:1|max:{$maxBloques}",
             'cargo'             => 'nullable|string|max:100',
             'primer_nombre'     => 'nullable|string|max:50',
             'primer_apellido'   => 'nullable|string|max:50',
             'telefono'          => 'nullable|string|max:20',
+        ], [
+            'numero_documento.regex' => 'La cédula debe contener solo números y máximo 8 dígitos.',
         ]);
 
         $numRaw = trim($validated['numero_documento']);
@@ -172,6 +250,7 @@ class HorarioLaboralController extends Controller
             'tipo'            => $validated['tipo'],
             'tipo_jornada'    => $tipoJornada,
             'bloques_por_dia' => $tipoJornada === Personal::JORNADA_PARCIAL ? ($validated['bloques_por_dia'] ?? null) : null,
+            'bloque_inicio'   => $tipoJornada === Personal::JORNADA_PARCIAL ? ($validated['bloque_inicio'] ?? null) : null,
             'cargo'           => $validated['cargo'] ?? null,
             'status'          => true,
         ]);
@@ -181,44 +260,7 @@ class HorarioLaboralController extends Controller
             ->with('success', 'Personal registrado correctamente.');
     }
 
-    public function asignarCompleto(Request $request, HorarioLaboralService $service)
-    {
-        $anioId = AnioEscolarSeleccionado::id()
-            ?? AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->value('id');
-
-        $validated = $request->validate([
-            'personal_id'  => 'nullable|integer|exists:personal,id',
-            'tipo'         => 'nullable|string|in:administrativo,obrero',
-            'tipo_jornada' => 'nullable|string|in:completa,parcial,rotativa',
-            'turno'        => 'nullable|string|in:mañana,tarde,noche',
-        ]);
-
-        $resumen = $service->asignarCompleto([
-            'anio_escolar_id' => $anioId,
-            'personal_id'     => $validated['personal_id'] ?? null,
-            'tipo'            => $validated['tipo'] ?? null,
-            'tipo_jornada'    => $validated['tipo_jornada'] ?? null,
-            'turno'           => $validated['turno'] ?? null,
-        ]);
-
-        $textoResumen = "Horario completo aplicado a {$resumen['personas_procesadas']} persona(s): {$resumen['bloques_creados']} bloque(s) creado(s), {$resumen['bloques_omitidos']} omitido(s)";
-        if ($resumen['personas_omitidas_rotativa'] > 0) {
-            $textoResumen .= ", {$resumen['personas_omitidas_rotativa']} omitida(s) por jornada rotativa";
-        }
-        $textoResumen .= '.';
-
-        if ($request->expectsJson()) {
-            return response()->json([
-                'success' => true,
-                'resumen' => $resumen,
-                'mensaje' => $textoResumen,
-            ]);
-        }
-
-        return redirect()->back()->with('success', $textoResumen);
-    }
-
-    public function show($personal_id, ConfiguracionHorarioService $configService)
+    public function show($personal_id, HorarioLaboralService $service)
     {
         $personal = Personal::with(['persona.tipoDocumento'])->findOrFail($personal_id);
 
@@ -226,33 +268,28 @@ class HorarioLaboralController extends Controller
             ?? AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->value('id');
         $anio = $anioId ? AnioEscolar::find($anioId) : null;
 
-        $asignaciones = $anioId
-            ? HorarioLaboral::where('personal_id', $personal->id)
-                ->where('anio_escolar_id', $anioId)
-                ->orderBy('dia')
-                ->orderBy('bloque')
-                ->get()
-            : collect();
+        $datos = $anioId
+            ? $service->matrizEfectiva((int) $personal->id, (int) $anioId)
+            : ['origen' => 'sin_horario', 'bloques' => collect(), 'dias' => collect(), 'asignaciones' => collect()];
 
         $asignacionesMap = [];
-        foreach ($asignaciones as $asig) {
+        foreach ($datos['asignaciones'] as $asig) {
             $asignacionesMap[$asig->dia . '_' . $asig->bloque] = $asig;
         }
 
-        $config = $configService->actual();
-        $bloques = $config ? $configService->bloques($config) : collect();
-
-        $dias = collect(Dia::cases())
-            ->filter(fn ($d) => $d->value >= 1 && $d->value <= 5)
-            ->values();
+        $maxBloques = $datos['bloques']->isNotEmpty()
+            ? (int) $datos['bloques']->keys()->max()
+            : (int) (ConfiguracionHorario::first()?->numero_bloques ?? 8);
 
         return view('admin.maestros.stephania.horario_laboral.show', [
             'personal'        => $personal,
             'anio'            => $anio,
-            'bloques'         => $bloques,
-            'dias'            => $dias,
+            'origen'          => $datos['origen'],
+            'bloques'         => $datos['bloques'],
+            'dias'            => $datos['dias'],
             'asignacionesMap' => $asignacionesMap,
-            'totalAsignados'  => $asignaciones->count(),
+            'totalAsignados'  => $datos['asignaciones']->count(),
+            'maxBloques'      => $maxBloques,
         ]);
     }
 
@@ -270,6 +307,31 @@ class HorarioLaboralController extends Controller
         ]);
 
         try {
+            $tieneOverride = HorarioLaboral::override()
+                ->where('anio_escolar_id', $anioId)
+                ->where('personal_id', $personal->id)
+                ->exists();
+
+            if (!$tieneOverride) {
+                $defaults = HorarioLaboral::default()
+                    ->delTipo($personal->tipo)
+                    ->where('anio_escolar_id', $anioId)
+                    ->get();
+
+                foreach ($defaults as $def) {
+                    if ($def->dia === (int) $validated['dia'] && $def->bloque === (int) $validated['bloque']) {
+                        continue;
+                    }
+                    $service->asignar([
+                        'anio_escolar_id' => $anioId,
+                        'personal_id'     => $personal->id,
+                        'dia'             => (int) $def->dia,
+                        'bloque'          => (int) $def->bloque,
+                        'turno'           => $def->turno,
+                    ]);
+                }
+            }
+
             $registro = $service->asignar([
                 'anio_escolar_id' => $anioId,
                 'personal_id'     => $personal->id,
@@ -306,7 +368,31 @@ class HorarioLaboralController extends Controller
         $registro = HorarioLaboral::findOrFail($id);
         $personalId = $registro->personal_id;
 
-        $service->liberar((int) $id);
+        if ($personalId === null) {
+            $personalId = (int) $request->input('personal_id');
+            $personal = Personal::findOrFail($personalId);
+            $anioId = $registro->anio_escolar_id;
+
+            $defaults = HorarioLaboral::default()
+                ->delTipo($personal->tipo)
+                ->where('anio_escolar_id', $anioId)
+                ->get();
+
+            foreach ($defaults as $def) {
+                if ((int) $def->id === (int) $registro->id) {
+                    continue;
+                }
+                $service->asignar([
+                    'anio_escolar_id' => $anioId,
+                    'personal_id'     => $personal->id,
+                    'dia'             => (int) $def->dia,
+                    'bloque'          => (int) $def->bloque,
+                    'turno'           => $def->turno,
+                ]);
+            }
+        } else {
+            $service->liberar((int) $id);
+        }
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -318,5 +404,298 @@ class HorarioLaboralController extends Controller
         return redirect()
             ->route('admin.horario-laboral.show', $personalId)
             ->with('success', 'Bloque laboral liberado correctamente.');
+    }
+
+    public function guardarDefault(Request $request, string $tipo, HorarioLaboralService $service)
+    {
+        abort_if(
+            !in_array($tipo, [Personal::TIPO_ADMINISTRATIVO, Personal::TIPO_OBRERO], true),
+            404,
+            'Tipo de personal inválido.'
+        );
+
+        $anioId = AnioEscolarSeleccionado::id()
+            ?? AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->value('id');
+        abort_if(!$anioId, 422, 'No existe un año escolar activo.');
+
+        $bloquesInput = $request->input('bloques');
+        if (!is_array($bloquesInput)) {
+            $celdas = $request->input('celdas', []);
+            $bloquesInput = [];
+            if (is_array($celdas)) {
+                foreach ($celdas as $celda) {
+                    if (is_string($celda) && preg_match('/^(\d+)_(\d+)$/', $celda, $m)) {
+                        $bloquesInput[] = [
+                            'dia'    => (int) $m[1],
+                            'bloque' => (int) $m[2],
+                        ];
+                    }
+                }
+            }
+        }
+
+        $creados = $service->guardarDefault($tipo, (int) $anioId, $bloquesInput);
+        $etiqueta = $tipo === Personal::TIPO_ADMINISTRATIVO ? 'Administrativo' : 'Obrero';
+
+        return redirect()
+            ->route('admin.horario-laboral.index')
+            ->with('success', "Horario predeterminado de {$etiqueta} guardado ({$creados} bloque(s)).");
+    }
+
+    public function generar(Request $request, HorarioLaboralService $service)
+    {
+        $validated = $request->validate([
+            'modo' => 'nullable|string|in:faltantes,sobrescribir',
+        ]);
+
+        $modo = $validated['modo'] ?? 'faltantes';
+        $anioId = AnioEscolarSeleccionado::id()
+            ?? AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->value('id');
+        abort_if(!$anioId, 422, 'No existe un año escolar activo.');
+
+        $resumen = $service->generarTodos((int) $anioId, $modo);
+
+        $mensaje = "Horarios generados: {$resumen['generadas']} persona(s), "
+            . "{$resumen['parciales_ajustadas']} parcial(es) ajustada(s)"
+            . ($resumen['parciales_recortados'] > 0 ? " ({$resumen['parciales_recortados']} recortado(s))" : '')
+            . ", {$resumen['omitidas_por_edicion']} omitida(s) por edición, "
+            . "{$resumen['omitidas_rotativa']} omitida(s) por jornada rotativa.";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'resumen' => $resumen,
+                'mensaje' => $mensaje,
+            ]);
+        }
+
+        return redirect()
+            ->route('admin.horario-laboral.index')
+            ->with('success', $mensaje)
+            ->with('resumen_generacion', $resumen);
+    }
+
+    public function restablecerPersonal($personal_id, HorarioLaboralService $service)
+    {
+        $personal = Personal::findOrFail($personal_id);
+
+        $anioId = AnioEscolarSeleccionado::id()
+            ?? AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->value('id');
+        abort_if(!$anioId, 422, 'No existe un año escolar activo.');
+
+        $creados = $service->restablecerDesdePlantilla((int) $personal->id, (int) $anioId);
+
+        return redirect()
+            ->route('admin.horario-laboral.show', $personal->id)
+            ->with('success', "Horario restablecido al horario tipo ({$creados} bloques).");
+    }
+
+    public function limpiarOverride($personal_id, HorarioLaboralService $service)
+    {
+        $personal = Personal::findOrFail($personal_id);
+
+        $anioId = AnioEscolarSeleccionado::id()
+            ?? AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->value('id');
+        abort_if(!$anioId, 422, 'No existe un año escolar activo.');
+
+        $service->limpiarOverride((int) $personal->id, (int) $anioId);
+
+        return redirect()
+            ->route('admin.horario-laboral.show', $personal->id)
+            ->with('success', 'La persona volvió al horario predeterminado de su tipo.');
+    }
+
+    public function pdfIndividual($personal_id, HorarioLaboralService $service)
+    {
+        $personal = Personal::with(['persona.tipoDocumento'])->findOrFail($personal_id);
+
+        $anioId = AnioEscolarSeleccionado::id()
+            ?? AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->value('id');
+        $anio = $anioId ? AnioEscolar::find($anioId) : null;
+
+        $datos = $anioId
+            ? $service->matrizEfectiva((int) $personal->id, (int) $anioId)
+            : ['origen' => 'sin_horario', 'bloques' => collect(), 'dias' => collect(), 'matriz' => []];
+
+        $persona = $personal->persona;
+        $nombre = trim(($persona?->primer_nombre ?? '') . ' ' . ($persona?->primer_apellido ?? ''));
+        $cedula = $persona?->cedula_formateada ?? 'SD';
+        $cedulaArchivo = preg_replace('/[^A-Za-z0-9\-]/', '', $cedula) ?: (string) $personal->id;
+
+        $jornada = $personal->tipo_jornada ?: 'completa';
+        $jornadaTexto = match ($jornada) {
+            'parcial'  => 'Parcial' . ($personal->bloques_por_dia ? " ({$personal->bloques_por_dia} bloques/día)" : ''),
+            'rotativa' => 'Rotativa',
+            default    => 'Completa',
+        };
+
+        $diasConBloques = $datos['dias']
+            ->filter(fn ($d) => !empty($datos['matriz'][$d->value]))
+            ->values();
+
+        if ($diasConBloques->isEmpty()) {
+            $diasLaborables = 'Sin días asignados';
+        } elseif ($diasConBloques->count() === 5) {
+            $diasLaborables = 'Lunes a Viernes';
+        } else {
+            $diasLaborables = $diasConBloques->map(fn ($d) => $d->label())->implode(', ');
+        }
+
+        $pdf = Pdf::loadView('admin.maestros.stephania.horario_laboral.pdf.horario_laboral', [
+            'modo'       => 'individual',
+            'personal'   => $personal,
+            'bloques'    => $datos['bloques'],
+            'dias'       => $datos['dias'],
+            'matriz'     => $datos['matriz'],
+            'encabezado' => [
+                'institucion'     => Institucion::first(),
+                'anio'            => $anio,
+                'titulo'          => 'Horario Laboral Individual',
+                'subtitulo'       => ($nombre !== '' ? $nombre : 'Personal') . ' (' . ucfirst($personal->tipo) . ')',
+                'nombre'          => $nombre !== '' ? $nombre : 'Sin nombre',
+                'cedula'          => $cedula,
+                'tipo'            => ucfirst($personal->tipo),
+                'cargo'           => $personal->cargo ?: 'Sin cargo',
+                'jornada'         => $jornadaTexto,
+                'dias_laborables' => $diasLaborables,
+            ],
+        ])->setPaper('letter', 'landscape');
+
+        return $pdf->download("horario-laboral-{$cedulaArchivo}.pdf");
+    }
+
+    public function pdfConsolidado(Request $request, HorarioLaboralService $service, ConfiguracionHorarioService $configService)
+    {
+        $tipo = $request->query('tipo');
+        abort_if(
+            $tipo !== null && $tipo !== '' && !in_array($tipo, [Personal::TIPO_ADMINISTRATIVO, Personal::TIPO_OBRERO], true),
+            422,
+            'Tipo de personal inválido.'
+        );
+
+        $tipoJornada = $request->query('tipo_jornada');
+        abort_if(
+            $tipoJornada !== null && $tipoJornada !== '' && !in_array($tipoJornada, [Personal::JORNADA_COMPLETA, Personal::JORNADA_PARCIAL, Personal::JORNADA_ROTATIVA], true),
+            422,
+            'Tipo de jornada inválido.'
+        );
+
+        $anioId = AnioEscolarSeleccionado::id()
+            ?? AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->value('id');
+        $anio = $anioId ? AnioEscolar::find($anioId) : null;
+
+        $config = $configService->actual();
+        $bloques = $config ? $configService->bloques($config) : collect();
+        $maxBloques = $config ? (int) $config->numero_bloques : 8;
+        $dias = collect(Dia::cases())
+            ->filter(fn ($d) => $d->value >= 1 && $d->value <= 5)
+            ->values();
+
+        $tipos = $tipo ? [$tipo] : [Personal::TIPO_ADMINISTRATIVO, Personal::TIPO_OBRERO];
+        $defaultsPorTipo = $anioId
+            ? HorarioLaboral::default()
+                ->where('anio_escolar_id', $anioId)
+                ->whereIn('tipo_personal', $tipos)
+                ->orderBy('dia')
+                ->orderBy('bloque')
+                ->get()
+                ->groupBy('tipo_personal')
+            : collect();
+
+        $construirItem = function (string $t, string $jornadaTexto, $filas) use ($dias): array {
+            $matriz = [];
+            foreach ($filas as $asig) {
+                $matriz[$asig->dia][$asig->bloque] = $asig;
+            }
+
+            $diasConBloques = $dias
+                ->filter(fn ($d) => !empty($matriz[$d->value]))
+                ->values();
+
+            if ($diasConBloques->isEmpty()) {
+                $diasLaborables = 'Sin días asignados';
+            } elseif ($diasConBloques->count() === 5) {
+                $diasLaborables = 'Lunes a Viernes';
+            } else {
+                $diasLaborables = $diasConBloques->map(fn ($d) => $d->label())->implode(', ');
+            }
+
+            return [
+                'tipo'            => ucfirst($t),
+                'jornada'         => $jornadaTexto,
+                'dias_laborables' => $diasLaborables,
+                'matriz'          => $matriz,
+            ];
+        };
+
+        $listado = collect();
+
+        foreach ($tipos as $t) {
+            $plantilla = $defaultsPorTipo->get($t, collect());
+            if ($plantilla->isEmpty()) {
+                continue;
+            }
+
+            if (!$tipoJornada || $tipoJornada === Personal::JORNADA_COMPLETA) {
+                $listado->push($construirItem($t, 'Tiempo Completo', $plantilla));
+            }
+
+            if (!$tipoJornada || $tipoJornada === Personal::JORNADA_PARCIAL) {
+                $parciales = Personal::where('status', true)
+                    ->where('tipo', $t)
+                    ->where('tipo_jornada', Personal::JORNADA_PARCIAL)
+                    ->get();
+
+                if ($parciales->isNotEmpty()) {
+                    $rangosVistos = [];
+                    foreach ($parciales as $p) {
+                        $rango = $p->rangoParcial($maxBloques);
+                        $claveRango = "{$rango['inicio']}_{$rango['fin']}";
+                        if (isset($rangosVistos[$claveRango])) {
+                            continue;
+                        }
+                        $rangosVistos[$claveRango] = true;
+
+                        $filasParcial = $plantilla->filter(
+                            fn ($asig) => (int) $asig->bloque >= $rango['inicio'] && (int) $asig->bloque <= $rango['fin']
+                        );
+                        $listado->push($construirItem($t, "Medio Tiempo (B{$rango['inicio']}–B{$rango['fin']})", $filasParcial));
+                    }
+                } elseif ($tipoJornada === Personal::JORNADA_PARCIAL) {
+                    $finDef = max(1, intdiv($maxBloques, 2));
+                    $filasParcial = $plantilla->filter(fn ($asig) => (int) $asig->bloque <= $finDef);
+                    $listado->push($construirItem($t, "Medio Tiempo (B1–B{$finDef})", $filasParcial));
+                }
+            }
+        }
+
+        $filtroTexto = match ($tipo) {
+            Personal::TIPO_ADMINISTRATIVO => 'Administrativo',
+            Personal::TIPO_OBRERO         => 'Obrero',
+            default                       => 'Todos',
+        };
+        $jornadaFiltroTexto = match ($tipoJornada) {
+            Personal::JORNADA_COMPLETA => 'Tiempo Completo',
+            Personal::JORNADA_PARCIAL  => 'Medio Tiempo',
+            Personal::JORNADA_ROTATIVA => 'Rotativa',
+            default                    => 'Todas las jornadas',
+        };
+
+        $pdf = Pdf::loadView('admin.maestros.stephania.horario_laboral.pdf.horario_laboral', [
+            'modo'        => 'consolidado',
+            'listado'     => $listado,
+            'bloques'     => $bloques,
+            'dias'        => $dias,
+            'matriz'      => [],
+            'filtro_tipo' => "{$filtroTexto} · {$jornadaFiltroTexto}",
+            'encabezado'  => [
+                'institucion' => Institucion::first(),
+                'anio'        => $anio,
+                'titulo'      => 'Horario Laboral',
+                'subtitulo'   => "{$filtroTexto} ({$jornadaFiltroTexto})",
+            ],
+        ])->setPaper('letter', 'landscape');
+
+        return $pdf->download('horario-laboral-consolidado.pdf');
     }
 }

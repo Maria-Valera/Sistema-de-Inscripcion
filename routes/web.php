@@ -467,6 +467,11 @@ Route::middleware(['auth', 'verified', 'forzar.cambio.password'])->prefix('admin
     // ================== HORARIO ==================
     Route::get('horario', [HorarioController::class, 'index'])->middleware('permission:horarios.ver')->name('horario.index');
     Route::get('horario/{grado_id}/{seccion_id}/show-api', [HorarioController::class, 'showApi'])->middleware('permission:horarios.ver')->name('horario.show-api');
+    Route::middleware(['permission:horarios.ver'])->group(function () {
+        Route::get('horario/pdf/seccion', [HorarioController::class, 'pdfPorSeccion'])->name('horario.pdf.seccion');
+        Route::get('horario/pdf/docente', [HorarioController::class, 'pdfPorDocente'])->name('horario.pdf.docente');
+        Route::get('horario/pdf/aula', [HorarioController::class, 'pdfPorAula'])->name('horario.pdf.aula');
+    });
 
     Route::middleware(['permission:horarios.gestionar'])->group(function () {
         Route::get('horario/configuracion', [ConfiguracionHorarioController::class, 'index'])->name('horario.configuracion');

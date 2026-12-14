@@ -501,11 +501,12 @@
                                         </li>
                                     @endif
                                     <li>
-                                        <button class="dropdown-item d-flex align-items-center"
-                                            onclick="generarPDF({{ $horario['grado_id'] }}, {{ $horario['seccion_id'] }})">
+                                        <a href="{{ route('admin.horario.pdf.seccion', ['grado_id' => $horario['grado_id'], 'seccion_id' => $horario['seccion_id']]) }}"
+                                            target="_blank"
+                                            class="dropdown-item d-flex align-items-center">
                                             <i class="fas fa-file-pdf me-2 text-danger"></i>
-                                            PDF Horario
-                                        </button>
+                                            Descargar PDF
+                                        </a>
                                     </li>
                                     @if (\App\Support\AnioEscolarSeleccionado::esActual())
                                         <li>
