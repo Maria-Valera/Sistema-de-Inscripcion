@@ -1,0 +1,348 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\EstadoCalendario;
+use App\Enums\EstadoLapso;
+use App\Enums\EstadoNotaLapso;
+use App\Enums\OrigenNotaLapso;
+use App\Enums\TipoAsignacionNota;
+use App\Models\Alumno;
+use App\Models\AnioEscolar;
+use App\Models\AreaFormacion;
+use App\Models\CalendarioAcademico;
+use App\Models\Calificacion;
+use App\Models\CargaAcademica;
+use App\Models\ConfiguracionEvaluacion;
+use App\Models\Docente;
+use App\Models\EscalaLiteral;
+use App\Models\Estado;
+use App\Models\Genero;
+use App\Models\Grado;
+use App\Models\GradoAreaFormacion;
+use App\Models\GradoSeccion;
+use App\Models\GrupoEstable;
+use App\Models\Inscripcion;
+use App\Models\Lapso;
+use App\Models\Localidad;
+use App\Models\Municipio;
+use App\Models\NotaLapso;
+use App\Models\NotaMateriaPendiente;
+use App\Models\Pais;
+use App\Models\Persona;
+use App\Models\Seccion;
+use App\Models\TipoDocumento;
+use App\Models\User;
+use App\Services\Notas\ReporteNotasService;
+use Database\Seeders\PermisosSeeder;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class ReportesNotasPdfTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $admin;
+    protected AnioEscolar $anio;
+    protected ConfiguracionEvaluacion $config;
+    protected Grado $gradoAnterior;
+    protected Grado $grado;
+    protected Seccion $seccion;
+    protected Inscripcion $insc1;
+    protected Inscripcion $insc2;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(PermisosSeeder::class);
+        $this->seed(RoleSeeder::class);
+
+        $tipoDoc = TipoDocumento::create(['nombre' => 'V', 'status' => true]);
+        $genero = Genero::create(['genero' => 'Femenino', 'status' => true]);
+        $pais = Pais::create(['nameES' => 'Venezuela', 'iso2' => 'VE', 'status' => true]);
+        $estado = Estado::create(['nombre_estado' => 'Portuguesa', 'pais_id' => $pais->id, 'status' => true]);
+        $municipio = Municipio::create(['nombre_municipio' => 'Araure', 'estado_id' => $estado->id, 'status' => true]);
+        $localidad = Localidad::create(['nombre_localidad' => 'Baraure', 'municipio_id' => $municipio->id, 'status' => true]);
+
+        $this->anio = AnioEscolar::create([
+            'inicio_anio_escolar' => '2026-09-01',
+            'cierre_anio_escolar' => '2027-07-31',
+            'status' => 'Activo',
+        ]);
+
+        $this->config = ConfiguracionEvaluacion::create([
+            'anio_escolar_id' => $this->anio->id,
+            'nota_minima' => 1,
+            'nota_maxima' => 20,
+            'nota_aprobatoria' => 10,
+            'regla_redondeo' => 'half_up',
+            'porcentaje_alerta_reprobados' => 30.00,
+            'max_lapsos' => 3,
+            'momentos_quedada' => 4,
+            'max_areas_pendientes' => 2,
+        ]);
+
+        foreach ([
+            ['A', 'Excelente', 19, 20],
+            ['B', 'Bueno', 16, 18],
+            ['C', 'Aprobado', 12, 15],
+            ['D', 'Regular', 10, 11],
+            ['E', 'Deficiente', 1, 9],
+        ] as [$letra, $desc, $desde, $hasta]) {
+            EscalaLiteral::create([
+                'anio_escolar_id' => $this->anio->id,
+                'letra' => $letra,
+                'descripcion' => $desc,
+                'nota_desde' => $desde,
+                'nota_hasta' => $hasta,
+            ]);
+        }
+
+        $calendario = CalendarioAcademico::create([
+            'anio_escolar_id' => $this->anio->id,
+            'estado' => EstadoCalendario::Confirmado,
+            'fecha_confirmacion' => now(),
+        ]);
+
+        $this->admin = User::factory()->create([
+            'email_verified_at' => now(),
+            'debe_cambiar_password' => false,
+            'password' => Hash::make('Password123'),
+            'activo' => true,
+            'rol_principal' => 'Admin',
+        ]);
+        $this->admin->assignRole('Admin');
+
+        $personaDoc = Persona::create([
+            'primer_nombre' => 'Carolina',
+            'primer_apellido' => 'Ramos',
+            'numero_documento' => '14000010',
+            'fecha_nacimiento' => '1985-01-01',
+            'tipo_documento_id' => $tipoDoc->id,
+            'genero_id' => $genero->id,
+            'localidad_id' => $localidad->id,
+            'email' => 'carolina.rep@test.com',
+            'status' => true,
+        ]);
+        $docente = Docente::create(['anio_escolar_id' => $this->anio->id, 'persona_id' => $personaDoc->id, 'status' => true]);
+
+        $this->gradoAnterior = Grado::create(['numero_grado' => '2', 'capacidad_max' => 35, 'min_seccion' => 1, 'max_seccion' => 4, 'status' => true]);
+        $this->grado = Grado::create(['numero_grado' => '3', 'capacidad_max' => 35, 'min_seccion' => 1, 'max_seccion' => 4, 'status' => true]);
+        $this->seccion = Seccion::create(['nombre' => 'A', 'cantidad_actual' => 2, 'grado_id' => $this->grado->id, 'status' => true]);
+        GradoSeccion::create(['grado_id' => $this->grado->id, 'seccion_id' => $this->seccion->id, 'status' => true]);
+
+        $this->insc1 = $this->crearInscripcion('Maria', 'Valera', '34000001', 1, $tipoDoc->id, $genero->id, $localidad->id);
+        $this->insc2 = $this->crearInscripcion('Angel', 'Tapias', '34000002', 2, $tipoDoc->id, $genero->id, $localidad->id);
+
+        $lapsos = [];
+        for ($l = 1; $l <= 3; $l++) {
+            $lapsos[$l] = Lapso::create([
+                'anio_escolar_id' => $this->anio->id,
+                'calendario_academico_id' => $calendario->id,
+                'numero' => $l,
+                'nombre' => "Lapso {$l}",
+                'fecha_inicio' => '2025-09-15',
+                'fecha_fin' => '2025-12-15',
+                'fecha_limite_carga' => '2025-12-20 23:59:59',
+                'estado' => EstadoLapso::Cerrado,
+            ]);
+        }
+
+        // Castellano: Est 1 saca 6, 8, 4 -> Df = (6+8+4)/3 = 6; Est 2 saca 14, 14, 14 -> Df = 14; Secc = (6+14)/2 = 10.00
+        $areaCast = AreaFormacion::create(['nombre_area_formacion' => 'Castellano', 'codigo_area' => 1, 'siglas' => 'CAST', 'bloques_semanales' => 4, 'status' => true]);
+        $areaOyc = AreaFormacion::create(['nombre_area_formacion' => 'Orientación y Convivencia', 'codigo_area' => 13, 'siglas' => 'OC', 'bloques_semanales' => 2, 'status' => true]);
+        GradoAreaFormacion::create(['grado_id' => $this->grado->id, 'area_formacion_id' => $areaCast->id, 'escala' => 'numerica', 'status' => true]);
+        GradoAreaFormacion::create(['grado_id' => $this->grado->id, 'area_formacion_id' => $areaOyc->id, 'escala' => 'literal', 'status' => true]);
+
+        $notasEst1 = [1 => 6, 2 => 8, 3 => 4];
+        foreach ([1, 2, 3] as $l) {
+            NotaLapso::create([
+                'inscripcion_id' => $this->insc1->id,
+                'area_formacion_id' => $areaCast->id,
+                'lapso_id' => $lapsos[$l]->id,
+                'inasistencias' => $l === 1 ? 2 : 0,
+                'porcentaje_inasistencias' => $l === 1 ? 20.00 : null,
+                'nota_lapso' => $notasEst1[$l],
+                'nota_definitiva' => 6,
+                'aprobada' => false,
+                'origen' => OrigenNotaLapso::Docente,
+                'estado' => EstadoNotaLapso::Definitiva,
+                'registrada_at' => now(),
+            ]);
+
+            NotaLapso::create([
+                'inscripcion_id' => $this->insc2->id,
+                'area_formacion_id' => $areaCast->id,
+                'lapso_id' => $lapsos[$l]->id,
+                'inasistencias' => 0,
+                'porcentaje_inasistencias' => null,
+                'nota_lapso' => 14,
+                'nota_definitiva' => 14,
+                'aprobada' => true,
+                'origen' => OrigenNotaLapso::Docente,
+                'estado' => EstadoNotaLapso::Definitiva,
+                'registrada_at' => now(),
+            ]);
+        }
+
+        // Orientación y Convivencia (A, C, D -> Df = C)
+        $cargaOyc = CargaAcademica::create([
+            'calendario_academico_id' => $calendario->id,
+            'docente_id' => $docente->id,
+            'tipo' => TipoAsignacionNota::Area,
+            'area_formacion_id' => $areaOyc->id,
+            'grado_seccion_id' => GradoSeccion::first()->id,
+            'activa' => true,
+        ]);
+        foreach ([1 => ['A', 20], 2 => ['C', 15], 3 => ['D', 11]] as $l => [$letra, $val]) {
+            $cal = Calificacion::create([
+                'carga_academica_id' => $cargaOyc->id,
+                'lapso_id' => $lapsos[$l]->id,
+                'inscripcion_id' => $this->insc1->id,
+                'literal' => $letra,
+                'nota' => $val,
+                'nota_calculada' => $val,
+            ]);
+            NotaLapso::create([
+                'inscripcion_id' => $this->insc1->id,
+                'area_formacion_id' => $areaOyc->id,
+                'lapso_id' => $lapsos[$l]->id,
+                'calificacion_id' => $cal->id,
+                'nota_lapso' => $val,
+                'nota_definitiva' => $val,
+                'aprobada' => true,
+                'origen' => OrigenNotaLapso::Docente,
+                'estado' => EstadoNotaLapso::Definitiva,
+                'registrada_at' => now(),
+            ]);
+        }
+
+        // Grupo Estable Ajedrez (D, C, C -> Df = C)
+        $ajedrez = GrupoEstable::create(['codigo' => 'AP-02', 'nombre_grupo_estable' => 'Ajedrez', 'status' => true]);
+        $cargaAjedrez = CargaAcademica::create([
+            'calendario_academico_id' => $calendario->id,
+            'docente_id' => $docente->id,
+            'tipo' => TipoAsignacionNota::GrupoEstable,
+            'area_formacion_id' => null,
+            'grado_seccion_id' => null,
+            'grupo_estable_id' => $ajedrez->id,
+            'activa' => true,
+        ]);
+        foreach ([1 => ['D', 11], 2 => ['C', 15], 3 => ['C', 15]] as $l => [$letra, $val]) {
+            Calificacion::create([
+                'carga_academica_id' => $cargaAjedrez->id,
+                'lapso_id' => $lapsos[$l]->id,
+                'inscripcion_id' => $this->insc1->id,
+                'literal' => $letra,
+                'nota' => $val,
+                'nota_calculada' => $val,
+            ]);
+        }
+
+        // Materia pendiente aprobada en 1° momento (10, *, *, *)
+        NotaMateriaPendiente::create([
+            'inscripcion_id' => $this->insc1->id,
+            'area_formacion_id' => $areaCast->id,
+            'grado_origen_id' => $this->gradoAnterior->id,
+            'momento' => 1,
+            'nota' => 10,
+            'estado' => NotaMateriaPendiente::ESTADO_APROBADA,
+        ]);
+    }
+
+    private function crearInscripcion(string $nom, string $ape, string $ced, int $numLista, int $td, int $gen, int $loc): Inscripcion
+    {
+        $p = Persona::create([
+            'primer_nombre' => $nom,
+            'primer_apellido' => $ape,
+            'numero_documento' => $ced,
+            'fecha_nacimiento' => '2011-03-01',
+            'tipo_documento_id' => $td,
+            'genero_id' => $gen,
+            'localidad_id' => $loc,
+            'email' => strtolower($ced) . '@est.test',
+            'status' => true,
+        ]);
+        $a = Alumno::create(['persona_id' => $p->id, 'talla_zapato' => '38', 'peso' => 45, 'estatura' => 1.55, 'status' => 'Activo']);
+
+        return Inscripcion::create([
+            'anio_escolar_id' => $this->anio->id,
+            'alumno_id' => $a->id,
+            'grado_id' => $this->grado->id,
+            'seccion_id' => $this->seccion->id,
+            'numero_lista' => $numLista,
+            'tipo_inscripcion' => 'nuevo_ingreso',
+            'status' => 'Activo',
+        ]);
+    }
+
+    public function test_calculos_de_boletin_y_sabana_incluyen_df_numerica_literal_secc_ina_y_asteriscos(): void
+    {
+        $service = app(ReporteNotasService::class);
+
+        // 1. Verificar cálculo de letra definitiva A + C + D -> C
+        $escalas = EscalaLiteral::delAnio($this->anio->id)->get();
+        $this->assertSame('C', $service->calcularLiteralDefinitivo(['A', 'C', 'D'], $escalas, $this->config));
+        $this->assertSame('C', $service->calcularLiteralDefinitivo(['D', 'C', 'C'], $escalas, $this->config));
+
+        // 2. Verificar Boletín de Est 1
+        $datosBoletin = $service->datosBoletinSeccion($this->anio, $this->seccion, 3, $this->insc1->id);
+        $this->assertCount(1, $datosBoletin['boletines']);
+        $b1 = $datosBoletin['boletines']->first();
+
+        $filaCast = collect($b1['filas_areas'])->firstWhere('nombre', 'CASTELLANO');
+        $this->assertSame(6, $filaCast['definitiva']);
+        $this->assertSame(10.0, $filaCast['secc']);
+        $this->assertSame(20.0, $filaCast['inas'][1]);
+        $this->assertNull($filaCast['inas'][2]);
+
+        $filaOyc = collect($b1['filas_areas'])->firstWhere('nombre', 'ORIENTACIÓN Y CONVIVENCIA');
+        $this->assertSame('C', $filaOyc['definitiva']);
+
+        $this->assertSame(2, $b1['posicion_seccion']); // Est 2 tiene 14.00 (pos 1), Est 1 tiene 6.00 (pos 2)
+        $this->assertSame(10.0, $b1['promedio_seccion']);
+        $this->assertSame([1 => '10', 2 => '*', 3 => '*', 4 => '*'], $b1['materias_pendientes'][0]['momentos']);
+
+        // 3. Verificar Sábana: columnas abreviadas CA, OC, PG (sin columna "Ajedrez")
+        $datosSabana = $service->datosSabanaSeccion($this->anio, $this->seccion);
+        $abrevs = $datosSabana['columnas']->pluck('abrev')->all();
+        $this->assertSame(['CA', 'OC', 'PG'], $abrevs);
+
+        $filaValera = collect($datosSabana['filas'])->first(fn ($f) => str_contains($f['nombre'], 'VALERA'));
+        $this->assertNotNull($filaValera);
+
+        $colCa = $datosSabana['columnas']->firstWhere('abrev', 'CA')['clave'];
+        $colOc = $datosSabana['columnas']->firstWhere('abrev', 'OC')['clave'];
+        $this->assertSame(['1' => '06', '2' => '08', '3' => '04', 'df' => '06'], $filaValera['celdas'][$colCa]);
+        $this->assertSame(['1' => 'A', '2' => 'C', '3' => 'D', 'df' => 'C'], $filaValera['celdas'][$colOc]);
+        $this->assertSame(['1' => 'D', '2' => 'C', '3' => 'C', 'df' => 'C'], $filaValera['celdas']['pg']);
+    }
+
+    public function test_descargas_pdf_de_boletin_individual_boletin_seccion_y_sabana_funcionan(): void
+    {
+        $this->actingAs($this->admin)
+            ->get(route('admin.reportes_notas.index'))
+            ->assertOk()
+            ->assertSee('Boletines de Calificaciones y Sábana de Notas');
+
+        $respIndividual = $this->actingAs($this->admin)
+            ->get(route('admin.reportes_notas.boletin_individual', ['inscripcion' => $this->insc1->id, 'lapso' => 3]));
+        $respIndividual->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $respIndividual->headers->get('content-type'));
+        $this->assertStringStartsWith('%PDF-', $respIndividual->getContent());
+
+        $respSeccion = $this->actingAs($this->admin)
+            ->get(route('admin.reportes_notas.boletin_seccion', ['seccion' => $this->seccion->id, 'lapso' => 3]));
+        $respSeccion->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $respSeccion->headers->get('content-type'));
+        $this->assertStringStartsWith('%PDF-', $respSeccion->getContent());
+
+        $respSabana = $this->actingAs($this->admin)
+            ->get(route('admin.reportes_notas.sabana', $this->seccion));
+        $respSabana->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $respSabana->headers->get('content-type'));
+        $this->assertStringStartsWith('%PDF-', $respSabana->getContent());
+    }
+}
