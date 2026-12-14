@@ -89,6 +89,23 @@ class Persona extends Model
         return $this->hasOne(Docente::class, 'persona_id', 'id');
     }
 
+    public function personal()
+    {
+        return $this->hasOne(Personal::class, 'persona_id', 'id');
+    }
+
+    public function horarioLaboral()
+    {
+        return $this->hasManyThrough(
+            HorarioLaboral::class,
+            Personal::class,
+            'persona_id',
+            'personal_id',
+            'id',
+            'id'
+        );
+    }
+
     public function representante()
     {
         return $this->hasOne(Representante::class, 'persona_id');

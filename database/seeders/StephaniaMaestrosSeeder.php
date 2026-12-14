@@ -19,6 +19,7 @@ class StephaniaMaestrosSeeder extends Seeder
             CargaAcademicaTS0Seeder::class,
             InscripcionTS3Seeder::class,
             GrupoEstableTS1Seeder::class,
+            PersonalDemoSeeder::class,
         ]);
 
         // TS4: 2 solicitudes de disponibilidad pendientes de prueba para el docente de prueba
