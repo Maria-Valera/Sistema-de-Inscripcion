@@ -155,8 +155,10 @@
                         <div class="header-left d-flex align-items-center gap-3">
                             <div class="header-icon"><i class="fas fa-chalkboard-teacher"></i></div>
                             <div>
-                                <h3 class="mb-0">Planilla del Docente (Registro Informativo · 4 Cortes)</h3>
-                                <p class="mb-0 text-muted">Descarga la planilla oficial por Año, Sección, Área de Formación y Lapso</p>
+                                <h3 class="mb-0">
+                                    Planilla del Docente · {{ $seccionSeleccionada?->grado?->nombre_grado }} {{ $seccionSeleccionada?->nombre }}
+                                </h3>
+                                <p class="mb-0 text-muted">Registro Informativo (4 Cortes) filtrado por la sección seleccionada arriba</p>
                             </div>
                         </div>
                     </div>
@@ -196,10 +198,14 @@
                                                                 <i class="fas fa-file-pdf me-1"></i> L{{ $lap->numero }}
                                                             </a>
                                                         @else
-                                                            <button type="button" class="btn btn-sm btn-outline-secondary" disabled
-                                                                title="{{ $estP['motivo'] }}">
-                                                                <i class="fas fa-lock me-1"></i> L{{ $lap->numero }}
-                                                            </button>
+                                                            <span class="d-inline-block" tabindex="0"
+                                                                data-bs-toggle="tooltip" data-bs-placement="top"
+                                                                title="{{ $estP['motivo'] }}"
+                                                                style="cursor: not-allowed;">
+                                                                <button type="button" class="btn btn-sm btn-outline-secondary" disabled style="pointer-events: none;">
+                                                                    <i class="fas fa-lock me-1"></i> L{{ $lap->numero }}
+                                                                </button>
+                                                            </span>
                                                         @endif
                                                     @endforeach
                                                 </div>
@@ -226,6 +232,10 @@
                     tr.style.display = tr.dataset.texto.includes(q) ? '' : 'none';
                 });
             });
+
+            if (window.bootstrap?.Tooltip) {
+                document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => new window.bootstrap.Tooltip(el));
+            }
         });
     </script>
 @stop

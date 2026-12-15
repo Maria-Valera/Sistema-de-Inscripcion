@@ -141,10 +141,14 @@
                                         <i class="fas fa-file-pdf me-1"></i> Planilla del Docente (Lapso {{ $lapsoSeleccionado->numero }})
                                     </a>
                                 @else
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled
-                                        title="{{ $estadoPlanilla['motivo'] ?? 'Disponible al cerrar los 4 cortes con todas sus notas.' }}">
-                                        <i class="fas fa-lock me-1"></i> Planilla (Lapso {{ $lapsoSeleccionado->numero }})
-                                    </button>
+                                    <span class="d-inline-block" tabindex="0"
+                                        data-bs-toggle="tooltip" data-bs-placement="left"
+                                        title="{{ $estadoPlanilla['motivo'] ?? 'Disponible al cerrar los 4 cortes con todas sus notas.' }}"
+                                        style="cursor: not-allowed;">
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" disabled style="pointer-events: none;">
+                                            <i class="fas fa-lock me-1"></i> Planilla (Lapso {{ $lapsoSeleccionado->numero }})
+                                        </button>
+                                    </span>
                                 @endif
                             @endif
                         @endcan
@@ -538,6 +542,10 @@
             inputClases?.addEventListener('input', actualizarPreviewInasistencias);
             inputsIna.forEach((inp) => inp.addEventListener('input', actualizarPreviewInasistencias));
             actualizarPreviewInasistencias();
+
+            if (window.bootstrap?.Tooltip) {
+                document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => new window.bootstrap.Tooltip(el));
+            }
         });
     </script>
 @stop

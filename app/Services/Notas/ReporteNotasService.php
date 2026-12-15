@@ -704,6 +704,160 @@ class ReporteNotasService
         return ['habilitada' => true, 'motivo' => null];
     }
 
+
+        /**
+     * Evalúa en lote (en ~4 consultas SQL) si la Planilla del Docente está habilitada para cada par (carga, lapso),
+     * evitando consultas N+1 al listar las planillas de una sección.
+     *
+     * @param  Collection<int, CargaAcademica>  $cargas
+     * @param  Collection<int, Lapso>  $lapsos
+     * @return array<string, array{habilitada: bool, motivo: ?string}>
+     */
+    public function estadosPlanillaLote(Collection $cargas, Collection $lapsos, int $anioEscolarId): array
+    {
+        if ($cargas->isEmpty() || $lapsos->isEmpty()) {
+            return [];
+        }
+
+        $lapsos->loadMissing(['cortes' => fn ($q) => $q->orderBy('numero')]);
+
+        $cargaIds = $cargas->pluck('id')->all();
+        $lapsoIds = $lapsos->pluck('id')->all();
+
+        $cortesPorLapso = [];
+        $todosCorteIds = [];
+        foreach ($lapsos as $lap) {
+            $cuatro = $lap->cortes->take(4)->values();
+            $cortesPorLapso[$lap->id] = [
+                'total' => $cuatro->count(),
+                'cerrados' => $cuatro->filter(fn ($c) => $c->estado === EstadoCorte::Cerrado)->count(),
+            ];
+            foreach ($cuatro as $c) {
+                $todosCorteIds[] = $c->id;
+            }
+        }
+
+        // 1 consulta: estudiantes activos por sección
+        $seccionIds = $cargas->map(fn ($c) => $c->gradoSeccion?->seccion_id)->filter()->unique()->values()->all();
+        $inscripcionesBase = Inscripcion::where('anio_escolar_id', $anioEscolarId)
+            ->whereIn('status', ['Activo', '1', 1]);
+        if (Schema::hasColumn('inscripcions', 'fecha_retiro')) {
+            $inscripcionesBase->whereNull('fecha_retiro');
+        }
+
+        $totalEstPorSeccion = $seccionIds !== []
+            ? (clone $inscripcionesBase)
+                ->whereIn('seccion_id', $seccionIds)
+                ->selectRaw('seccion_id, COUNT(*) as total')
+                ->groupBy('seccion_id')
+                ->pluck('total', 'seccion_id')
+            : collect();
+
+        // 1 consulta por grado presente (normalmente solo 1 grado) para saber áreas literales
+        $literalesPorGrado = [];
+        foreach ($cargas->map(fn ($c) => $c->gradoSeccion?->grado_id)->filter()->unique() as $gId) {
+            $literalesPorGrado[(int) $gId] = $this->areasLiteralesDelGrado((int) $gId);
+        }
+
+        // 1 consulta: conteo de notas de corte cargadas por (carga, lapso) en los 4 cortes
+        $conteoCortes = ($todosCorteIds !== [])
+            ? CorteNota::whereIn('carga_academica_id', $cargaIds)
+                ->whereIn('lapso_id', $lapsoIds)
+                ->whereIn('corte_id', $todosCorteIds)
+                ->whereNotNull('nota_corte')
+                ->selectRaw('carga_academica_id, lapso_id, COUNT(*) as total')
+                ->groupBy('carga_academica_id', 'lapso_id')
+                ->get()
+                ->mapWithKeys(fn ($r) => ["{$r->carga_academica_id}_{$r->lapso_id}" => (int) $r->total])
+            : collect();
+
+        // 1 consulta: conteo de calificaciones literales cargadas por (carga, lapso)
+        $conteoLiterales = Calificacion::whereIn('carga_academica_id', $cargaIds)
+            ->whereIn('lapso_id', $lapsoIds)
+            ->whereNotNull('literal')
+            ->where('literal', '!=', '')
+            ->selectRaw('carga_academica_id, lapso_id, COUNT(*) as total')
+            ->groupBy('carga_academica_id', 'lapso_id')
+            ->get()
+            ->mapWithKeys(fn ($r) => ["{$r->carga_academica_id}_{$r->lapso_id}" => (int) $r->total]);
+
+        $cargaService = new CargaNotasService();
+        $estados = [];
+
+        foreach ($cargas as $carga) {
+            $esGrupo = $carga->tipo === TipoAsignacionNota::GrupoEstable;
+            $gradoId = (int) ($carga->gradoSeccion?->grado_id ?? 0);
+            $seccionId = $carga->gradoSeccion?->seccion_id;
+
+            $esCualitativa = $esGrupo
+                || ($carga->area_formacion_id && isset($literalesPorGrado[$gradoId][(int) $carga->area_formacion_id]));
+
+            $totalEst = $esGrupo
+                ? $cargaService->estudiantesElegibles($carga, $anioEscolarId)->count()
+                : (int) ($seccionId ? ($totalEstPorSeccion->get($seccionId) ?? 0) : 0);
+
+            foreach ($lapsos as $lap) {
+                $clave = "{$carga->id}_{$lap->id}";
+
+                if ($totalEst <= 0) {
+                    $estados[$clave] = [
+                        'habilitada' => false,
+                        'motivo' => 'No hay estudiantes activos asignados a esta carga académica.',
+                    ];
+                    continue;
+                }
+
+                $infoC = $cortesPorLapso[$lap->id] ?? ['total' => 0, 'cerrados' => 0];
+                $cuatroCerrados = $infoC['total'] === 4 && $infoC['cerrados'] === 4;
+
+                if ($esCualitativa) {
+                    if (! $cuatroCerrados && $lap->estado !== EstadoLapso::Cerrado) {
+                        $estados[$clave] = [
+                            'habilitada' => false,
+                            'motivo' => "Disponible cuando cierren los 4 cortes del {$lap->nombre} ({$infoC['cerrados']}/4 cerrados) o cierre el lapso.",
+                        ];
+                        continue;
+                    }
+
+                    $conLetra = (int) ($conteoLiterales->get($clave) ?? 0);
+                    if ($conLetra < $totalEst) {
+                        $estados[$clave] = [
+                            'habilitada' => false,
+                            'motivo' => "Faltan calificaciones literales por cargar ({$conLetra}/{$totalEst} estudiantes completos).",
+                        ];
+                        continue;
+                    }
+
+                    $estados[$clave] = ['habilitada' => true, 'motivo' => null];
+                    continue;
+                }
+
+                if (! $cuatroCerrados) {
+                    $estados[$clave] = [
+                        'habilitada' => false,
+                        'motivo' => "Solo se puede emitir cuando los 4 cortes del {$lap->nombre} estén cerrados ({$infoC['cerrados']}/4 cerrados).",
+                    ];
+                    continue;
+                }
+
+                $esperadas = $totalEst * 4;
+                $cargadas = (int) ($conteoCortes->get($clave) ?? 0);
+
+                if ($cargadas < $esperadas) {
+                    $estados[$clave] = [
+                        'habilitada' => false,
+                        'motivo' => "Faltan notas por emitir en los 4 cortes ({$cargadas}/{$esperadas} notas registradas).",
+                    ];
+                    continue;
+                }
+
+                $estados[$clave] = ['habilitada' => true, 'motivo' => null];
+            }
+        }
+
+        return $estados;
+    }
+
     /**
      * Construye los datos de la Planilla del Docente ("Registro Informativo de los Procesos de Aprendizaje"):
      * 4 cortes + promedio + definitiva cuantitativa y cualitativa + asistencia/inasistencia/% asistencia.

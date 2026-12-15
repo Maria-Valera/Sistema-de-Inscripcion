@@ -63,23 +63,27 @@ class ReporteNotasController extends Controller
                 ->values()
             : collect();
 
-        // Cargas disponibles para descargar la Planilla del Docente (filtrada automáticamente si es rol Docente)
-        $cargasDocente = $anio
+        // Cargas por tanda (solo la Año y Sección seleccionada + Grupos Estables del año/docente) para evitar cuellos de botella
+        $cargasDocente = ($anio && $seccionSeleccionada)
             ? CargaAcademica::with(['docente.persona', 'areaFormacion', 'gradoSeccion.grado', 'gradoSeccion.seccion', 'grupoEstable'])
                 ->where('activa', true)
                 ->whereHas('calendarioAcademico', fn ($q) => $q->where('anio_escolar_id', $anio->id))
+                ->where(function ($q) use ($seccionSeleccionada) {
+                    $q->whereHas('gradoSeccion', fn ($gs) => $gs->where('seccion_id', $seccionSeleccionada->id))
+                        ->orWhere(function ($qg) {
+                            $qg->where('tipo', \App\Enums\TipoAsignacionNota::GrupoEstable->value)
+                                ->whereNull('grado_seccion_id');
+                        });
+                })
                 ->when($user->esSoloDocente(), fn ($q) => $q->where('docente_id', $user->docente?->id ?? -1))
                 ->orderBy('tipo')
                 ->orderBy('id')
                 ->get()
             : collect();
 
-        $estadosPlanilla = [];
-        foreach ($cargasDocente as $cDoc) {
-            foreach ($lapsos as $lap) {
-                $estadosPlanilla["{$cDoc->id}_{$lap->id}"] = $service->estadoPlanillaDocente($cDoc, $lap);
-            }
-        }
+        $estadosPlanilla = $anio
+            ? $service->estadosPlanillaLote($cargasDocente, $lapsos, $anio->id)
+            : [];
 
         return view('admin.notas.reportes.index', compact(
             'anio',
