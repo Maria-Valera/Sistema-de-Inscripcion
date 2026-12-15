@@ -596,16 +596,13 @@ class HorarioLaboralController extends Controller
             }
         }
 
-        $resumen = [
-            'enviados'   => $enviados,
-            'sin_correo' => $sinCorreo,
-            'errores'    => $errores,
-        ];
-
         return redirect()
-            ->back()
-            ->with('success', "Enviados: {$enviados}. Sin correo: {$sinCorreo}. Errores: {$errores}.")
-            ->with('resumen_envio_correos', $resumen);
+            ->route('admin.horario-laboral.index')
+            ->with('envio_masivo_resumen', [
+                'enviados'   => $enviados,
+                'sin_correo' => $sinCorreo,
+                'errores'    => $errores,
+            ]);
     }
 
     private function construirPdfLaboral(int $personalId): array

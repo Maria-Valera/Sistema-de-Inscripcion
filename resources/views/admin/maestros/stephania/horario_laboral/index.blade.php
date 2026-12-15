@@ -53,18 +53,6 @@
             </div>
         @endif
 
-        @if(session('resumen_envio_correos'))
-            @php $resEnvio = session('resumen_envio_correos'); @endphp
-            <div class="alert alert-info alert-dismissible fade show shadow-sm mb-4" role="alert" style="border-radius: 10px;">
-                <i class="fas fa-envelope-open-text me-2"></i>
-                <strong>Resumen de envío:</strong>
-                Enviados: {{ $resEnvio['enviados'] ?? 0 }} &middot;
-                Sin correo: {{ $resEnvio['sin_correo'] ?? 0 }} &middot;
-                Errores: {{ $resEnvio['errores'] ?? 0 }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-            </div>
-        @endif
-
         @if($errors->any())
             <div class="alert alert-danger alert-dismissible fade show shadow-sm mb-4" role="alert" style="border-radius: 10px;">
                 <i class="fas fa-exclamation-circle me-2"></i>{{ $errors->first() }}
@@ -495,6 +483,39 @@
             </div>
         </div>
     </div>
+    @if(session('envio_masivo_resumen'))
+        @php
+            $resEnvio = session('envio_masivo_resumen');
+            $tieneErroresEnvio = ($resEnvio['errores'] ?? 0) > 0;
+        @endphp
+        <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1085;">
+            <div id="toastEnvioMasivo"
+                 class="toast align-items-center border-0 shadow {{ $tieneErroresEnvio ? 'text-bg-warning' : 'text-bg-success' }}"
+                 role="alert"
+                 aria-live="assertive"
+                 aria-atomic="true"
+                 data-bs-autohide="true"
+                 data-bs-delay="5000"
+                 style="border-radius: 10px; min-width: 310px;">
+                <div class="d-flex align-items-center p-2">
+                    <div class="toast-body">
+                        <div class="fw-bold mb-1">
+                            <i class="fas fa-envelope-open-text me-1"></i> Resumen de envío
+                        </div>
+                        <div>
+                            Enviados: {{ $resEnvio['enviados'] ?? 0 }} &middot;
+                            Sin correo: {{ $resEnvio['sin_correo'] ?? 0 }} &middot;
+                            Errores: {{ $resEnvio['errores'] ?? 0 }}
+                        </div>
+                    </div>
+                    <button type="button"
+                            class="btn-close {{ $tieneErroresEnvio ? '' : 'btn-close-white' }} me-2 m-auto"
+                            data-bs-dismiss="toast"
+                            aria-label="Cerrar"></button>
+                </div>
+            </div>
+        </div>
+    @endif
 @stop
 
 @section('js')
@@ -564,6 +585,15 @@
             if (selectJornada) {
                 selectJornada.addEventListener('change', toggleBloquesPorDia);
                 toggleBloquesPorDia();
+            }
+
+            const toastEl = document.getElementById('toastEnvioMasivo');
+            if (toastEl) {
+                if (window.bootstrap && bootstrap.Toast) {
+                    new bootstrap.Toast(toastEl).show();
+                } else if (window.jQuery && typeof jQuery(toastEl).toast === 'function') {
+                    jQuery(toastEl).toast('show');
+                }
             }
         })();
     </script>

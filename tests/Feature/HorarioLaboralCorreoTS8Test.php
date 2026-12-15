@@ -160,8 +160,9 @@ class HorarioLaboralCorreoTS8Test extends TestCase
             ->withSession(['anio_escolar_id' => $this->anioActivo->id])
             ->post(route('admin.horario-laboral.enviar-correos-masivo'));
 
-        $response->assertRedirect();
-        $response->assertSessionHas('resumen_envio_correos', [
+        $response->assertRedirect(route('admin.horario-laboral.index'));
+        $response->assertSessionMissing('success');
+        $response->assertSessionHas('envio_masivo_resumen', [
             'enviados'   => 2,
             'sin_correo' => 1,
             'errores'    => 0,
@@ -284,7 +285,7 @@ class HorarioLaboralCorreoTS8Test extends TestCase
         ]);
     }
 
-    public function test_11_bulk_desde_index_muestra_resumen_en_alerta(): void
+    public function test_11_bulk_desde_index_muestra_resumen_en_toast_sin_doble_alerta(): void
     {
         Mail::fake();
 
@@ -298,8 +299,12 @@ class HorarioLaboralCorreoTS8Test extends TestCase
             ->post(route('admin.horario-laboral.enviar-correos-masivo'));
 
         $response->assertStatus(200);
-        $response->assertSee('Resumen de envío:');
+        $response->assertSee('id="toastEnvioMasivo"', false);
+        $response->assertSee('Resumen de envío');
         $response->assertSee('Enviados: 1');
         $response->assertSee('Sin correo: 1');
+        $response->assertSee('Errores: 0');
+        $response->assertDontSee('alert-success');
+        $response->assertDontSee('alert-info');
     }
 }
