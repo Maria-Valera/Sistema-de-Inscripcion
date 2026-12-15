@@ -364,6 +364,23 @@ class ValidadorHorarioService
                     $celdasBloqueadas[$d . '_' . $b] = true;
                 }
             }
+
+            $corteManana = $config->bloqueFinMananaEfectivo();
+            $tipoJornada = $dData['docente']->tipo_jornada ?? 'completo';
+            if ($tipoJornada === 'parcial_manana') {
+                for ($d = 1; $d <= $totalDias; $d++) {
+                    for ($b = $corteManana + 1; $b <= $numeroBloques; $b++) {
+                        $celdasBloqueadas[$d . '_' . $b] = true;
+                    }
+                }
+            } elseif ($tipoJornada === 'parcial_tarde') {
+                for ($d = 1; $d <= $totalDias; $d++) {
+                    for ($b = 1; $b <= min($corteManana, $numeroBloques); $b++) {
+                        $celdasBloqueadas[$d . '_' . $b] = true;
+                    }
+                }
+            }
+
             $espaciosLibres = max(0, $totalBloquesSemana - count($celdasBloqueadas));
 
             if ($bloquesReq > $espaciosLibres) {

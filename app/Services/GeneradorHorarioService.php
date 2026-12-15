@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\Dia;
 use App\Models\BloqueReservado;
 use App\Models\CargaAcademica;
+use App\Models\ConfiguracionHorario;
 use App\Models\DocenteAreaGrado;
 use App\Models\DocenteIndisponibilidad;
 use App\Models\AreaFormacion;
@@ -105,6 +106,55 @@ Class GeneradorHorarioService
     }
 
 
+    /**
+     * Marca en $docenteOcupado los bloques fuera de la jornada laboral del docente
+     * (parcial_manana o parcial_tarde) según bloqueFinMananaEfectivo().
+     */
+    private function marcarJornadaNoDisponible(
+        ConfiguracionHorario $config,
+        array &$docenteOcupado,
+        ?int $docenteId = null,
+        ?int $totalBloquesOverride = null
+    ): void {
+        $totalBloques = $totalBloquesOverride ?? (int) $config->numero_bloques;
+        if ($totalBloques <= 0) {
+            return;
+        }
+
+        $corte = $config->bloqueFinMananaEfectivo();
+
+        $query = Docente::where('status', true)
+            ->whereIn('tipo_jornada', ['parcial_manana', 'parcial_tarde']);
+
+        if ($docenteId !== null) {
+            $query->where('id', $docenteId);
+        }
+
+        $docentes = $query->get(['id', 'tipo_jornada']);
+
+        foreach ($docentes as $docente) {
+            if ($docente->tipo_jornada === 'parcial_manana') {
+                $desde = $corte + 1;
+                $hasta = $totalBloques;
+            } elseif ($docente->tipo_jornada === 'parcial_tarde') {
+                $desde = 1;
+                $hasta = min($corte, $totalBloques);
+            } else {
+                continue;
+            }
+
+            if ($desde > $hasta) {
+                continue;
+            }
+
+            for ($dia = 1; $dia <= 5; $dia++) {
+                for ($bloque = $desde; $bloque <= $hasta; $bloque++) {
+                    $docenteOcupado[$docente->id . '_' . $dia . '_' . $bloque] = true;
+                }
+            }
+        }
+    }
+
     public function InicializarMatrices(int $anioEscolar): array
     {
         //marcar y guardar quien esta ocupado y restricciones de cada docente
@@ -129,6 +179,10 @@ Class GeneradorHorarioService
             $clave = $nd->docente_id . '_' . $dia . '_' . $nd->bloque;
             $docenteOcupado[$clave] = true;
         }
+
+        // Marca bloques fuera de la jornada (parcial_manana / parcial_tarde)
+        $configHorario = app(ConfiguracionHorarioService::class)->actual($anioEscolar);
+        $this->marcarJornadaNoDisponible($configHorario, $docenteOcupado);
 
         //busca indisponibilidades no_preferente aprobadas (para costoPosicion en M5/P6)
         $noPreferente = DocenteIndisponibilidad::where('anio_escolar_id', $anioEscolar)
@@ -925,6 +979,9 @@ Class GeneradorHorarioService
                 $docenteOcupado[$clave] = true;
             }
 
+            $configHorario = app(ConfiguracionHorarioService::class)->actual($anioEscolar);
+            $this->marcarJornadaNoDisponible($configHorario, $docenteOcupado, $docenteId, $totalBloques);
+
             for ($dia = 1; $dia <= $totalDias; $dia++) {
                 for ($bloque = 1; $bloque <= $totalBloques; $bloque++) {
                     if ($dia == $diaActual && $bloque == $bloqueActual) {
@@ -1001,6 +1058,9 @@ Class GeneradorHorarioService
                 $clave = $nd->docente_id . '_' . $diaNum . '_' . $bloqueNum;
                 $docenteOcupado[$clave] = true;
             }
+
+            $configHorario = app(ConfiguracionHorarioService::class)->actual($anioEscolar);
+            $this->marcarJornadaNoDisponible($configHorario, $docenteOcupado, null, $totalBloques);
 
             foreach ($asignacionesExistentes as $index => $otraAsignacion) {
                 $otroDia = (int) ($otraAsignacion['dia'] ?? 0);

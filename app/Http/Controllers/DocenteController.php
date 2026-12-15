@@ -239,6 +239,7 @@ class DocenteController extends Controller
             'codigo' => 'nullable|numeric',
             'dependencia' => 'nullable|string|max:100',
             'horas_academicas' => 'nullable',
+            'tipo_jornada' => 'required|in:completo,parcial_manana,parcial_tarde',
         ], [
             'tipo_documento_id.required' => 'El tipo de documento es obligatorio',
             'numero_documento.required' => 'La cédula es obligatoria',
@@ -293,6 +294,7 @@ class DocenteController extends Controller
                         'codigo'           => $request->codigo,
                         'dependencia'      => $request->dependencia,
                         'horas_academicas' => $request->horas_academicas,
+                        'tipo_jornada'     => $request->tipo_jornada,
                         'status'           => true,
                     ]);
                     $docente = $docenteInactivo;
@@ -303,6 +305,7 @@ class DocenteController extends Controller
                         'dependencia'      => $request->dependencia,
                         'persona_id'       => $persona->id,
                         'horas_academicas' => $request->horas_academicas,
+                        'tipo_jornada'     => $request->tipo_jornada,
                         'status'           => true,
                     ]);
                 }
@@ -332,6 +335,7 @@ class DocenteController extends Controller
                     'dependencia'      => $request->dependencia,
                     'persona_id'       => $persona->id,
                     'horas_academicas' => $request->horas_academicas,
+                    'tipo_jornada'     => $request->tipo_jornada,
                     'status'           => true,
                 ]);
             }
@@ -388,6 +392,7 @@ class DocenteController extends Controller
                 'codigo' => 'nullable|numeric',
                 'dependencia' => 'nullable|string|max:100',
                 'horas_academicas' => 'nullable',
+                'tipo_jornada' => 'required|in:completo,parcial_manana,parcial_tarde',
             ],
             [
                 'tipo_documento_id.required' => 'El tipo de documento es obligatorio',
@@ -433,6 +438,7 @@ class DocenteController extends Controller
                 'codigo' => $request->codigo,
                 'dependencia' => $request->dependencia,
                 'horas_academicas' => $request->horas_academicas,
+                'tipo_jornada' => $request->tipo_jornada,
             ]);
 
             DB::commit();

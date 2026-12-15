@@ -554,6 +554,48 @@
                                     <small class="d-block mt-1" style="color: #9CA3AF !important; font-size: 12px;">Pausa estándar (ej. 0).</small>
                                 </div>
                             </div>
+
+                            <div class="row mt-3 pt-3 border-top" style="border-top-color: #F1F5F9 !important;">
+                                <!-- 5. Fin de la mañana (bloque) -->
+                                <div class="col-lg-6 col-md-8" style="min-width: 0;">
+                                    <label for="bloque_fin_manana" class="form-label text-muted fw-bold d-flex align-items-center gap-1">
+                                        <i class="fas fa-sun" style="color: #4A6FC1; font-size: 0.78rem;"></i>
+                                        <span>Fin de la mañana (bloque)</span>
+                                    </label>
+                                    @php
+                                        $nBloquesActual = (int) old('numero_bloques', $configuracion->numero_bloques ?? 8);
+                                        $corteActual = old('bloque_fin_manana', $configuracion->bloque_fin_manana ?? '');
+                                        $corteEfectivo = ($corteActual !== '' && $corteActual !== null) ? (int) $corteActual : (int) floor($nBloquesActual / 2);
+                                        $autoCorteActual = (int) floor($nBloquesActual / 2);
+                                    @endphp
+                                    <select class="form-select select-modern @error('bloque_fin_manana') is-invalid @enderror"
+                                            id="bloque_fin_manana"
+                                            name="bloque_fin_manana"
+                                            style="border-radius: 8px; border: 1px solid #E5E7EB;">
+                                        <option value="" {{ ($corteActual === '' || $corteActual === null) ? 'selected' : '' }}>
+                                            Automático (Bloque {{ $autoCorteActual }} — mitad de bloques)
+                                        </option>
+                                        @for ($b = 1; $b <= $nBloquesActual; $b++)
+                                            @php
+                                                $infoB = isset($bloques) ? $bloques->get($b) : null;
+                                                $horaLabel = $infoB ? " ({$infoB['inicio']} - {$infoB['fin']})" : '';
+                                            @endphp
+                                            <option value="{{ $b }}" {{ ((string) $corteActual === (string) $b) ? 'selected' : '' }}>
+                                                Bloque {{ $b }}{{ $horaLabel }}
+                                            </option>
+                                        @endfor
+                                    </select>
+                                    @error('bloque_fin_manana')
+                                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                                    @enderror
+                                    <small class="d-block mt-1" style="color: #9CA3AF !important; font-size: 12px;">
+                                        Si se deja vacío, se calcula como la mitad de los bloques (ej. 8 bloques → mañana B1..B4, tarde B5..B8).
+                                    </small>
+                                    <div id="rangoJornadaPreview" class="mt-1 px-2 py-1 rounded d-inline-block" style="background-color: #EFF6FF; color: #1E3A8A; font-size: 12px; font-weight: 600; border: 1px solid #DBEAFE;">
+                                        Mañana: B1..B{{ $corteEfectivo }} · Tarde: B{{ min($corteEfectivo + 1, $nBloquesActual) }}..B{{ $nBloquesActual }}
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -569,7 +611,7 @@
                                     </h2>
                                     <button type="button" class="btn-secondary-modern btn-sm d-inline-flex align-items-center gap-1" id="btnAgregarReceso">
                                         <i class="fas fa-plus"></i>
-                                        <span>+ Receso</span>
+                                        <span>Receso</span>
                                     </button>
                                 </div>
                                 <div class="card-body config-card-body d-flex flex-column flex-grow-1">
@@ -625,7 +667,7 @@
                                     </h2>
                                     <button type="button" class="btn-secondary-modern btn-sm d-inline-flex align-items-center gap-1" id="btnAgregarReservado">
                                         <i class="fas fa-plus"></i>
-                                        <span>+ Bloque</span>
+                                        <span>Bloque</span>
                                     </button>
                                 </div>
                                 <div class="card-body config-card-body d-flex flex-column flex-grow-1">
@@ -774,8 +816,73 @@
             
             const inputHoraInicio = document.getElementById('hora_inicio');
             const inputNumeroBloques = document.getElementById('numero_bloques');
+            const inputBloqueFinManana = document.getElementById('bloque_fin_manana');
+            const rangoJornadaPreview = document.getElementById('rangoJornadaPreview');
             const inputDuracionBloque = document.getElementById('duracion_bloque_min');
             const inputMinEntreBloques = document.getElementById('minutos_entre_bloques');
+
+            function actualizarOpcionesCorte(total) {
+                if (!inputBloqueFinManana) return;
+                const valorActual = inputBloqueFinManana.value;
+                const autoCorte = Math.floor(total / 2);
+
+                const horaInicioStr = inputHoraInicio ? (inputHoraInicio.value || '07:00') : '07:00';
+                const duracion = inputDuracionBloque ? (parseInt(inputDuracionBloque.value, 10) || 90) : 90;
+                const pausa = inputMinEntreBloques ? (parseInt(inputMinEntreBloques.value, 10) || 0) : 0;
+
+                const recesosMap = {};
+                if (recesosContainer) {
+                    recesosContainer.querySelectorAll('.receso-row').forEach(row => {
+                        const sel = row.querySelector('.select-despues-de');
+                        const inp = row.querySelector('.input-duracion-receso');
+                        if (sel && inp) {
+                            recesosMap[parseInt(sel.value, 10)] = parseInt(inp.value, 10) || 0;
+                        }
+                    });
+                }
+
+                const [hh, mm] = horaInicioStr.split(':').map(n => parseInt(n, 10) || 0);
+                let minActual = hh * 60 + mm;
+                const fmt = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+                let html = `<option value="" ${valorActual === '' ? 'selected' : ''}>Automático (Bloque ${autoCorte} — mitad de bloques)</option>`;
+                for (let b = 1; b <= total; b++) {
+                    const ini = minActual;
+                    const fin = ini + duracion;
+                    const selAttr = (String(valorActual) === String(b)) ? 'selected' : '';
+                    html += `<option value="${b}" ${selAttr}>Bloque ${b} (${fmt(ini)} - ${fmt(fin)})</option>`;
+                    minActual = fin + pausa + (recesosMap[b] || 0);
+                }
+                inputBloqueFinManana.innerHTML = html;
+            }
+
+            function actualizarRangoJornada() {
+                if (!inputNumeroBloques || !inputBloqueFinManana || !rangoJornadaPreview) return;
+                const total = Math.max(1, parseInt(inputNumeroBloques.value, 10) || 8);
+                const autoCorte = Math.floor(total / 2);
+
+                const raw = inputBloqueFinManana.value.trim();
+                const corte = raw !== '' ? Math.min(Math.max(1, parseInt(raw, 10) || autoCorte), total) : autoCorte;
+                const inicioTarde = corte < total ? (corte + 1) : total;
+                const textoTarde = corte < total ? `B${inicioTarde}..B${total}` : 'Sin bloques de tarde';
+                rangoJornadaPreview.textContent = `Mañana: B1..B${corte} · Tarde: ${textoTarde}`;
+            }
+
+            if (inputNumeroBloques && inputBloqueFinManana) {
+                inputNumeroBloques.addEventListener('input', () => {
+                    const total = Math.max(1, parseInt(inputNumeroBloques.value, 10) || 8);
+                    actualizarOpcionesCorte(total);
+                    actualizarRangoJornada();
+                });
+                inputBloqueFinManana.addEventListener('change', () => {
+                    actualizarRangoJornada();
+                    recalcularVistaPrevia();
+                });
+                if (inputHoraInicio) inputHoraInicio.addEventListener('input', () => actualizarOpcionesCorte(Math.max(1, parseInt(inputNumeroBloques.value, 10) || 8)));
+                if (inputDuracionBloque) inputDuracionBloque.addEventListener('input', () => actualizarOpcionesCorte(Math.max(1, parseInt(inputNumeroBloques.value, 10) || 8)));
+                if (inputMinEntreBloques) inputMinEntreBloques.addEventListener('input', () => actualizarOpcionesCorte(Math.max(1, parseInt(inputNumeroBloques.value, 10) || 8)));
+                actualizarRangoJornada();
+            }
 
             const previewTimeline = document.getElementById('previewTimeline');
             const kpiTotalHoras = document.getElementById('kpiTotalHoras');
@@ -1205,6 +1312,11 @@
                 const numBloques = Math.max(1, parseInt(inputNumeroBloques.value, 10) || 1);
                 const duracionBloque = Math.max(1, parseInt(inputDuracionBloque.value, 10) || 90);
                 const minEntreBloques = Math.max(0, parseInt(inputMinEntreBloques.value, 10) || 0);
+                const rawCorte = inputBloqueFinManana ? inputBloqueFinManana.value.trim() : '';
+                const autoCorte = Math.floor(numBloques / 2);
+                const corteManana = rawCorte !== ''
+                    ? Math.min(Math.max(1, parseInt(rawCorte, 10) || autoCorte), numBloques)
+                    : autoCorte;
 
                 const recesosMap = {};
                 let totalMinRecesos = 0;
@@ -1337,6 +1449,18 @@
                                 </div>
                             `;
                         }
+                    }
+
+                    if (b === corteManana && corteManana < numBloques) {
+                        htmlTimeline += `
+                            <div class="d-flex align-items-center gap-2 my-2" style="padding: 2px 4px;">
+                                <div class="flex-grow-1" style="height: 1px; background-color: #CBD5E1;"></div>
+                                <span class="text-uppercase fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em; color: #475569; white-space: nowrap;">
+                                    <i class="fas fa-cloud-sun me-1" style="color: #4A6FC1;"></i>(Turno tarde)
+                                </span>
+                                <div class="flex-grow-1" style="height: 1px; background-color: #CBD5E1;"></div>
+                            </div>
+                        `;
                     }
 
                     currentMin = endMin + minEntreBloques + receso;

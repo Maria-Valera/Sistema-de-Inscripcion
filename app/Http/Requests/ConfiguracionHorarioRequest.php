@@ -25,6 +25,7 @@ class ConfiguracionHorarioRequest extends FormRequest
         return [
             'hora_inicio' => ['required', 'regex:/^\d{1,2}:\d{2}(:\d{2})?$/'],
             'numero_bloques' => ['required', 'integer', 'min:1', 'max:12'],
+            'bloque_fin_manana' => ['nullable', 'integer', 'min:1'],
             'duracion_bloque_min' => ['required', 'integer', 'min:1', 'max:300'],
             'minutos_entre_bloques' => ['nullable', 'integer', 'min:0', 'max:120'],
             'recesos' => ['nullable', 'array'],
@@ -60,6 +61,17 @@ class ConfiguracionHorarioRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function ($validator) {
+            $bloqueFinManana = $this->input('bloque_fin_manana');
+            $numeroBloques = $this->input('numero_bloques');
+            if ($bloqueFinManana !== null && $bloqueFinManana !== '' && is_numeric($bloqueFinManana) && is_numeric($numeroBloques)) {
+                if ((int) $bloqueFinManana > (int) $numeroBloques) {
+                    $validator->errors()->add(
+                        'bloque_fin_manana',
+                        "El bloque de fin de mañana no puede ser mayor al número total de bloques ({$numeroBloques})."
+                    );
+                }
+            }
+
             $reservados = $this->input('reservados', []);
             if (!is_array($reservados)) {
                 return;

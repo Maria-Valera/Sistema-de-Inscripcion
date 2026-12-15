@@ -15,15 +15,22 @@ class ConfiguracionHorario extends Model
     protected $fillable = [
         'hora_inicio',
         'numero_bloques',
+        'bloque_fin_manana',
         'duracion_bloque_min',
         'minutos_entre_bloques',
     ];
 
     protected $casts = [
         'numero_bloques' => 'integer',
+        'bloque_fin_manana' => 'integer',
         'duracion_bloque_min' => 'integer',
         'minutos_entre_bloques' => 'integer',
     ];
+
+    public function bloqueFinMananaEfectivo(): int
+    {
+        return $this->bloque_fin_manana ?? (int) floor($this->numero_bloques / 2);
+    }
 
     public function recesos(): HasMany
     {
