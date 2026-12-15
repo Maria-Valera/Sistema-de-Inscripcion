@@ -34,8 +34,14 @@ Route::middleware(['permission:calendario_academico.gestionar'])->group(function
 });
 
 // Va al final: si fuera primero, 'calendario_academico/{calendarioAcademico}' atraparia 'nuevo/manual'.
-Route::get('calendario_academico/{calendarioAcademico}', [CalendarioAcademicoController::class, 'show'])
-    ->middleware('permission:calendario_academico.ver')->name('calendario_academico.show');
+Route::middleware(['permission:calendario_academico.ver'])->group(function () {
+    Route::get('calendario_academico/{calendarioAcademico}', [CalendarioAcademicoController::class, 'show'])
+        ->name('calendario_academico.show');
+    Route::get('calendario_academico/{calendarioAcademico}/pdf', [CalendarioAcademicoController::class, 'reporteCalendarioPdf'])
+        ->name('calendario_academico.pdf');
+    Route::get('calendario_academico/{calendarioAcademico}/cronograma/{lapso}', [CalendarioAcademicoController::class, 'reporteCronogramaPdf'])
+        ->name('calendario_academico.cronograma_pdf');
+});
 
 // ===== M3: Configuración de evaluación =====
 Route::get('configuracion_evaluacion', [ConfiguracionEvaluacionController::class, 'index'])

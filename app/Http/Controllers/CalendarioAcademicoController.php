@@ -7,9 +7,13 @@ use App\Models\AnioEscolar;
 use App\Support\AnioEscolarSeleccionado;
 use App\Models\CalendarioAcademico;
 use App\Models\CalendarioDia;
+use App\Models\Lapso;
+use App\Services\Calendario\ReporteCalendarioService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class CalendarioAcademicoController extends Controller
@@ -88,13 +92,14 @@ class CalendarioAcademicoController extends Controller
             'id' => $dia->id,
             'fecha' => $dia->fecha->toDateString(),
             'texto' => $dia->texto_extraido,
+            'programacion' => $dia->programacion,
             'categoria' => $dia->categoria->value,
             'categoriaLabel' => $dia->categoria->label(),
             'esEfemeride' => $dia->es_efemeride,
             'colorHex' => $dia->color?->hex(),
-            'colorValue'      => $dia->color?->value,
-            'aplica_personal'    => $dia->aplica_personal,      // <-- nuevo
-        'aplica_estudiantes' => $dia->aplica_estudiantes,   // <-- nuevo
+            'colorValue' => $dia->color?->value,
+            'aplica_personal' => $dia->aplica_personal,
+            'aplica_estudiantes' => $dia->aplica_estudiantes,
         ])
         ->values();
 
@@ -219,18 +224,18 @@ class CalendarioAcademicoController extends Controller
 
         $creados = [];
 
-        foreach($fechas as $fecha){
+        foreach ($fechas as $fecha) {
             $creados[] = CalendarioDia::create([
                 'calendario_id' => $calendarioAcademico->id,
                 'fecha' => $fecha,
                 'texto_extraido' => $datos['nombre'],
+                'programacion' => $datos['programacion'],
                 'categoria' => $datos['categoria']->value,
                 'aplica_personal' => $datos['aplica_personal'],
                 'aplica_estudiantes' => $datos['aplica_estudiantes'],
                 'es_efemeride' => $datos['es_efemeride'],
                 'color' => $datos['color']?->value,
             ]);
-
         }
 
         return response()->json([
@@ -270,6 +275,7 @@ class CalendarioAcademicoController extends Controller
 
         $calendarioDia->update([
             'texto_extraido' => $datos['nombre'],
+            'programacion' => $datos['programacion'],
             'fecha' => $datos['fecha_inicio'],
             'categoria' => $datos['categoria']->value,
             'aplica_personal' => $datos['aplica_personal'],
@@ -304,6 +310,7 @@ class CalendarioAcademicoController extends Controller
         $reglas = [
             // en el campo de nombre se aceptan Letras, números, espacios, paréntesis, comas, guiones, dos puntos, puntos y barras.
             'nombre' => ['required', 'string', 'max:255', 'regex:/^[\p{L}\p{N}\s\(\),\/:\.\-]+$/u'],
+            'programacion' => ['nullable', 'string', 'max:200'],
             'fecha_inicio' => [
                 'required', 'date',
                 'after_or_equal:' . $anioEscolar->inicio_anio_escolar->copy()->startOfMonth()->toDateString(),
@@ -349,6 +356,7 @@ class CalendarioAcademicoController extends Controller
             'aplica_a.in' => 'La opción de "aplica a" seleccionada no es válida.',
 
             'color.in' => 'El color seleccionado no está disponible en la paleta.',
+            'programacion.max' => 'El campo Eventos y programación no puede tener más de 200 caracteres.',
         ];
 
         $validado = $request->validate($reglas, $mensajes);
@@ -364,8 +372,13 @@ class CalendarioAcademicoController extends Controller
             ? \App\Enums\ColorEvento::from($validado['color'])
             : null;
 
+        $programacion = isset($validado['programacion']) && trim($validado['programacion']) !== ''
+            ? trim($validado['programacion'])
+            : null;
+
         return [
             'nombre' => $validado['nombre'],
+            'programacion' => $programacion,
             'fecha_inicio' => $validado['fecha_inicio'],
             'fecha_fin' => $validado['fecha_fin'] ?? $validado['fecha_inicio'],
             'categoria' => $esNoLaborable ? \App\Enums\CategoriaDia::NoLaborable : \App\Enums\CategoriaDia::Laborable,
@@ -392,20 +405,46 @@ class CalendarioAcademicoController extends Controller
         return $fechas;
     }
 
-    private function serializarDia(CalendarioDia $dia) : array {
-
-    return[
-        'id' => $dia->id,
-        'fecha' => $dia->fecha->toDateString(),
-        'texto' => $dia->texto_extraido,
-        'categoria' => $dia->categoria->value,
-        'categoriaLabel' => $dia->categoria->label(),
-        'esEfemeride' => $dia->es_efemeride,
-        'colorHex' => $dia->color?->hex(),
-        'colorValue'       => $dia->color?->value,
-        'aplica_personal'    => $dia->aplica_personal,
-        'aplica_estudiantes' => $dia->aplica_estudiantes,
-    ];
+    private function serializarDia(CalendarioDia $dia): array
+    {
+        return [
+            'id' => $dia->id,
+            'fecha' => $dia->fecha->toDateString(),
+            'texto' => $dia->texto_extraido,
+            'programacion' => $dia->programacion,
+            'categoria' => $dia->categoria->value,
+            'categoriaLabel' => $dia->categoria->label(),
+            'esEfemeride' => $dia->es_efemeride,
+            'colorHex' => $dia->color?->hex(),
+            'colorValue' => $dia->color?->value,
+            'aplica_personal' => $dia->aplica_personal,
+            'aplica_estudiantes' => $dia->aplica_estudiantes,
+        ];
     }
 
+    /** Reporte PDF del Calendario Escolar con sus Actividades, Feriados y Efemérides mes por mes. */
+    public function reporteCalendarioPdf(CalendarioAcademico $calendarioAcademico, ReporteCalendarioService $service): Response
+    {
+        $datos = $service->datosCalendarioPdf($calendarioAcademico);
+        $anioTxt = $datos['anio']->inicio_anio_escolar->format('Y') . '_' . $datos['anio']->cierre_anio_escolar->format('Y');
+
+        return Pdf::loadView('calendario_academico.pdf.calendario_actividades', $datos)
+            ->setPaper('letter', 'portrait')
+            ->stream("calendario_academico_{$anioTxt}.pdf");
+    }
+
+    /** Reporte PDF del Cronograma de Actividades semanal por Momento Pedagógico (Lapso). */
+    public function reporteCronogramaPdf(
+        CalendarioAcademico $calendarioAcademico,
+        Lapso $lapso,
+        ReporteCalendarioService $service
+    ): Response {
+        abort_if((int) $lapso->anio_escolar_id !== (int) $calendarioAcademico->anio_escolar_id, 404);
+
+        $datos = $service->datosCronogramaPdf($calendarioAcademico, $lapso);
+
+        return Pdf::loadView('calendario_academico.pdf.cronograma_actividades', $datos)
+            ->setPaper('letter', 'portrait')
+            ->stream("cronograma_actividades_lapso{$lapso->numero}.pdf");
+    }
 }

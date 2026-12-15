@@ -33,6 +33,7 @@ use App\Models\Persona;
 use App\Models\Seccion;
 use App\Models\TipoDocumento;
 use App\Models\User;
+use App\Services\Calendario\ReporteCalendarioService;
 use App\Services\Notas\ReporteNotasService;
 use Database\Seeders\PermisosSeeder;
 use Database\Seeders\RoleSeeder;
@@ -143,9 +144,9 @@ class ReportesNotasPdfTest extends TestCase
                 'calendario_academico_id' => $calendario->id,
                 'numero' => $l,
                 'nombre' => "Lapso {$l}",
-                'fecha_inicio' => '2025-09-15',
-                'fecha_fin' => '2025-12-15',
-                'fecha_limite_carga' => '2025-12-20 23:59:59',
+                'fecha_inicio' => '2026-09-15',
+                'fecha_fin' => '2026-12-15',
+                'fecha_limite_carga' => '2026-12-20 23:59:59',
                 'estado' => EstadoLapso::Cerrado,
             ]);
         }
@@ -344,5 +345,89 @@ class ReportesNotasPdfTest extends TestCase
         $respSabana->assertOk();
         $this->assertStringContainsString('application/pdf', (string) $respSabana->headers->get('content-type'));
         $this->assertStringStartsWith('%PDF-', $respSabana->getContent());
+    }
+
+    public function test_codigo_por_iniciales_planilla_docente_estadistica_y_pdfs_calendario_con_feriados(): void
+    {
+        $service = app(ReporteNotasService::class);
+
+        // 1. Código por iniciales: Maria Valera -> VM000; un segundo alumno con mismas iniciales -> VM001
+        $cod1 = $service->generarCodigoEstudiante($this->insc1);
+        $this->assertSame('VM000', $cod1);
+
+        $pDup = Persona::create([
+            'primer_nombre' => 'Marcos',
+            'primer_apellido' => 'Vargas',
+            'numero_documento' => '34000099',
+            'fecha_nacimiento' => '2011-04-01',
+            'tipo_documento_id' => $this->insc1->alumno->persona->tipo_documento_id,
+            'genero_id' => $this->insc1->alumno->persona->genero_id,
+            'localidad_id' => $this->insc1->alumno->persona->localidad_id,
+            'email' => 'vm001@est.test',
+            'status' => true,
+        ]);
+        $aDup = Alumno::create(['persona_id' => $pDup->id, 'talla_zapato' => '38', 'peso' => 45, 'estatura' => 1.55, 'status' => 'Activo']);
+        $inscDup = Inscripcion::create([
+            'anio_escolar_id' => $this->anio->id,
+            'alumno_id' => $aDup->id,
+            'grado_id' => $this->grado->id,
+            'seccion_id' => $this->seccion->id,
+            'tipo_inscripcion' => 'nuevo_ingreso',
+            'status' => 'Activo',
+        ]);
+        $this->assertSame('VM001', $service->generarCodigoEstudiante($inscDup));
+
+        // 2. Planilla del Docente (PDF)
+        $carga = CargaAcademica::first();
+        $lapso1 = Lapso::where('anio_escolar_id', $this->anio->id)->where('numero', 1)->first();
+        $respPlanilla = $this->actingAs($this->admin)
+            ->get(route('admin.reportes_notas.planilla_docente', [$carga, $lapso1]));
+        $respPlanilla->assertOk();
+        $this->assertStringStartsWith('%PDF-', $respPlanilla->getContent());
+
+        // 3. Reporte Estadístico (pantalla web + PDF)
+        $this->actingAs($this->admin)
+            ->get(route('admin.reportes_notas.estadistica'))
+            ->assertOk()
+            ->assertSee('Reporte Estadístico de Promedios Académicos');
+
+        $respEstPdf = $this->actingAs($this->admin)
+            ->get(route('admin.reportes_notas.estadistica_pdf'));
+        $respEstPdf->assertOk();
+        $this->assertStringStartsWith('%PDF-', $respEstPdf->getContent());
+
+        // 4. Feriados nacionales por defecto al crear un CalendarioAcademico (sin seeder)
+        $calendario = CalendarioAcademico::where('anio_escolar_id', $this->anio->id)->first();
+        $this->assertGreaterThanOrEqual(10, $calendario->dias()->count());
+        $this->assertTrue($calendario->dias()->where('texto_extraido', 'Día de Navidad')->exists());
+        $this->assertTrue($calendario->dias()->where('texto_extraido', 'Lunes de Carnaval')->exists());
+
+        // 5. Crear evento manual con campo "programacion" y verificar reflejo en Cronograma
+        $fechaEvento = $lapso1->fecha_inicio->copy()->next(\Carbon\Carbon::WEDNESDAY)->toDateString();
+        $this->actingAs($this->admin)
+            ->postJson(route('admin.calendario_academico.eventos.store', $calendario), [
+                'nombre' => 'Entrega de Planificacion',
+                'programacion' => 'Sub Direccion Academica',
+                'fecha_inicio' => $fechaEvento,
+                'es_no_laborable' => 0,
+                'es_efemeride' => 0,
+            ])
+            ->assertCreated();
+
+        $datosCrono = app(ReporteCalendarioService::class)->datosCronogramaPdf($calendario, $lapso1);
+        $this->assertTrue(
+            collect($datosCrono['semanas'])->contains(fn ($s) => str_contains($s['programacion'], 'Sub Direccion Academica'))
+        );
+
+        // 6. PDFs de Calendario Escolar y Cronograma de Actividades
+        $respCalPdf = $this->actingAs($this->admin)
+            ->get(route('admin.calendario_academico.pdf', $calendario));
+        $respCalPdf->assertOk();
+        $this->assertStringStartsWith('%PDF-', $respCalPdf->getContent());
+
+        $respCronoPdf = $this->actingAs($this->admin)
+            ->get(route('admin.calendario_academico.cronograma_pdf', [$calendario, $lapso1]));
+        $respCronoPdf->assertOk();
+        $this->assertStringStartsWith('%PDF-', $respCronoPdf->getContent());
     }
 }
