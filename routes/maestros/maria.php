@@ -15,6 +15,8 @@ use App\Http\Controllers\NotaMateriaPendienteController;
 use App\Http\Controllers\ReporteNotasController;
 use App\Http\Controllers\TituloSerialController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\ControlDocentesController;
+use App\Http\Controllers\ReporteAplazadosController;
 
 // ===== M1 y M2: Calendario académico y sus eventos =====
 // Sin verificar.anio.escolar: se puede cargar el calendario de un año que todavía no esté activo.
@@ -137,7 +139,12 @@ Route::middleware(['permission:materia_pendiente.gestionar'])->group(function ()
 });
 
 
-// ===== Reportes PDF: Boletín, Sábana, Planilla del Docente y Estadística de Promedios =====
+// ===== Control en tiempo real de docentes con notas pendientes o fuera de plazo =====
+Route::get('control_docentes', [ControlDocentesController::class, 'index'])
+    ->middleware('permission:control_docentes.ver')->name('control_docentes.index');
+
+
+// ===== Reportes PDF: Boletín, Sábana, Planilla del Docente, Estadística y Aplazados =====
 Route::middleware(['permission:reportes_notas.ver'])->prefix('reportes_notas')->name('reportes_notas.')->group(function () {
     Route::get('/', [ReporteNotasController::class, 'index'])->name('index');
     Route::get('boletin/{inscripcion}', [ReporteNotasController::class, 'boletinIndividual'])->name('boletin_individual');
@@ -146,4 +153,6 @@ Route::middleware(['permission:reportes_notas.ver'])->prefix('reportes_notas')->
     Route::get('planilla-docente/{cargaAcademica}/{lapso}', [ReporteNotasController::class, 'planillaDocente'])->name('planilla_docente');
     Route::get('estadistica', [ReporteNotasController::class, 'estadistica'])->name('estadistica');
     Route::get('estadistica/pdf', [ReporteNotasController::class, 'estadisticaPdf'])->name('estadistica_pdf');
+    Route::get('aplazados', [ReporteAplazadosController::class, 'index'])->name('aplazados');
+    Route::get('aplazados/pdf', [ReporteAplazadosController::class, 'pdf'])->name('aplazados_pdf');
 });

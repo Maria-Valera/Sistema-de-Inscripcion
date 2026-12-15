@@ -44,7 +44,17 @@ Breadcrumbs::for('admin.reportes_notas.index', function (Trail $trail) {
 });
 
 
+Breadcrumbs::for('admin.control_docentes.index', function (Trail $trail) {
+    $trail->parent('home');
+    $trail->push('Control de Docentes', route('admin.control_docentes.index'));
+});
+
 Breadcrumbs::for('admin.reportes_notas.estadistica', function (Trail $trail) {
     $trail->parent('admin.reportes_notas.index');
     $trail->push('Estadística de Promedios', route('admin.reportes_notas.estadistica'));
+});
+
+Breadcrumbs::for('admin.reportes_notas.aplazados', function (Trail $trail) {
+    $trail->parent('admin.reportes_notas.index');
+    $trail->push('Reporte de Estudiantes Aplazados', route('admin.reportes_notas.aplazados'));
 });

@@ -27,6 +27,9 @@
                 <a href="{{ route('admin.reportes_notas.estadistica', ['lapso' => $hastaLapso]) }}" class="btn btn-outline-primary">
                     <i class="fas fa-chart-bar me-1"></i> Reporte Estadístico de Promedios
                 </a>
+                <a href="{{ route('admin.reportes_notas.aplazados') }}" class="btn btn-outline-danger">
+                    <i class="fas fa-user-times me-1"></i> Reporte de Aplazados
+                </a>
                 @can('institucion.ver')
                     <a href="{{ route('admin.institucion.index') }}" class="btn btn-outline-secondary" title="Configurar nombre, dirección y teléfono del plantel para los boletines">
                         <i class="fas fa-phone-alt me-1"></i> Teléfono / Datos del Plantel

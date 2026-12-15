@@ -102,6 +102,16 @@ return [
         ],
     ],
 
+    'control_docentes' => [
+        'nombre' => 'Control de Docentes (Notas Pendientes)',
+        'icono' => 'fas fa-user-clock',
+        'ruta' => 'admin.control_docentes.index',
+        'grupo' => 'notas',
+        'permisos' => [
+            'control_docentes.ver',
+        ],
+    ],
+
     'reportes_notas' => [
         'nombre' => 'Boletines y Sábana de Notas',
         'icono' => 'fas fa-file-pdf',

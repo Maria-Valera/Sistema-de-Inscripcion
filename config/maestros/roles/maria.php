@@ -14,6 +14,7 @@ return [
         'cierre_lapso' => '*',
         'alertas_rendimiento' => '*',
         'materia_pendiente' => '*',
+        'control_docentes' => '*',
         'reportes_notas' => '*',
     ],
     'Subdirectora' => [
@@ -26,6 +27,7 @@ return [
         'cierre_lapso' => '*',
         'alertas_rendimiento' => '*',
         'materia_pendiente' => '*',
+        'control_docentes' => '*',
         'reportes_notas' => '*',
     ],
     'Docente' => [

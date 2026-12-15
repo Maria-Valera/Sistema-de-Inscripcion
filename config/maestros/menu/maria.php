@@ -50,6 +50,13 @@ return [
             'can' => 'alertas_rendimiento.ver',
         ],
         [
+            'text' => 'Control de Docentes',
+            'url' => 'admin/control_docentes',
+            'icon' => 'fas fa-fw fa-user-clock',
+            'active' => ['admin/control_docentes*'],
+            'can' => 'control_docentes.ver',
+        ],
+        [
             'text' => 'Boletines y Sábana',
             'url' => 'admin/reportes_notas',
             'icon' => 'fas fa-fw fa-file-pdf',
