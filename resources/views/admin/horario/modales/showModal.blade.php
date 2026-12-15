@@ -827,18 +827,22 @@
                     </td>`;
                 }
 
-                // Bloque Simple Reservado (Grupo de Recreación individual)
-                const esReservado = reservados.some(r => Number(r.dia) === numDia && Number(r.bloque) === numBloque);
-                if (esReservado) {
+                // Bloque Simple Reservado (Acto Cívico / Grupo de Recreación individual)
+                const reservaSimple = reservados.find(r => Number(r.dia) === numDia && Number(r.bloque) === numBloque);
+                if (reservaSimple) {
+                    const esActoCivico = reservaSimple.tipo === 'acto_civico';
+                    const tituloRes = esActoCivico ? 'Acto Cívico' : 'Grupo de Recreación';
+                    const subRes = esActoCivico ? 'Bloque Institucional' : 'Grupos Estables';
+                    const iconRes = esActoCivico ? 'fa-flag' : 'fa-shapes';
                     return `
                     <td class="drop-zone celda-recreacion" data-day="${escHtml(numDia)}" data-block="${escHtml(numBloque)}">
                         <div class="assigned-docente event-card is-simple card-recreacion">
                             <div class="docente-materia fw-bold" style="font-size: 12px; line-height: 1.25; margin-bottom: 2px; color: inherit;">
-                                Grupo de Recreación
+                                ${tituloRes}
                             </div>
                             <div class="docente-nombre" style="font-size: 10.5px; opacity: 0.8; margin-bottom: 2px; color: inherit; display: flex; align-items: center; gap: 4px;">
-                                <i class="fas fa-shapes" style="font-size: 9.5px; opacity: 0.75;"></i>
-                                <span>Grupos Estables</span>
+                                <i class="fas ${iconRes}" style="font-size: 9.5px; opacity: 0.75;"></i>
+                                <span>${subRes}</span>
                             </div>
                             <div class="aula-texto" style="font-size: 9.5px; opacity: 0.8; color: inherit;">
                                 <i class="fas fa-clock me-1" style="font-size: 8.5px;"></i>${horaCorta(horaInicio)} - ${horaCorta(horaFin)}

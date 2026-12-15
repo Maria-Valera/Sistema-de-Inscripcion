@@ -159,7 +159,7 @@ class DocenteJornadaTS9Test extends TestCase
 
     public function test_1_docente_parcial_manana_no_recibe_clases_en_la_tarde(): void
     {
-        $esc = $this->crearEscenarioBase(bloqueFinManana: null, numeroBloques: 8);
+        $esc = $this->crearEscenarioBase(bloqueFinManana: 4, numeroBloques: 8);
         $this->assertSame(4, $esc['config']->bloqueFinMananaEfectivo());
 
         $docente = $this->crearDocente($esc['anio'], 'V90000001', 'parcial_manana');
@@ -176,7 +176,7 @@ class DocenteJornadaTS9Test extends TestCase
 
     public function test_2_docente_parcial_tarde_no_recibe_clases_en_la_manana(): void
     {
-        $esc = $this->crearEscenarioBase(bloqueFinManana: null, numeroBloques: 8);
+        $esc = $this->crearEscenarioBase(bloqueFinManana: 4, numeroBloques: 8);
         $docente = $this->crearDocente($esc['anio'], 'V90000002', 'parcial_tarde');
         $this->crearMateriaYCarga($esc['calendario'], $esc['gs'], $docente, 'Historia', 5);
 
@@ -250,7 +250,7 @@ class DocenteJornadaTS9Test extends TestCase
 
     public function test_5_indisponibilidad_aprobada_se_suma_a_tipo_jornada(): void
     {
-        $esc = $this->crearEscenarioBase(bloqueFinManana: null, numeroBloques: 8);
+        $esc = $this->crearEscenarioBase(bloqueFinManana: 4, numeroBloques: 8);
         $docente = $this->crearDocente($esc['anio'], 'V90000006', 'parcial_manana');
 
         DocenteIndisponibilidad::create([
@@ -291,7 +291,7 @@ class DocenteJornadaTS9Test extends TestCase
 
     public function test_7_reasignacion_y_intercambio_respetan_tipo_jornada(): void
     {
-        $esc = $this->crearEscenarioBase(bloqueFinManana: null, numeroBloques: 8);
+        $esc = $this->crearEscenarioBase(bloqueFinManana: 4, numeroBloques: 8);
         $docManana = $this->crearDocente($esc['anio'], 'V90000008', 'parcial_manana');
         $docTarde = $this->crearDocente($esc['anio'], 'V90000009', 'parcial_tarde');
 
@@ -359,7 +359,7 @@ class DocenteJornadaTS9Test extends TestCase
 
     public function test_8_validador_calcula_espacios_libres_segun_tipo_jornada(): void
     {
-        $esc = $this->crearEscenarioBase(bloqueFinManana: null, numeroBloques: 8);
+        $esc = $this->crearEscenarioBase(bloqueFinManana: 4, numeroBloques: 8);
         $validador = app(ValidadorHorarioService::class);
 
         $docManana = $this->crearDocente($esc['anio'], 'V90000010', 'parcial_manana');
@@ -481,7 +481,7 @@ class DocenteJornadaTS9Test extends TestCase
         $this->assertSame(6, $config->bloque_fin_manana);
         $this->assertSame(6, $config->bloqueFinMananaEfectivo());
 
-        // Sin bloque_fin_manana -> null en BD, efectivo = floor(8/2) = 4
+        // Sin bloque_fin_manana -> null en BD, efectivo = numero_bloques (8 = todo turno mañana)
         $this->actingAs($user)->put(route('admin.horario.configuracion.update'), [
             'hora_inicio'           => '07:00',
             'numero_bloques'        => 8,
@@ -492,6 +492,6 @@ class DocenteJornadaTS9Test extends TestCase
 
         $config->refresh();
         $this->assertNull($config->bloque_fin_manana);
-        $this->assertSame(4, $config->bloqueFinMananaEfectivo());
+        $this->assertSame(8, $config->bloqueFinMananaEfectivo());
     }
 }

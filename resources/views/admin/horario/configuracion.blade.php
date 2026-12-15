@@ -565,15 +565,14 @@
                                     @php
                                         $nBloquesActual = (int) old('numero_bloques', $configuracion->numero_bloques ?? 8);
                                         $corteActual = old('bloque_fin_manana', $configuracion->bloque_fin_manana ?? '');
-                                        $corteEfectivo = ($corteActual !== '' && $corteActual !== null) ? (int) $corteActual : (int) floor($nBloquesActual / 2);
-                                        $autoCorteActual = (int) floor($nBloquesActual / 2);
+                                        $corteEfectivo = ($corteActual !== '' && $corteActual !== null) ? (int) $corteActual : $nBloquesActual;
                                     @endphp
                                     <select class="form-select select-modern @error('bloque_fin_manana') is-invalid @enderror"
                                             id="bloque_fin_manana"
                                             name="bloque_fin_manana"
                                             style="border-radius: 8px; border: 1px solid #E5E7EB;">
                                         <option value="" {{ ($corteActual === '' || $corteActual === null) ? 'selected' : '' }}>
-                                            Automático (Bloque {{ $autoCorteActual }} — mitad de bloques)
+                                            Sin división — Todo turno mañana (B1..B{{ $nBloquesActual }})
                                         </option>
                                         @for ($b = 1; $b <= $nBloquesActual; $b++)
                                             @php
@@ -589,10 +588,14 @@
                                         <div class="invalid-feedback d-block">{{ $message }}</div>
                                     @enderror
                                     <small class="d-block mt-1" style="color: #9CA3AF !important; font-size: 12px;">
-                                        Si se deja vacío, se calcula como la mitad de los bloques (ej. 8 bloques → mañana B1..B4, tarde B5..B8).
+                                        Opcional. Si se deja vacío, toda la jornada es turno mañana (sin bloques de tarde).
                                     </small>
                                     <div id="rangoJornadaPreview" class="mt-1 px-2 py-1 rounded d-inline-block" style="background-color: #EFF6FF; color: #1E3A8A; font-size: 12px; font-weight: 600; border: 1px solid #DBEAFE;">
-                                        Mañana: B1..B{{ $corteEfectivo }} · Tarde: B{{ min($corteEfectivo + 1, $nBloquesActual) }}..B{{ $nBloquesActual }}
+                                        @if($corteEfectivo >= $nBloquesActual)
+                                            Turno mañana: B1..B{{ $nBloquesActual }} (Sin división de tarde)
+                                        @else
+                                            Mañana: B1..B{{ $corteEfectivo }} · Tarde: B{{ $corteEfectivo + 1 }}..B{{ $nBloquesActual }}
+                                        @endif
                                     </div>
                                 </div>
                             </div>
@@ -845,7 +848,7 @@
                 let minActual = hh * 60 + mm;
                 const fmt = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 
-                let html = `<option value="" ${valorActual === '' ? 'selected' : ''}>Automático (Bloque ${autoCorte} — mitad de bloques)</option>`;
+                let html = `<option value="" ${valorActual === '' ? 'selected' : ''}>Sin división — Todo turno mañana (B1..B${total})</option>`;
                 for (let b = 1; b <= total; b++) {
                     const ini = minActual;
                     const fin = ini + duracion;
@@ -859,13 +862,14 @@
             function actualizarRangoJornada() {
                 if (!inputNumeroBloques || !inputBloqueFinManana || !rangoJornadaPreview) return;
                 const total = Math.max(1, parseInt(inputNumeroBloques.value, 10) || 8);
-                const autoCorte = Math.floor(total / 2);
 
                 const raw = inputBloqueFinManana.value.trim();
-                const corte = raw !== '' ? Math.min(Math.max(1, parseInt(raw, 10) || autoCorte), total) : autoCorte;
-                const inicioTarde = corte < total ? (corte + 1) : total;
-                const textoTarde = corte < total ? `B${inicioTarde}..B${total}` : 'Sin bloques de tarde';
-                rangoJornadaPreview.textContent = `Mañana: B1..B${corte} · Tarde: ${textoTarde}`;
+                const corte = raw !== '' ? Math.min(Math.max(1, parseInt(raw, 10) || total), total) : total;
+                if (corte >= total) {
+                    rangoJornadaPreview.textContent = `Turno mañana: B1..B${total} (Sin división de tarde)`;
+                } else {
+                    rangoJornadaPreview.textContent = `Mañana: B1..B${corte} · Tarde: B${corte + 1}..B${total}`;
+                }
             }
 
             if (inputNumeroBloques && inputBloqueFinManana) {
@@ -1044,7 +1048,7 @@
                 const vDia = parseInt(dia, 10) || 1;
                 const vDesde = Math.min(numBloques, Math.max(1, parseInt(desde, 10) || 1));
                 const vHasta = Math.min(numBloques, Math.max(vDesde, parseInt(hasta, 10) || vDesde));
-                const vTipo = ['orientacion', 'grupo_recreacion', 'general'].includes(tipo) ? tipo : 'general';
+                const vTipo = ['orientacion', 'grupo_recreacion', 'acto_civico', 'general'].includes(tipo) ? tipo : 'general';
 
                 let opcionesDias = '';
                 diasList.forEach(d => {
@@ -1102,6 +1106,7 @@
                                 <option value="general" ${vTipo === 'general' ? 'selected' : ''}>General</option>
                                 <option value="orientacion" ${vTipo === 'orientacion' ? 'selected' : ''}>Orientación</option>
                                 <option value="grupo_recreacion" ${vTipo === 'grupo_recreacion' ? 'selected' : ''}>Grupo de Recreación</option>
+                                <option value="acto_civico" ${vTipo === 'acto_civico' ? 'selected' : ''}>Acto Cívico</option>
                             </select>
                         </div>
 
@@ -1313,10 +1318,9 @@
                 const duracionBloque = Math.max(1, parseInt(inputDuracionBloque.value, 10) || 90);
                 const minEntreBloques = Math.max(0, parseInt(inputMinEntreBloques.value, 10) || 0);
                 const rawCorte = inputBloqueFinManana ? inputBloqueFinManana.value.trim() : '';
-                const autoCorte = Math.floor(numBloques / 2);
                 const corteManana = rawCorte !== ''
-                    ? Math.min(Math.max(1, parseInt(rawCorte, 10) || autoCorte), numBloques)
-                    : autoCorte;
+                    ? Math.min(Math.max(1, parseInt(rawCorte, 10) || numBloques), numBloques)
+                    : numBloques;
 
                 const recesosMap = {};
                 let totalMinRecesos = 0;

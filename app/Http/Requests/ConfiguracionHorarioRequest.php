@@ -36,7 +36,7 @@ class ConfiguracionHorarioRequest extends FormRequest
             'reservados.*.desde' => ['nullable', 'integer', 'min:1'],
             'reservados.*.hasta' => ['nullable', 'integer', 'min:1'],
             'reservados.*.bloque' => ['nullable', 'integer', 'min:1'],
-            'reservados.*.tipo' => ['nullable', 'in:orientacion,grupo_recreacion,general'],
+            'reservados.*.tipo' => ['nullable', 'in:orientacion,grupo_recreacion,acto_civico,general'],
         ];
     }
 

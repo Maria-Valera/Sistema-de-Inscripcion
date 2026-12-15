@@ -567,15 +567,15 @@ class HorarioController extends Controller
             ->orderBy('numero_grado', 'asc')
             ->get();
 
-        $pensumVigenteId = \App\Models\Pensum::whereNull('anio_fin')
-            ->where('status', true)
-            ->orderByDesc('anio_inicio')
-            ->value('id');
+        $areaIdsConCarga = CargaAcademica::where('activa', true)
+            ->whereNotNull('area_formacion_id')
+            ->whereHas('calendarioAcademico', fn($c) => $c->where('anio_escolar_id', $anioEscolarActivo->id))
+            ->when($nivelSeleccionado, fn($q) => $q->whereHas('gradoSeccion', fn($g) => $g->where('grado_id', $nivelSeleccionado->id)))
+            ->distinct()
+            ->pluck('area_formacion_id');
 
         $areasFormacion = AreaFormacion::where('status', true)
-            ->when($pensumVigenteId, function ($q) use ($pensumVigenteId) {
-                $q->whereHas('grados', fn($g) => $g->where('grado_area_formacions.pensum_id', $pensumVigenteId)->where('grado_area_formacions.status', true));
-            })
+            ->whereIn('id', $areaIdsConCarga)
             ->orderBy('nombre_area_formacion', 'asc')
             ->get();
 

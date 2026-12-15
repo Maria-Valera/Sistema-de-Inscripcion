@@ -580,12 +580,12 @@
 
         .modal-conflicto {
             background: white;
-            border-radius: 0.5rem;
-            max-width: 31.25rem;
-            width: 90%;
-            max-height: 80vh;
+            border-radius: 0.75rem;
+            max-width: 36rem;
+            width: 92%;
+            max-height: 85vh;
             overflow-y: auto;
-            box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+            box-shadow: 0 1rem 2.5rem rgba(15, 23, 42, 0.22);
         }
 
         .modal-conflicto-header {
@@ -684,11 +684,80 @@
             margin-bottom: 0.375rem;
         }
 
+        .modal-conflicto-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.75rem 1rem;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.5rem;
+            padding: 0.875rem 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .modal-conflicto-grid .modal-conflicto-info {
+            margin-bottom: 0;
+        }
+
+        .modal-conflicto-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.375rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .badge-causa {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.22rem 0.6rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+        }
+
+        .badge-causa-bloque_reservado { background: #ede9fe; color: #5b21b6; border: 1px solid #ddd6fe; }
+        .badge-causa-docente_ocupado, .badge-causa-docente_saturado { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .badge-causa-seccion_ocupada, .badge-causa-seccion_saturada { background: #ffedd5; color: #9a3412; border: 1px solid #fed7aa; }
+        .badge-causa-aula_ocupada, .badge-causa-aula_especializada, .badge-causa-sin_aula_fija { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+        .badge-causa-materia_ya_asignada_mismo_dia, .badge-causa-una_por_dia { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
+        .badge-causa-default { background: #e2e8f0; color: #334155; border: 1px solid #cbd5e1; }
+
+        .modal-conflicto-alternativas {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-left: 4px solid #16a34a;
+            border-radius: 0.375rem;
+            padding: 0.75rem 0.875rem;
+            margin-bottom: 1rem;
+            display: none;
+        }
+
+        .modal-conflicto-alternativas.visible {
+            display: block;
+        }
+
+        .modal-conflicto-alternativas h4 {
+            margin: 0 0 0.5rem 0;
+            font-size: 0.85rem;
+            color: #166534;
+            font-weight: 600;
+        }
+
+        .modal-conflicto-alternativas ul {
+            margin: 0;
+            padding-left: 1.25rem;
+            font-size: 0.84rem;
+            color: #14532d;
+        }
+
         .modal-conflicto-acciones {
             display: flex;
-            gap: 0.625rem;
+            flex-wrap: wrap;
+            gap: 0.5rem;
             justify-content: flex-end;
-            padding-top: 1.25rem;
+            padding-top: 1rem;
             border-top: 1px solid var(--gray-200);
         }
 
@@ -924,6 +993,12 @@
     <div id="toast-container" class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1090;"></div>
 
     <div class="main-container">
+        @if(!empty($nivelSeleccionado) && $areasFormacion->isEmpty())
+            <div class="alert alert-warning d-flex align-items-center gap-2 mb-3" role="alert">
+                <i class="fas fa-exclamation-triangle"></i>
+                <span>No hay cargas académicas asignadas a este grado en el año activo.</span>
+            </div>
+        @endif
 
         <!-- Parámetros de edición (ocultos) -->
         <input type="hidden" id="editGradoId" value="{{ $editGradoId ?? '' }}">
@@ -942,8 +1017,13 @@
                 @endforeach
             </select>
             <select class="d-none" id="areaFormacion" aria-hidden="true">
-                <option value="">Seleccione un área de formación</option>
-                @if(!empty($areaSeleccionada))
+                <option value="">Todas las áreas</option>
+                @foreach($areasFormacion as $area)
+                    <option value="{{ $area->id }}" {{ (string)($areaId ?? '') === (string)$area->id ? 'selected' : '' }}>
+                        {{ $area->nombre_area_formacion }}
+                    </option>
+                @endforeach
+                @if(!empty($areaSeleccionada) && !$areasFormacion->contains('id', $areaSeleccionada->id))
                     <option value="{{ $areaSeleccionada->id }}" selected>{{ $areaSeleccionada->nombre_area_formacion }}</option>
                 @endif
             </select>
@@ -1451,6 +1531,7 @@
                 }
 
                 conflictos.forEach((conflicto, index) => {
+                    const resuelto = resolverDetallesConflictoJS(conflicto);
                     const div = document.createElement('div');
                     div.className = 'conflicto-item';
                     div.innerHTML = `
@@ -1462,12 +1543,12 @@
                             <p>${conflicto.materia_nombre || 'Materia desconocida'} - Sección ${conflicto.seccion_nombre || 'Sección desconocida'}</p>
                             <p>${conflicto.bloques_pendientes || 0} bloques pendientes</p>
                             <div class="conflicto-item-detalles">
-                                <span class="conflicto-tipo">${conflicto.tipo_conflicto || 'Tipo desconocido'}</span>
-                                <p class="conflicto-motivo-texto">${conflicto.motivo || 'Motivo no especificado'}</p>
+                                <span class="conflicto-tipo">${resuelto.tipoEtiqueta}</span>
+                                <p class="conflicto-motivo-texto">${resuelto.motivo}</p>
                                 <div class="conflicto-sugerencias-texto">
                                     <strong>Sugerencias:</strong>
                                     <ul>
-                                        ${(conflicto.sugerencias || []).map(s => `<li>${s}</li>`).join('')}
+                                        ${resuelto.sugerencias.map(s => `<li>${s}</li>`).join('')}
                                     </ul>
                                 </div>
                             </div>
@@ -1584,57 +1665,191 @@
                 });
             }
 
+            const CAUSA_META = {
+                bloque_reservado: {
+                    label: 'Bloque reservado',
+                    clase: 'badge-causa-bloque_reservado',
+                    sugerencia: 'El bloque está reservado institucionalmente. Elige otro bloque.'
+                },
+                docente_ocupado: {
+                    label: 'Docente ocupado',
+                    clase: 'badge-causa-docente_ocupado',
+                    sugerencia: 'Elige otro bloque libre para esta carga o revisa la disponibilidad del docente.'
+                },
+                docente_saturado: {
+                    label: 'Límite del docente alcanzado',
+                    clase: 'badge-causa-docente_saturado',
+                    sugerencia: 'Aumenta las horas académicas del docente o asigna esta carga a otro docente.'
+                },
+                seccion_ocupada: {
+                    label: 'Sección ocupada',
+                    clase: 'badge-causa-seccion_ocupada',
+                    sugerencia: 'Elige otro bloque libre para esta sección.'
+                },
+                seccion_saturada: {
+                    label: 'Sección saturada',
+                    clase: 'badge-causa-seccion_saturada',
+                    sugerencia: 'Revisa la distribución de materias de esta sección.'
+                },
+                aula_ocupada: {
+                    label: 'Aula ocupada',
+                    clase: 'badge-causa-aula_ocupada',
+                    sugerencia: 'Cambia el aula de la carga o selecciona otro bloque.'
+                },
+                aula_especializada: {
+                    label: 'Aula especializada ocupada',
+                    clase: 'badge-causa-aula_especializada',
+                    sugerencia: 'Cambia el aula de la carga o selecciona otro bloque.'
+                },
+                sin_aula_fija: {
+                    label: 'Sin aula fija',
+                    clase: 'badge-causa-sin_aula_fija',
+                    sugerencia: 'Asigna un aula regular con capacidad suficiente a la sección.'
+                },
+                materia_ya_asignada_mismo_dia: {
+                    label: 'Materia ya asignada ese día',
+                    clase: 'badge-causa-materia_ya_asignada_mismo_dia',
+                    sugerencia: 'Mueve la otra sesión de esta materia a otro día o intercámbiala.'
+                },
+                una_por_dia: {
+                    label: 'Materia ya asignada ese día',
+                    clase: 'badge-causa-una_por_dia',
+                    sugerencia: 'Mueve la otra sesión de esta materia a otro día o intercámbiala.'
+                },
+                posicion_prohibida: {
+                    label: 'Posición prohibida',
+                    clase: 'badge-causa-default',
+                    sugerencia: 'Ajusta las restricciones de posición de la materia o elige otro bloque.'
+                }
+            };
+
+            function resolverDetallesConflictoJS(conflicto) {
+                const mapaRazones = {
+                    'bloque reservado globalmente': 'bloque_reservado',
+                    'docente ocupado': 'docente_ocupado',
+                    'límite del docente alcanzado': 'docente_saturado',
+                    'sección ocupada': 'seccion_ocupada',
+                    'aula ocupada': 'aula_ocupada',
+                    'aula no disponible': 'aula_ocupada',
+                    'sin aula fija': 'sin_aula_fija',
+                    'materia ya asignada ese día': 'materia_ya_asignada_mismo_dia',
+                    'posición prohibida para la materia': 'posicion_prohibida'
+                };
+                const prioridad = [
+                    'bloque_reservado',
+                    'docente_ocupado',
+                    'seccion_ocupada',
+                    'aula_ocupada',
+                    'materia_ya_asignada_mismo_dia',
+                    'docente_saturado',
+                    'sin_aula_fija',
+                    'posicion_prohibida'
+                ];
+
+                let causas = Array.isArray(conflicto.tipos_causas) ? [...conflicto.tipos_causas] : [];
+                if (causas.length === 0 && Array.isArray(conflicto.dias_bloques_fallidos)) {
+                    const set = new Set();
+                    conflicto.dias_bloques_fallidos.forEach(espacio => {
+                        (espacio.razones || []).forEach(r => {
+                            if (mapaRazones[r]) set.add(mapaRazones[r]);
+                        });
+                    });
+                    causas = prioridad.filter(c => set.has(c));
+                }
+                if (causas.length === 0 && conflicto.tipo_conflicto && conflicto.tipo_conflicto !== 'desconocido') {
+                    causas = [conflicto.tipo_conflicto];
+                }
+
+                const tipoEtiqueta = conflicto.tipo_conflicto_etiqueta
+                    || (causas.length > 0
+                        ? causas.map(c => (CAUSA_META[c]?.label || c)).join(' + ')
+                        : (CAUSA_META[conflicto.tipo_conflicto]?.label || 'Conflicto de horario'));
+
+                let motivo = conflicto.motivo || '';
+                if (!motivo || motivo.toLowerCase().includes('no se pudo determinar')) {
+                    if (Array.isArray(conflicto.dias_bloques_fallidos) && conflicto.dias_bloques_fallidos.length > 0) {
+                        const ejemplo = conflicto.dias_bloques_fallidos[0];
+                        motivo = `Se detectaron conflictos en ${ejemplo.dia} - Bloque ${ejemplo.bloque}: ${(ejemplo.razones || []).join(', ')}.`;
+                    } else {
+                        motivo = tipoEtiqueta;
+                    }
+                }
+
+                let sugerencias = Array.isArray(conflicto.sugerencias) && conflicto.sugerencias.length > 0
+                    ? [...conflicto.sugerencias]
+                    : [];
+                if (causas.length > 0 && (sugerencias.length === 0 || sugerencias.some(s => s.includes('Contactar al administrador')))) {
+                    sugerencias = [...new Set(causas.map(c => CAUSA_META[c]?.sugerencia).filter(Boolean))];
+                }
+
+                return { causas, tipoEtiqueta, motivo, sugerencias };
+            }
+
             // Función para mostrar detalles de conflicto en modal
             window.mostrarDetallesConflicto = function(index) {
                 const conflicto = window.conflictosActuales[index];
                 if (!conflicto) return;
 
                 const modalBody = document.getElementById('modalConflictoBody');
-                
+                const resuelto = resolverDetallesConflictoJS(conflicto);
+
+                const badgesHTML = resuelto.causas.length > 0
+                    ? `<div class="modal-conflicto-badges">
+                        ${resuelto.causas.map(c => {
+                            const meta = CAUSA_META[c] || { label: c, clase: 'badge-causa-default' };
+                            return `<span class="badge-causa ${meta.clase}">${meta.label}</span>`;
+                        }).join('')}
+                       </div>`
+                    : '';
+
                 let diasBloquesHTML = '';
-                if (conflicto.dias_bloques_fallidos && Array.isArray(conflicto.dias_bloques_fallidos)) {
+                if (conflicto.dias_bloques_fallidos && Array.isArray(conflicto.dias_bloques_fallidos) && conflicto.dias_bloques_fallidos.length > 0) {
                     diasBloquesHTML = `
                         <div class="modal-conflicto-info">
-                            <strong>Espacios fallidos:</strong>
-                            <ul style="margin: 4px 0 0 0; padding-left: 20px; color: #6b7280; font-size: 0.875rem;">
-                                ${conflicto.dias_bloques_fallidos.map(espacio => 
-                                    `<li>${espacio.dia} - Bloque ${espacio.bloque}: ${espacio.razones.join(', ')}</li>`
+                            <strong>Espacios fallidos (${conflicto.dias_bloques_fallidos.length}):</strong>
+                            <ul style="margin: 4px 0 0 0; padding-left: 20px; color: #475569; font-size: 0.84rem; max-height: 140px; overflow-y: auto;">
+                                ${conflicto.dias_bloques_fallidos.map(espacio =>
+                                    `<li><strong>${espacio.dia} - Bloque ${espacio.bloque}:</strong> ${espacio.razones.join(', ')}</li>`
                                 ).join('')}
                             </ul>
                         </div>
                     `;
                 }
-                
+
                 modalBody.innerHTML = `
-                    <div class="modal-conflicto-info">
-                        <strong>Docente:</strong>
-                        <span>${conflicto.docente_nombre || 'N/A'}</span>
-                    </div>
-                    <div class="modal-conflicto-info">
-                        <strong>Materia:</strong>
-                        <span>${conflicto.materia_nombre || 'N/A'}</span>
-                    </div>
-                    <div class="modal-conflicto-info">
-                        <strong>Sección:</strong>
-                        <span>${conflicto.seccion_nombre || 'N/A'}</span>
-                    </div>
-                    <div class="modal-conflicto-info">
-                        <strong>Bloques pendientes:</strong>
-                        <span>${conflicto.bloques_pendientes || 0}</span>
+                    <div class="modal-conflicto-grid">
+                        <div class="modal-conflicto-info">
+                            <strong>Docente:</strong>
+                            <span>${conflicto.docente_nombre || 'N/A'}</span>
+                        </div>
+                        <div class="modal-conflicto-info">
+                            <strong>Materia:</strong>
+                            <span>${conflicto.materia_nombre || 'N/A'}</span>
+                        </div>
+                        <div class="modal-conflicto-info">
+                            <strong>Sección:</strong>
+                            <span>${conflicto.seccion_nombre || 'N/A'}</span>
+                        </div>
+                        <div class="modal-conflicto-info">
+                            <strong>Bloques pendientes:</strong>
+                            <span>${conflicto.bloques_pendientes || 0}</span>
+                        </div>
                     </div>
                     ${diasBloquesHTML}
                     <div class="modal-conflicto-motivo">
                         <strong>Tipo de conflicto:</strong>
-                        <p>${conflicto.tipo_conflicto || 'Desconocido'}</p>
+                        ${badgesHTML}
+                        <p style="font-weight: 600; color: #7f1d1d; margin-bottom: 0.5rem;">${resuelto.tipoEtiqueta}</p>
                         <strong>Motivo:</strong>
-                        <p>${conflicto.motivo || 'No especificado'}</p>
+                        <p>${resuelto.motivo}</p>
                     </div>
                     <div class="modal-conflicto-sugerencias">
                         <h4>Sugerencias de solución:</h4>
                         <ul>
-                            ${(conflicto.sugerencias || []).map(s => `<li>${s}</li>`).join('')}
+                            ${resuelto.sugerencias.map(s => `<li>${s}</li>`).join('')}
                         </ul>
                     </div>
+                    <div class="modal-conflicto-alternativas" id="modalAlternativasContainer"></div>
                     <div class="modal-conflicto-acciones">
                         <button class="btn-modal-secundario" onclick="cerrarModalConflicto()">Cerrar</button>
                         <button class="btn-modal-primario" onclick="resaltarDocenteConflicto(${conflicto.docente_id})">
@@ -1667,45 +1882,59 @@
                     setTimeout(() => {
                         tarjeta.style.animation = '';
                     }, 1500);
+                } else {
+                    mostrarNotificacion('El docente no se encuentra visible en el panel lateral actual', 'info');
                 }
             };
 
             // Función para resaltar huecos disponibles para un docente
             window.resaltarHuecosDisponibles = function(docenteId) {
-                // Limpiar resaltados anteriores
+                cerrarModalConflicto();
                 document.querySelectorAll('.drop-zone.hueco-disponible').forEach(dz => {
                     dz.classList.remove('hueco-disponible');
                 });
 
-                // Buscar todas las celdas vacías
+                let count = 0;
                 document.querySelectorAll('.drop-zone').forEach(dropZone => {
                     const assignedDocente = dropZone.querySelector('.assigned-docente');
                     if (!assignedDocente) {
                         dropZone.classList.add('hueco-disponible');
+                        count++;
                     }
                 });
 
-                mostrarNotificacion('Los huecos disponibles están resaltados en verde', 'info');
+                mostrarNotificacion(`Se resaltaron ${count} hueco(s) disponible(s) en la cuadrícula`, 'info');
             };
 
-            // Función para buscar alternativas de intercambio
+            // Función para buscar hasta 3 alternativas reales de bloque o intercambio
             window.buscarAlternativasIntercambio = function(conflictoIndex) {
                 const conflicto = window.conflictosActuales[conflictoIndex];
-                if (!conflicto) return;
+                const contenedor = document.getElementById('modalAlternativasContainer');
+                if (!conflicto || !contenedor) return;
 
-                const docenteId = conflicto.docente_id;
-                const materiaId = conflicto.materia_id;
-                const seccionId = conflicto.seccion_id;
+                let alternativas = Array.isArray(conflicto.alternativas) ? conflicto.alternativas.slice(0, 3) : [];
 
-                // Buscar asignaciones existentes del mismo docente en otras celdas
-                const asignacionesDocente = horarioData.filter(h => h.docente_id == docenteId);
-                
-                // Buscar asignaciones de otros docentes en la misma materia/sección
-                const asignacionesMismaMateria = horarioData.filter(h => 
-                    h.materia_id == materiaId && h.docente_id != docenteId
-                );
+                if (alternativas.length === 0) {
+                    const zonasVacias = Array.from(document.querySelectorAll('.drop-zone')).filter(dz => !dz.querySelector('.assigned-docente'));
+                    alternativas = zonasVacias.slice(0, 3).map(dz => ({
+                        detalle: `${(dz.dataset.day || '').toUpperCase()} - Bloque ${dz.dataset.block || ''}: Espacio vacío en la cuadrícula actual.`
+                    }));
+                }
 
-                mostrarNotificacion(`Encontradas ${asignacionesDocente.length} asignaciones del docente y ${asignacionesMismaMateria.length} de la misma materia`, 'info');
+                if (alternativas.length > 0) {
+                    contenedor.innerHTML = `
+                        <h4><i class="fas fa-lightbulb me-1"></i> Alternativas sugeridas (máx. 3):</h4>
+                        <ul>
+                            ${alternativas.map(a => `<li>${a.detalle}</li>`).join('')}
+                        </ul>
+                    `;
+                } else {
+                    contenedor.innerHTML = `
+                        <h4><i class="fas fa-info-circle me-1"></i> Alternativas sugeridas:</h4>
+                        <p style="margin: 0; font-size: 0.84rem; color: #14532d;">No hay bloques libres disponibles; se recomienda intercambiar o reasignar una carga existente.</p>
+                    `;
+                }
+                contenedor.classList.add('visible');
             };
 
             // Event listener para cerrar modal con botón X
@@ -2155,6 +2384,9 @@
                 });
 
                 // Renderizar filas (bloques horarios) y celdas
+                const configActualObj = @json(app(\App\Services\ConfiguracionHorarioService::class)->actual());
+                const bloqueFinManana = @json(app(\App\Services\ConfiguracionHorarioService::class)->actual()->bloqueFinMananaEfectivo());
+                const recesosHorario = Array.isArray(configActualObj?.recesos) ? configActualObj.recesos : [];
                 tbody.innerHTML = '';
                 bloquesHorario.forEach((bloque, index) => {
                     const tr = document.createElement('tr');
@@ -2180,23 +2412,30 @@
                         td.dataset.block = numBloque;
 
                         // Verificar si es celda reservada institucionalmente
-                        const esReservada = Array.isArray(bloquesReservados) && bloquesReservados.some(r => Number(r.dia) === numDia && Number(r.bloque) === numBloque);
+                        const reservaCelda = Array.isArray(bloquesReservados)
+                            ? bloquesReservados.find(r => Number(r.dia) === numDia && Number(r.bloque) === numBloque)
+                            : null;
 
-                        if (esReservada) {
+                        if (reservaCelda) {
+                            const esActoCivico = reservaCelda.tipo === 'acto_civico';
+                            const tituloReserva = esActoCivico ? 'Acto Cívico' : (reservaCelda.tipo === 'orientacion' ? 'Orientación' : 'Grupo de Recreación');
+                            const subtituloReserva = esActoCivico ? 'Bloque Institucional' : (reservaCelda.tipo === 'orientacion' ? 'Bloque Reservado' : 'Grupos Estables');
+                            const iconoReserva = esActoCivico ? 'fa-flag text-primary' : 'fa-shapes text-secondary';
+
                             td.className = 'drop-zone celda-reservada';
-                            td.style.backgroundColor = '#f8fafc';
+                            td.style.backgroundColor = esActoCivico ? '#EFF6FF' : '#f8fafc';
                             td.style.cursor = 'not-allowed';
                             td.style.padding = '0.35rem';
                             td.style.verticalAlign = 'top';
                             td.style.boxSizing = 'border-box';
                             td.style.overflow = 'hidden';
                             td.innerHTML = `
-                                <div class="assigned-docente" style="background-color: #f1f5f9 !important; color: #334155 !important; border: 1px solid #cbd5e1 !important; border-radius: 6px !important; padding: 6px 8px !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; cursor: not-allowed !important;">
-                                    <div style="font-weight: 700; font-size: 11px; line-height: 1.25; color: #1e293b; word-break: break-word;">
-                                        <i class="fas fa-shapes me-1 text-secondary" style="font-size: 10px;"></i>Grupo de Recreación
+                                <div class="assigned-docente" style="background-color: ${esActoCivico ? '#DBEAFE' : '#f1f5f9'} !important; color: ${esActoCivico ? '#1E3A8A' : '#334155'} !important; border: 1px solid ${esActoCivico ? '#BFDBFE' : '#cbd5e1'} !important; border-radius: 6px !important; padding: 6px 8px !important; width: 100% !important; max-width: 100% !important; box-sizing: border-box !important; cursor: not-allowed !important;">
+                                    <div style="font-weight: 700; font-size: 11px; line-height: 1.25; color: ${esActoCivico ? '#1E3A8A' : '#1e293b'}; word-break: break-word;">
+                                        <i class="fas ${iconoReserva} me-1" style="font-size: 10px;"></i>${tituloReserva}
                                     </div>
-                                    <div style="font-size: 9.5px; color: #64748b; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                        Grupos Estables
+                                    <div style="font-size: 9.5px; color: ${esActoCivico ? '#1D4ED8' : '#64748b'}; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                        ${subtituloReserva}
                                     </div>
                                 </div>
                             `;
@@ -2237,6 +2476,29 @@
                     });
 
                     tbody.appendChild(tr);
+
+                    const recesoDespues = recesosHorario.find(r => Number(r.despues_de_bloque) === numBloque);
+                    if (recesoDespues) {
+                        const recTr = document.createElement('tr');
+                        recTr.className = 'receso-separator-row';
+                        const recTd = document.createElement('td');
+                        recTd.colSpan = 1 + diasSemana.length;
+                        recTd.style.cssText = 'background-color: #FFFBEB; padding: 5px 12px; text-align: center; border-top: 1px solid #FDE68A; border-bottom: 1px solid #FDE68A;';
+                        recTd.innerHTML = `<span style="font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; color: #92400E; text-transform: uppercase;"><i class="fas fa-coffee me-1" style="color: #D97706;"></i>Receso (${recesoDespues.duracion_min} min)</span>`;
+                        recTr.appendChild(recTd);
+                        tbody.appendChild(recTr);
+                    }
+
+                    if (numBloque === bloqueFinManana && index < bloquesHorario.length - 1) {
+                        const sepTr = document.createElement('tr');
+                        sepTr.className = 'turno-tarde-separator';
+                        const sepTd = document.createElement('td');
+                        sepTd.colSpan = 1 + diasSemana.length;
+                        sepTd.style.cssText = 'background-color: #F1F5F9; padding: 5px 12px; text-align: center; border-top: 1px solid #CBD5E1; border-bottom: 1px solid #CBD5E1;';
+                        sepTd.innerHTML = `<span style="font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; color: #475569; text-transform: uppercase;"><i class="fas fa-cloud-sun me-1" style="color: #4A6FC1;"></i>(Turno tarde)</span>`;
+                        sepTr.appendChild(sepTd);
+                        tbody.appendChild(sepTr);
+                    }
                 });
 
                 console.log('Total drop-zones creadas:', document.querySelectorAll('.drop-zone').length);
@@ -3894,8 +4156,16 @@
 
                     // Recargar datos del horario para mostrar las asignaciones generadas
                     await cargarDatosAPI();
-                    
-                    mostrarNotificacion(`Horario generado con ${data.asignaciones.length} asignaciones`, 'success');
+
+                    const totalAsignaciones = Array.isArray(data.asignaciones) ? data.asignaciones.length : 0;
+                    if (totalAsignaciones === 0) {
+                        const msgVacio = areaFormacionId
+                            ? 'No hay cargas académicas para esta área en este grado/año.'
+                            : 'No hay cargas académicas configuradas para este grado.';
+                        mostrarNotificacion(msgVacio, 'warning');
+                    } else {
+                        mostrarNotificacion(`Horario generado con ${totalAsignaciones} asignaciones`, 'success');
+                    }
 
                     // Marcar docentes con conflicto en la sidebar
                     marcarDocentesConConflicto(data.conflictos);

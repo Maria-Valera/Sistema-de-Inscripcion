@@ -717,17 +717,20 @@ class GeneradorHorarioController extends Controller
             'grado_id' => 'required|integer',
         ]);
 
-        $pensumVigenteId = \App\Models\Pensum::whereNull('anio_fin')
-            ->where('status', true)
-            ->orderByDesc('anio_inicio')
-            ->value('id');
+        $anioEscolarId = AnioEscolarSeleccionado::id()
+            ?: \App\Models\AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->orderByDesc('id')->value('id');
+
+        $areaIdsConCarga = $anioEscolarId
+            ? CargaAcademica::where('activa', true)
+                ->whereNotNull('area_formacion_id')
+                ->whereHas('calendarioAcademico', fn($c) => $c->where('anio_escolar_id', $anioEscolarId))
+                ->whereHas('gradoSeccion', fn($g) => $g->where('grado_id', $validado['grado_id']))
+                ->distinct()
+                ->pluck('area_formacion_id')
+            : collect();
 
         $areas = AreaFormacion::where('status', true)
-            ->whereHas('grados', function($query) use ($validado, $pensumVigenteId) {
-                $query->where('grado_id', $validado['grado_id'])
-                    ->where('grado_area_formacions.status', true)
-                    ->when($pensumVigenteId, fn($q) => $q->where('grado_area_formacions.pensum_id', $pensumVigenteId));
-            })
+            ->whereIn('id', $areaIdsConCarga)
             ->orderBy('nombre_area_formacion', 'asc')
             ->get()
             ->map(function($area) {

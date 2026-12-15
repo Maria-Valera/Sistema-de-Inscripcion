@@ -13,6 +13,7 @@ class BloqueReservado extends Model
 
     public const TIPO_ORIENTACION = 'orientacion';
     public const TIPO_GRUPO_RECREACION = 'grupo_recreacion';
+    public const TIPO_ACTO_CIVICO = 'acto_civico';
     public const TIPO_GENERAL = 'general';
 
     protected $table = 'bloque_reservados';

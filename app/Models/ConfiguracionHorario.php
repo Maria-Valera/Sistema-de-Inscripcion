@@ -29,7 +29,7 @@ class ConfiguracionHorario extends Model
 
     public function bloqueFinMananaEfectivo(): int
     {
-        return $this->bloque_fin_manana ?? (int) floor($this->numero_bloques / 2);
+        return $this->bloque_fin_manana ?? (int) $this->numero_bloques;
     }
 
     public function recesos(): HasMany

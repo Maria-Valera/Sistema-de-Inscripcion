@@ -27,10 +27,15 @@ class ConfiguracionHorarioService
             $config = ConfiguracionHorario::create([
                 'hora_inicio' => '07:00:00',
                 'numero_bloques' => 8,
-                'duracion_bloque_min' => 90,
+                'bloque_fin_manana' => 8,
+                'duracion_bloque_min' => 45,
                 'minutos_entre_bloques' => 0,
             ]);
-            $config->setRelation('recesos', collect());
+            $receso = $config->recesos()->create([
+                'despues_de_bloque' => 2,
+                'duracion_min' => 10,
+            ]);
+            $config->setRelation('recesos', collect([$receso]));
         }
 
         return $config;
@@ -206,6 +211,7 @@ class ConfiguracionHorarioService
                 if (!empty($item['tipo']) && in_array($item['tipo'], [
                     BloqueReservado::TIPO_ORIENTACION,
                     BloqueReservado::TIPO_GRUPO_RECREACION,
+                    BloqueReservado::TIPO_ACTO_CIVICO,
                     BloqueReservado::TIPO_GENERAL,
                 ], true)) {
                     $tipo = $item['tipo'];

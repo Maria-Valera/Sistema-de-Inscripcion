@@ -41,6 +41,9 @@
             </tr>
         </thead>
         <tbody>
+            @php
+                $recesosPdf = app(\App\Services\ConfiguracionHorarioService::class)->actual()->recesos->pluck('duracion_min', 'despues_de_bloque')->all();
+            @endphp
             @forelse($bloques as $numBloque => $infoBloque)
                 <tr>
                     <td class="bloque-col">
@@ -101,6 +104,13 @@
                         </td>
                     @endforeach
                 </tr>
+                @if(isset($recesosPdf[$numBloque]))
+                    <tr>
+                        <td colspan="{{ count($dias) + 1 }}" style="background-color: #FFFBEB; color: #92400E; font-weight: bold; font-size: 7.5pt; text-align: center; padding: 3px 6px;">
+                            RECESO ({{ $recesosPdf[$numBloque] }} min)
+                        </td>
+                    </tr>
+                @endif
             @empty
                 <tr>
                     <td colspan="{{ count($dias) + 1 }}" style="padding: 14px; color: #64748B;">

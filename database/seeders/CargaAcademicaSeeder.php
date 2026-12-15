@@ -71,37 +71,44 @@ class CargaAcademicaSeeder extends Seeder
             return;
         }
 
-        // 2. Garantizar la Configuración Global de Horario (07:00 AM, 8 bloques de 90 min)
-        ConfiguracionHorario::firstOrCreate(
+        // 2. Garantizar la Configuración Global de Horario (07:00 AM, 8 bloques de 45 min, turno mañana único, receso B2 de 10 min)
+        $configHorario = ConfiguracionHorario::firstOrCreate(
             [],
             [
                 'hora_inicio' => '07:00:00',
                 'numero_bloques' => 8,
-                'duracion_bloque_min' => 90,
+                'bloque_fin_manana' => 8,
+                'duracion_bloque_min' => 45,
                 'minutos_entre_bloques' => 0,
             ]
         );
+        if ($configHorario->recesos()->count() === 0) {
+            $configHorario->recesos()->create([
+                'despues_de_bloque' => 2,
+                'duracion_min' => 10,
+            ]);
+        }
 
         // 3. Ajustar bloques semanales por área según el Pensum MPPE 31059
-        // (En bloques de 90 min, las áreas curriculares van de 1 a 2 bloques semanales)
+        // (En bloques de 45 min: 5° Año suma exactamente 40 bloques semanales)
         $bloquesDefecto = [
-            'Castellano' => 2,
-            'Lengua y Literatura' => 2,
-            'Arte y Patrimonio' => 2,
-            'Ciencias Naturales' => 2,
-            'Biología' => 2,
-            'Matemática' => 2,
-            'Educación Física' => 2,
-            'Inglés' => 2,
-            'Idiomas' => 2,
-            'Geografía, Historia' => 2,
+            'Castellano' => 3,
+            'Lengua y Literatura' => 4,
+            'Arte y Patrimonio' => 4,
+            'Ciencias Naturales' => 4,
+            'Biología' => 4,
+            'Matemática' => 4,
+            'Educación Física' => 4,
+            'Inglés' => 3,
+            'Idiomas' => 4,
+            'Geografía, Historia' => 4,
             'Ciencias de la Tierra' => 2,
-            'Física' => 2,
-            'Química' => 2,
-            'Formación para la Soberania' => 1,
-            'Orientación' => 1,
-            'Innovación Tecnológica' => 2,
-            'Participación en los Grupos' => 1,
+            'Física' => 4,
+            'Química' => 4,
+            'Formación para la Soberania' => 2,
+            'Orientación' => 2,
+            'Innovación Tecnológica' => 4,
+            'Participación en los Grupos' => 4,
         ];
 
         foreach ($bloquesDefecto as $nombreArea => $bloques) {

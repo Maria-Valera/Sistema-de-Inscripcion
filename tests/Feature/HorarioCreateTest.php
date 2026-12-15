@@ -1390,4 +1390,95 @@ class HorarioCreateTest extends TestCase
 
         $this->assertEquals(1, $asignacionesEnAula);
     }
+
+    public function test_create_filtra_areas_por_cargas_reales_del_anio_activo_y_grado(): void
+    {
+        $admin = $this->crearAdmin();
+
+        $anio = AnioEscolar::create([
+            'inicio_anio_escolar' => '2026-09-15',
+            'cierre_anio_escolar' => '2027-07-15',
+            'status' => 'Activo',
+        ]);
+        $calendario = CalendarioAcademico::create([
+            'anio_escolar_id' => $anio->id,
+            'estado' => 'confirmado',
+            'fecha_confirmacion' => now()->toDateString(),
+        ]);
+        ConfiguracionHorario::create([
+            'hora_inicio' => '07:00:00',
+            'numero_bloques' => 8,
+            'duracion_bloque_min' => 90,
+            'minutos_entre_bloques' => 5,
+        ]);
+
+        $grado1 = Grado::create(['numero_grado' => '1', 'capacidad_max' => 35, 'min_seccion' => 1, 'max_seccion' => 3, 'status' => true]);
+        $grado2 = Grado::create(['numero_grado' => '2', 'capacidad_max' => 35, 'min_seccion' => 1, 'max_seccion' => 3, 'status' => true]);
+        $sec1A = Seccion::create(['nombre' => 'A', 'grado_id' => $grado1->id, 'cantidad_actual' => 20, 'status' => true]);
+        $sec2A = Seccion::create(['nombre' => 'A', 'grado_id' => $grado2->id, 'cantidad_actual' => 20, 'status' => true]);
+        $gs1A = GradoSeccion::create(['grado_id' => $grado1->id, 'seccion_id' => $sec1A->id, 'status' => true]);
+        $gs2A = GradoSeccion::create(['grado_id' => $grado2->id, 'seccion_id' => $sec2A->id, 'status' => true]);
+
+        $aula1 = Aula::create(['nombre_aula' => 'Aula 101', 'tipo_aula' => Aula::TIPO_REGULAR, 'capacidad_maxima' => 35, 'status' => true]);
+        $aula2 = Aula::create(['nombre_aula' => 'Aula 102', 'tipo_aula' => Aula::TIPO_REGULAR, 'capacidad_maxima' => 35, 'status' => true]);
+        seccion_aula::create(['id_seccion' => $sec1A->id, 'id_aula' => $aula1->id_aula, 'status' => true]);
+        seccion_aula::create(['id_seccion' => $sec2A->id, 'id_aula' => $aula2->id_aula, 'status' => true]);
+
+        $tipoDocId = \DB::table('tipo_documentos')->insertGetId(['nombre' => 'V', 'status' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $generoId = \DB::table('generos')->insertGetId(['genero' => 'M', 'status' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $persona = Persona::create([
+            'primer_nombre' => 'Luis',
+            'primer_apellido' => 'Perez',
+            'numero_documento' => 'V-19000111',
+            'tipo_documento_id' => $tipoDocId,
+            'genero_id' => $generoId,
+            'fecha_nacimiento' => '1985-01-01',
+            'status' => true,
+        ]);
+        $docente = Docente::create([
+            'persona_id' => $persona->id,
+            'anio_escolar_id' => $anio->id,
+            'horas_academicas' => 36,
+            'status' => true,
+        ]);
+
+        $areaMat = AreaFormacion::create(['nombre_area_formacion' => 'Matemáticas', 'codigo_area' => '5', 'siglas' => 'MAT', 'bloques_semanales' => 2, 'status' => true]);
+        $areaBioSinCarga = AreaFormacion::create(['nombre_area_formacion' => 'Biología, Ambiente y Tecnología', 'codigo_area' => '18', 'siglas' => 'BAT', 'bloques_semanales' => 4, 'status' => true]);
+        $areaQuimGrado2 = AreaFormacion::create(['nombre_area_formacion' => 'Química', 'codigo_area' => '11', 'siglas' => 'QUI', 'bloques_semanales' => 2, 'status' => true]);
+
+        CargaAcademica::create([
+            'calendario_academico_id' => $calendario->id,
+            'docente_id' => $docente->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $areaMat->id,
+            'grado_seccion_id' => $gs1A->id,
+            'activa' => true,
+        ]);
+        CargaAcademica::create([
+            'calendario_academico_id' => $calendario->id,
+            'docente_id' => $docente->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $areaQuimGrado2->id,
+            'grado_seccion_id' => $gs2A->id,
+            'activa' => true,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.horario.create', ['nivel_id' => $grado1->id]));
+        $response->assertStatus(200);
+        $response->assertSee('Todas las áreas');
+        $response->assertViewHas('areasFormacion', function ($areas) use ($areaMat, $areaBioSinCarga, $areaQuimGrado2) {
+            return $areas->contains('id', $areaMat->id)
+                && ! $areas->contains('id', $areaBioSinCarga->id)
+                && ! $areas->contains('id', $areaQuimGrado2->id);
+        });
+
+        $preparadas = app(\App\Services\GeneradorHorarioService::class)->PreparasDatos($grado1->id, $areaMat->id, $anio->id);
+        $this->assertGreaterThan(0, $preparadas->count());
+
+        // El endpoint AJAX de la modal debe devolver exactamente las mismas áreas con cargas reales del grado
+        $apiResp = $this->actingAs($admin)->getJson('/api/areas-formacion/grado?grado_id=' . $grado1->id);
+        $apiResp->assertStatus(200);
+        $apiResp->assertJsonCount(1);
+        $apiResp->assertJsonFragment(['id' => $areaMat->id, 'nombre' => 'Matemáticas']);
+    }
 }
