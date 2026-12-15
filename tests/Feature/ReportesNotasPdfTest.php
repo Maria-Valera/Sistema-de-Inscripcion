@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Enums\EstadoCorte;
+use App\Models\Corte;
+use App\Models\CorteNota;
 use App\Enums\EstadoCalendario;
 use App\Enums\EstadoLapso;
 use App\Enums\EstadoNotaLapso;
@@ -377,19 +380,67 @@ class ReportesNotasPdfTest extends TestCase
         ]);
         $this->assertSame('VM001', $service->generarCodigoEstudiante($inscDup));
 
-        // 2. Planilla del Docente (PDF)
-        $carga = CargaAcademica::first();
+        // 2. Planilla del Docente (bloqueada hasta cerrar 4 cortes con notas completas + soporte Art. 112)
+        $areaCast = AreaFormacion::where('nombre_area_formacion', 'Castellano')->first();
+        $carga = CargaAcademica::create([
+            'calendario_academico_id' => CalendarioAcademico::where('anio_escolar_id', $this->anio->id)->value('id'),
+            'docente_id' => Docente::first()->id,
+            'tipo' => TipoAsignacionNota::Area,
+            'area_formacion_id' => $areaCast->id,
+            'grado_seccion_id' => GradoSeccion::first()->id,
+            'activa' => true,
+        ]);
         $lapso1 = Lapso::where('anio_escolar_id', $this->anio->id)->where('numero', 1)->first();
+
+        // Antes de cerrar los 4 cortes con todas las notas debe estar bloqueada (422)
+        $this->actingAs($this->admin)
+            ->get(route('admin.reportes_notas.planilla_docente', [$carga, $lapso1]))
+            ->assertStatus(422);
+
+        // Cerrar los 4 cortes del Lapso 1 y cargar notas completas a los 3 estudiantes activos (con Art. 112 en C1 de insc1)
+        for ($c = 1; $c <= 4; $c++) {
+            $corteObj = Corte::create([
+                'lapso_id' => $lapso1->id,
+                'numero' => $c,
+                'nombre' => "Corte {$c}",
+                'peso_lapso' => 20,
+                'nota_minima_corte' => 10,
+                'fecha_inicio' => '2026-09-15',
+                'fecha_fin' => '2026-10-15',
+                'fecha_limite_carga' => '2026-10-18 23:59:59',
+                'estado' => EstadoCorte::Cerrado,
+            ]);
+
+            foreach ([$this->insc1, $this->insc2, $inscDup] as $estInsc) {
+                CorteNota::create([
+                    'carga_academica_id' => $carga->id,
+                    'corte_id' => $corteObj->id,
+                    'lapso_id' => $lapso1->id,
+                    'inscripcion_id' => $estInsc->id,
+                    'nota_corte' => $estInsc->id === $this->insc1->id && $c === 1 ? 8 : 14,
+                    'nota_art_112' => $estInsc->id === $this->insc1->id && $c === 1 ? 15 : null,
+                    'cargado_por_id' => $this->admin->id,
+                    'cargado_at' => now(),
+                ]);
+            }
+        }
+
+        $datosPlanilla = $service->datosPlanillaDocente($carga, $lapso1->fresh());
+        $filaInsc1 = collect($datosPlanilla['filas'])->firstWhere('cedula', '34000001');
+        $this->assertSame(['cuant' => 8, 'art_112' => 15, 'def' => 15], $filaInsc1['cortes'][1]);
+
         $respPlanilla = $this->actingAs($this->admin)
             ->get(route('admin.reportes_notas.planilla_docente', [$carga, $lapso1]));
         $respPlanilla->assertOk();
         $this->assertStringStartsWith('%PDF-', $respPlanilla->getContent());
 
-        // 3. Reporte Estadístico (pantalla web + PDF)
+        // 3. Reporte Estadístico (pantalla web con "Lapso:" sin "Corte estadístico hasta" + PDF)
         $this->actingAs($this->admin)
             ->get(route('admin.reportes_notas.estadistica'))
             ->assertOk()
-            ->assertSee('Reporte Estadístico de Promedios Académicos');
+            ->assertSee('Reporte Estadístico de Promedios Académicos')
+            ->assertSee('Lapso:')
+            ->assertDontSee('Corte estadístico hasta');
 
         $respEstPdf = $this->actingAs($this->admin)
             ->get(route('admin.reportes_notas.estadistica_pdf'));

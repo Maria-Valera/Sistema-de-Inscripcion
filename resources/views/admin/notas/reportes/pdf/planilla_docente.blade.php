@@ -82,6 +82,10 @@
             background-color: #fef3c7 !important;
             color: #92400e;
         }
+        .th-conv {
+            background-color: #ede9fe !important;
+            color: #4c1d95;
+        }
         .col-izq {
             text-align: left !important;
             padding-left: 4px !important;
@@ -177,37 +181,34 @@
         </tr>
     </table>
 
-    {{-- Tabla principal con 4 Cortes + Promedio + Definitiva + Asistencia --}}
+    {{-- Tabla principal con 4 Cortes + Promedio + Definitiva + Asistencia + Conversatorio --}}
     <table class="tabla-registro">
         <thead>
             <tr>
-                <th rowspan="2" style="width: 22px;">N°</th>
-                <th rowspan="2" style="width: 68px;">CÉDULA</th>
-                <th rowspan="2" style="width: 195px;" class="col-izq">APELLIDOS Y NOMBRES</th>
+                <th rowspan="2" style="width: 20px;">N°</th>
+                <th rowspan="2" style="width: 64px;">CÉDULA</th>
+                <th rowspan="2" style="width: 175px;" class="col-izq">APELLIDOS Y NOMBRES</th>
                 @for ($c = 1; $c <= 4; $c++)
-                    @php $corteInfo = $cortes->get($c - 1); @endphp
-                    <th colspan="3" class="th-grupo">
-                        CORTE N° {{ $c }}
-                        @if ($corteInfo?->fecha_fin)
-                            <div style="font-size: 6.5px; font-weight: normal;">({{ $corteInfo->fecha_fin->format('d/m/Y') }})</div>
-                        @endif
-                    </th>
+                    <th colspan="3" class="th-grupo">CORTE N° {{ $c }}</th>
                 @endfor
-                <th rowspan="2" style="width: 42px;">Calif.<br>Previa<br>(Prom.)</th>
+                <th rowspan="2" style="width: 38px;">Calif.<br>Previa<br>(Prom.)</th>
                 <th colspan="2" class="th-def">DEFINITIVA</th>
                 <th colspan="3" class="th-asis">ASISTENCIA (Art. 109)</th>
+                <th colspan="2" class="th-conv">CONVERSATORIO</th>
             </tr>
             <tr>
                 @for ($c = 1; $c <= 4; $c++)
-                    <th style="width: 28px;">Cuant.</th>
+                    <th style="width: 25px;">Cuant.</th>
                     <th style="width: 24px;">Art.112</th>
-                    <th style="width: 26px;">Def.</th>
+                    <th style="width: 24px;">Def.</th>
                 @endfor
-                <th class="th-def" style="width: 30px;">Cuant.</th>
-                <th class="th-def" style="width: 30px;">Cualit.</th>
-                <th class="th-asis" style="width: 28px;">Asist.</th>
-                <th class="th-asis" style="width: 28px;">Inas.</th>
-                <th class="th-asis" style="width: 34px;">% Asist.</th>
+                <th class="th-def" style="width: 28px;">Cuant.</th>
+                <th class="th-def" style="width: 28px;">Cualit.</th>
+                <th class="th-asis" style="width: 26px;">Asist.</th>
+                <th class="th-asis" style="width: 26px;">Inas.</th>
+                <th class="th-asis" style="width: 32px;">% Asist.</th>
+                <th class="th-conv" style="width: 44px; font-size: 6.2px;">AJUSTES EN EL<br>CONVERSATORIO</th>
+                <th class="th-conv" style="width: 34px; font-size: 6.2px;">NOTA<br>FINAL</th>
             </tr>
         </thead>
         <tbody>
@@ -218,13 +219,20 @@
                     <td class="col-izq">{{ $f['nombre'] }}</td>
 
                     @for ($c = 1; $c <= 4; $c++)
-                        @php $nc = $f['cortes'][$c] ?? null; @endphp
-                        <td class="{{ $nc !== null ? ($nc >= $nota_aprobatoria ? 'nota-ok' : 'nota-baja') : '' }}">
-                            {{ $nc !== null ? str_pad((string) $nc, 2, '0', STR_PAD_LEFT) : '' }}
+                        @php
+                            $corteCelda = $f['cortes'][$c] ?? ['cuant' => null, 'art_112' => null, 'def' => null];
+                            $cuant = $corteCelda['cuant'] ?? null;
+                            $art112 = $corteCelda['art_112'] ?? null;
+                            $def = $corteCelda['def'] ?? null;
+                        @endphp
+                        <td class="{{ $cuant !== null ? ($cuant >= $nota_aprobatoria ? 'nota-ok' : 'nota-baja') : '' }}">
+                            {{ $cuant !== null ? str_pad((string) $cuant, 2, '0', STR_PAD_LEFT) : '' }}
                         </td>
-                        <td></td>
-                        <td class="col-resaltada">
-                            {{ $nc !== null ? str_pad((string) $nc, 2, '0', STR_PAD_LEFT) : '' }}
+                        <td class="{{ $art112 !== null ? ($art112 >= $nota_aprobatoria ? 'nota-ok' : 'nota-baja') : '' }}">
+                            {{ $art112 !== null ? str_pad((string) $art112, 2, '0', STR_PAD_LEFT) : '' }}
+                        </td>
+                        <td class="col-resaltada {{ $def !== null ? ($def >= $nota_aprobatoria ? 'nota-ok' : 'nota-baja') : '' }}">
+                            {{ $def !== null ? str_pad((string) $def, 2, '0', STR_PAD_LEFT) : '' }}
                         </td>
                     @endfor
 
@@ -240,10 +248,13 @@
                     <td>{{ $f['asistencias'] !== null ? $f['asistencias'] : '' }}</td>
                     <td>{{ $f['inasistencias'] !== null ? $f['inasistencias'] : '' }}</td>
                     <td>{{ $f['porc_asistencia'] !== null ? number_format($f['porc_asistencia'], 1, ',', '.') . '%' : '' }}</td>
+                    {{-- Conversatorio: queda vacío por defecto para llenado manual del docente en físico --}}
+                    <td></td>
+                    <td></td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="21" style="padding: 12px; color: #6b7280;">
+                    <td colspan="23" style="padding: 12px; color: #6b7280;">
                         No hay estudiantes activos asignados a esta carga académica.
                     </td>
                 </tr>

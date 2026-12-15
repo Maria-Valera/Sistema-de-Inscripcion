@@ -187,10 +187,20 @@
                                             <td style="text-align: center">
                                                 <div class="d-flex justify-content-center gap-1 flex-wrap">
                                                     @foreach ($lapsos as $lap)
-                                                        <a href="{{ route('admin.reportes_notas.planilla_docente', [$cDoc, $lap]) }}"
-                                                            target="_blank" class="btn btn-sm btn-outline-danger">
-                                                            <i class="fas fa-file-pdf me-1"></i> L{{ $lap->numero }}
-                                                        </a>
+                                                        @php
+                                                            $estP = $estadosPlanilla["{$cDoc->id}_{$lap->id}"] ?? ['habilitada' => false, 'motivo' => 'Aún no disponible.'];
+                                                        @endphp
+                                                        @if ($estP['habilitada'])
+                                                            <a href="{{ route('admin.reportes_notas.planilla_docente', [$cDoc, $lap]) }}"
+                                                                target="_blank" class="btn btn-sm btn-outline-danger">
+                                                                <i class="fas fa-file-pdf me-1"></i> L{{ $lap->numero }}
+                                                            </a>
+                                                        @else
+                                                            <button type="button" class="btn btn-sm btn-outline-secondary" disabled
+                                                                title="{{ $estP['motivo'] }}">
+                                                                <i class="fas fa-lock me-1"></i> L{{ $lap->numero }}
+                                                            </button>
+                                                        @endif
                                                     @endforeach
                                                 </div>
                                             </td>

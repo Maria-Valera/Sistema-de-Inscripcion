@@ -202,6 +202,14 @@ class CargaNotasService
                     throw new DomainException("Las notas de corte deben ser enteros entre {$notaMin} y {$notaMax}.");
                 }
 
+                $art112Raw = $item['nota_art_112'] ?? null;
+                $notaArt112 = ($art112Raw !== null && trim((string) $art112Raw) !== '')
+                    ? (int) $art112Raw
+                    : null;
+                if ($notaArt112 !== null && ($notaArt112 < $notaMin || $notaArt112 > $notaMax)) {
+                    throw new DomainException("La nota de Art. 112 debe ser un entero entre {$notaMin} y {$notaMax}.");
+                }
+
                 $inasRaw = $item['inasistencias'] ?? null;
                 $inasistencias = ($inasRaw !== null && trim((string) $inasRaw) !== '' && (int) $inasRaw > 0)
                     ? (int) $inasRaw
@@ -232,28 +240,38 @@ class CargaNotasService
 
                 if ($existente) {
                     $notaAnterior = (int) $existente->nota_corte;
+                    $art112Anterior = $existente->nota_art_112 !== null ? (int) $existente->nota_art_112 : null;
                     $inasAnterior = $existente->inasistencias !== null ? (int) $existente->inasistencias : null;
 
-                    if ($notaAnterior === $notaNueva && $inasAnterior === $inasistencias && $existente->observacion === $observacion) {
+                    if (
+                        $notaAnterior === $notaNueva
+                        && $art112Anterior === $notaArt112
+                        && $inasAnterior === $inasistencias
+                        && $existente->observacion === $observacion
+                    ) {
                         $sinCambios++;
                         continue;
                     }
 
+                    $efectivaAnterior = $existente->notaEfectiva();
+                    $efectivaNueva = $notaArt112 ?? $notaNueva;
+
                     $existente->update([
                         'nota_corte' => $notaNueva,
+                        'nota_art_112' => $notaArt112,
                         'inasistencias' => $inasistencias,
                         'observacion' => $observacion,
                         'cargado_por_id' => $usuario->id,
                         'cargado_at' => $ahora,
                     ]);
 
-                    if ($notaAnterior !== $notaNueva) {
+                    if ($efectivaAnterior !== $efectivaNueva) {
                         CalificacionHistorial::create([
                             'corte_nota_id' => $existente->id,
                             'accion' => AccionHistorial::Modificacion,
-                            'nota_anterior' => $notaAnterior,
-                            'nota_nueva' => $notaNueva,
-                            'motivo' => $item['motivo'] ?? 'Actualización de nota de corte',
+                            'nota_anterior' => $efectivaAnterior,
+                            'nota_nueva' => $efectivaNueva,
+                            'motivo' => $item['motivo'] ?? ($art112Anterior !== $notaArt112 ? 'Actualización de nota Art. 112' : 'Actualización de nota de corte'),
                             'user_id' => $usuario->id,
                             'ip_address' => $ip,
                             'created_at' => $ahora,
@@ -268,6 +286,7 @@ class CargaNotasService
                         'lapso_id' => $corte->lapso_id,
                         'inscripcion_id' => $inscripcionId,
                         'nota_corte' => $notaNueva,
+                        'nota_art_112' => $notaArt112,
                         'inasistencias' => $inasistencias,
                         'observacion' => $observacion,
                         'cargado_por_id' => $usuario->id,
@@ -278,7 +297,7 @@ class CargaNotasService
                         'corte_nota_id' => $nueva->id,
                         'accion' => AccionHistorial::Creacion,
                         'nota_anterior' => null,
-                        'nota_nueva' => $notaNueva,
+                        'nota_nueva' => $nueva->notaEfectiva(),
                         'motivo' => $item['motivo'] ?? 'Carga inicial de nota de corte',
                         'user_id' => $usuario->id,
                         'ip_address' => $ip,

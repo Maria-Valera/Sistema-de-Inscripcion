@@ -17,7 +17,7 @@ use Illuminate\View\View;
 // Reportes PDF de María: Boletín, Sábana, Planilla del Docente (4 cortes) y Estadística de Promedios.
 class ReporteNotasController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, ReporteNotasService $service): View
     {
         $anio = AnioEscolarSeleccionado::modelo();
         $user = auth()->user();
@@ -74,6 +74,13 @@ class ReporteNotasController extends Controller
                 ->get()
             : collect();
 
+        $estadosPlanilla = [];
+        foreach ($cargasDocente as $cDoc) {
+            foreach ($lapsos as $lap) {
+                $estadosPlanilla["{$cDoc->id}_{$lap->id}"] = $service->estadoPlanillaDocente($cDoc, $lap);
+            }
+        }
+
         return view('admin.notas.reportes.index', compact(
             'anio',
             'secciones',
@@ -81,7 +88,8 @@ class ReporteNotasController extends Controller
             'lapsos',
             'hastaLapso',
             'estudiantes',
-            'cargasDocente'
+            'cargasDocente',
+            'estadosPlanilla'
         ));
     }
 
@@ -146,6 +154,9 @@ class ReporteNotasController extends Controller
         CargaNotasService $cargaService
     ): Response {
         abort_unless($cargaService->puedeAcceder($cargaAcademica, auth()->user()), 403, 'Solo puedes descargar la planilla de tus propias cargas académicas.');
+
+        $estado = $service->estadoPlanillaDocente($cargaAcademica, $lapso);
+        abort_unless($estado['habilitada'], 422, $estado['motivo'] ?? 'La planilla aún no está disponible para emisión.');
 
         $datos = $service->datosPlanillaDocente($cargaAcademica, $lapso);
 

@@ -14,6 +14,8 @@
         .resumen-bar { display: flex; flex-wrap: wrap; gap: 1rem; padding: 0.9rem 1.25rem; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; margin-bottom: 1.25rem; }
         .escala-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
         .escala-chip { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; padding: 0.25rem 0.65rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+        .filtros-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: end; }
+        @media (max-width: 767px) { .filtros-grid { grid-template-columns: 1fr; } }
     </style>
 @stop
 
@@ -56,13 +58,13 @@
         @else
             {{-- Selectores de Carga y Corte/Lapso --}}
             <div class="card-modern mb-3">
-                <div class="card-body-modern">
-                    <form method="GET" action="{{ route('admin.calificaciones.index') }}" class="row g-3 align-items-end">
-                        <div class="col-md-5">
+                <div class="card-body-modern p-3">
+                    <form method="GET" action="{{ route('admin.calificaciones.index') }}" class="filtros-grid">
+                        <div>
                             <label for="filtro_carga" class="form-label-modern">
                                 {{ auth()->user()->esSoloDocente() ? 'Mis áreas de formación y grupos estables' : 'Carga académica (área o grupo estable)' }}
                             </label>
-                            <select id="filtro_carga" name="carga_id" class="form-control-modern" onchange="this.form.submit()">
+                            <select id="filtro_carga" name="carga_id" class="form-control-modern w-100" onchange="this.form.submit()">
                                 @foreach ($cargas as $carga)
                                     @php
                                         $esGrupo = $carga->tipo === \App\Enums\TipoAsignacionNota::GrupoEstable;
@@ -78,9 +80,9 @@
                         </div>
 
                         @if ($esCualitativa)
-                            <div class="col-md-5">
+                            <div>
                                 <label for="filtro_lapso" class="form-label-modern">Lapso (escala cualitativa directa)</label>
-                                <select id="filtro_lapso" name="lapso_id" class="form-control-modern" onchange="this.form.submit()">
+                                <select id="filtro_lapso" name="lapso_id" class="form-control-modern w-100" onchange="this.form.submit()">
                                     @foreach ($lapsos as $lapso)
                                         <option value="{{ $lapso->id }}" @selected($lapsoSeleccionado?->id === $lapso->id)>
                                             {{ $lapso->nombre }} ({{ $lapso->estado->label() }})
@@ -89,9 +91,9 @@
                                 </select>
                             </div>
                         @else
-                            <div class="col-md-5">
+                            <div>
                                 <label for="filtro_corte" class="form-label-modern">Lapso y Corte (abiertos y cerrados)</label>
-                                <select id="filtro_corte" name="corte_id" class="form-control-modern" onchange="this.form.submit()">
+                                <select id="filtro_corte" name="corte_id" class="form-control-modern w-100" onchange="this.form.submit()">
                                     @foreach ($cortes as $corte)
                                         <option value="{{ $corte->id }}" @selected($corteSeleccionado?->id === $corte->id)>
                                             Lapso {{ $corte->lapso->numero }} · Corte {{ $corte->numero }} ({{ $corte->estado->label() }})
@@ -100,12 +102,6 @@
                                 </select>
                             </div>
                         @endif
-
-                        <div class="col-md-2">
-                            <button type="submit" class="btn btn-outline-primary w-100">
-                                <i class="fas fa-filter me-1"></i> Ver
-                            </button>
-                        </div>
                     </form>
                 </div>
             </div>
@@ -139,10 +135,17 @@
                         </small>
                         @can('reportes_notas.ver')
                             @if ($cargaSeleccionada)
-                                <a href="{{ route('admin.reportes_notas.planilla_docente', [$cargaSeleccionada, $lapsoSeleccionado]) }}"
-                                    target="_blank" class="btn btn-sm btn-outline-danger">
-                                    <i class="fas fa-file-pdf me-1"></i> Planilla del Docente (Lapso {{ $lapsoSeleccionado->numero }})
-                                </a>
+                                @if ($estadoPlanilla['habilitada'] ?? false)
+                                    <a href="{{ route('admin.reportes_notas.planilla_docente', [$cargaSeleccionada, $lapsoSeleccionado]) }}"
+                                        target="_blank" class="btn btn-sm btn-outline-danger">
+                                        <i class="fas fa-file-pdf me-1"></i> Planilla del Docente (Lapso {{ $lapsoSeleccionado->numero }})
+                                    </a>
+                                @else
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" disabled
+                                        title="{{ $estadoPlanilla['motivo'] ?? 'Disponible al cerrar los 4 cortes con todas sus notas.' }}">
+                                        <i class="fas fa-lock me-1"></i> Planilla (Lapso {{ $lapsoSeleccionado->numero }})
+                                    </button>
+                                @endif
                             @endif
                         @endcan
                     </div>
@@ -245,9 +248,15 @@
                                                 <th style="text-align: center; width: 60px">N°</th>
                                                 <th>Cédula</th>
                                                 <th>Apellidos y Nombres</th>
-                                                <th style="text-align: center; width: 150px">
+                                                <th style="text-align: center; width: 140px">
                                                     {{ $esCualitativa ? 'Letra (A–E)' : "Nota ({$notaMin}–{$notaMax})" }}
                                                 </th>
+                                                @if (! $esCualitativa)
+                                                    <th style="text-align: center; width: 125px">
+                                                        Art. 112<br>
+                                                        <small class="text-muted fw-normal">(opcional)</small>
+                                                    </th>
+                                                @endif
                                                 <th style="text-align: center; width: 155px">
                                                     Inasistencias<br>
                                                     <small class="text-muted fw-normal">(opcional)</small>
@@ -264,6 +273,8 @@
                                                     $nombreCompleto = trim(($persona?->primer_apellido ?? '') . ' ' . ($persona?->segundo_apellido ?? '') . ', ' . ($persona?->primer_nombre ?? '') . ' ' . ($persona?->segundo_nombre ?? ''));
                                                     $registro = $notasActuales->get($inscripcion->id);
                                                     $notaMostrada = old('_modal') ? ($registro?->nota_corte ?? '') : old("notas.{$idx}.nota", $registro?->nota_corte ?? '');
+                                                    $art112Db = (! $esCualitativa && $registro?->nota_art_112 !== null) ? (int) $registro->nota_art_112 : '';
+                                                    $art112Mostrada = old('_modal') ? $art112Db : old("notas.{$idx}.nota_art_112", $art112Db);
                                                     $literalMostrada = old('_modal') ? ($registro?->literal ?? '') : old("notas.{$idx}.literal", $registro?->literal ?? '');
                                                     $inasValorDb = $registro?->inasistencias ? (int) $registro->inasistencias : '';
                                                     $inasMostrada = old('_modal') ? $inasValorDb : old("notas.{$idx}.inasistencias", $inasValorDb);
@@ -300,6 +311,21 @@
                                                             <small class="mensaje-error"></small>
                                                         @endif
                                                     </td>
+                                                    @if (! $esCualitativa)
+                                                        <td style="text-align: center">
+                                                            <input type="number"
+                                                                class="form-control form-control-sm input-nota-art112"
+                                                                style="max-width: 90px; text-align: center; font-weight: 700; margin: 0 auto;"
+                                                                name="notas[{{ $idx }}][nota_art_112]"
+                                                                min="{{ $notaMin }}"
+                                                                max="{{ $notaMax }}"
+                                                                step="1"
+                                                                value="{{ $art112Mostrada }}"
+                                                                placeholder="—"
+                                                                @disabled(! $puedeEditar || ! auth()->user()->can('calificaciones.gestionar'))>
+                                                            <small class="mensaje-error"></small>
+                                                        </td>
+                                                    @endif
                                                     <td style="text-align: center">
                                                         <input type="number"
                                                             class="form-control form-control-sm text-center input-inasistencia"
@@ -442,6 +468,8 @@
                 if (eS) eS.textContent = sin;
             }
 
+            const inputsArt112 = document.querySelectorAll('.input-nota-art112');
+
             inputsNota.forEach((input) => {
                 validarInput(input);
                 input.addEventListener('input', () => {
@@ -449,13 +477,17 @@
                     actualizarContadores();
                 });
             });
+            inputsArt112.forEach((input) => {
+                validarInput(input);
+                input.addEventListener('input', () => validarInput(input));
+            });
             actualizarContadores();
 
             const formLote = document.getElementById('formNotasLote');
-            if (formLote && inputsNota.length > 0) {
+            if (formLote && (inputsNota.length > 0 || inputsArt112.length > 0)) {
                 formLote.addEventListener('submit', (evento) => {
                     let primeroInvalido = null;
-                    inputsNota.forEach((input) => {
+                    [...inputsNota, ...inputsArt112].forEach((input) => {
                         if (!validarInput(input) && !primeroInvalido) primeroInvalido = input;
                     });
                     if (primeroInvalido) {

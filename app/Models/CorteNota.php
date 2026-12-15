@@ -16,6 +16,7 @@ class CorteNota extends Model
         'lapso_id',
         'inscripcion_id',
         'nota_corte',
+        'nota_art_112',
         'inasistencias',
         'observacion',
         'cargado_por_id',
@@ -25,10 +26,17 @@ class CorteNota extends Model
 
     protected $casts = [
         'nota_corte' => 'integer',
+        'nota_art_112' => 'integer',
         'inasistencias' => 'integer',
         'cargado_at' => 'datetime',
         'calculado_at' => 'datetime',
     ];
+
+    /** Nota definitiva del corte: usa Art. 112 si fue aplicada, de lo contrario la nota de corte. */
+    public function notaEfectiva(): int
+    {
+        return (int) ($this->nota_art_112 ?? $this->nota_corte);
+    }
 
     public function cargaAcademica(): BelongsTo
     {

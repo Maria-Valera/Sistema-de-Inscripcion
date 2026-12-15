@@ -11,6 +11,8 @@
         .kpi-value { font-size: 1.85rem; font-weight: 700; color: #1e293b; margin-top: 0.25rem; }
         .barra-wrap { background: #e2e8f0; border-radius: 999px; height: 10px; overflow: hidden; min-width: 110px; }
         .barra-fill { height: 100%; border-radius: 999px; }
+        .filtros-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: end; }
+        @media (max-width: 767px) { .filtros-grid { grid-template-columns: 1fr; } }
     </style>
 @stop
 
@@ -55,11 +57,11 @@
         @else
             {{-- Filtros --}}
             <div class="card-modern mb-4">
-                <div class="card-body-modern">
-                    <form method="GET" action="{{ route('admin.reportes_notas.estadistica') }}" class="row g-3 align-items-end">
-                        <div class="col-md-5">
+                <div class="card-body-modern p-3">
+                    <form method="GET" action="{{ route('admin.reportes_notas.estadistica') }}" class="filtros-grid">
+                        <div>
                             <label for="filtro_seccion_est" class="form-label-modern">Filtrar por Año y Sección</label>
-                            <select id="filtro_seccion_est" name="seccion_id" class="form-control-modern" onchange="this.form.submit()">
+                            <select id="filtro_seccion_est" name="seccion_id" class="form-control-modern w-100" onchange="this.form.submit()">
                                 <option value="">Todas las secciones del año</option>
                                 @foreach ($secciones as $sec)
                                     <option value="{{ $sec->id }}" @selected($seccionId === $sec->id)>
@@ -68,18 +70,13 @@
                                 @endforeach
                             </select>
                         </div>
-                        <div class="col-md-4">
-                            <label for="filtro_lapso_est" class="form-label-modern">Corte estadístico hasta</label>
-                            <select id="filtro_lapso_est" name="lapso" class="form-control-modern" onchange="this.form.submit()">
+                        <div>
+                            <label for="filtro_lapso_est" class="form-label-modern">Lapso:</label>
+                            <select id="filtro_lapso_est" name="lapso" class="form-control-modern w-100" onchange="this.form.submit()">
                                 @foreach ([1 => 'Lapso 1', 2 => 'Lapso 2', 3 => 'Lapso 3 (Final)'] as $numL => $etiqL)
                                     <option value="{{ $numL }}" @selected($hastaLapso === $numL)>{{ $etiqL }}</option>
                                 @endforeach
                             </select>
-                        </div>
-                        <div class="col-md-3">
-                            <button type="submit" class="btn btn-outline-primary w-100">
-                                <i class="fas fa-filter me-1"></i> Actualizar
-                            </button>
                         </div>
                     </form>
                 </div>

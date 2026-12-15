@@ -197,7 +197,7 @@ class CierreLapsoService
                 $notasPorEstudiante = ($corteNotasPorCarga->get($carga->id) ?? collect())->groupBy('inscripcion_id');
 
                 foreach ($notasPorEstudiante as $inscripcionId => $corteNotas) {
-                    $sumaCortes = (float) $corteNotas->sum('nota_corte');
+                    $sumaCortes = (float) $corteNotas->sum(fn (CorteNota $cn) => $cn->notaEfectiva());
                     $notaCalculada = round($sumaCortes / $cantidadCortes, 2);
                     $notaEntera = $this->redondeo->redondear(
                         $notaCalculada,

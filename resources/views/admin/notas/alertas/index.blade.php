@@ -4,6 +4,7 @@
 
 @section('css')
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/modal-styles.css') }}">
     <style>
         .badge-tipo { padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.76rem; font-weight: 600; display: inline-block; }
         .badge-seccion { background: #fee2e2; color: #991b1b; }
@@ -78,12 +79,10 @@
                             <tr>
                                 <th style="text-align: center">Tipo</th>
                                 <th>Área / Sección</th>
-                                <th>Docente</th>
                                 <th>Afectado / Alcance</th>
                                 <th style="text-align: center">Lapso / Corte</th>
                                 <th style="text-align: center">Indicador</th>
-                                <th>Detalle</th>
-                                <th style="text-align: center">Fecha detección</th>
+                                <th style="text-align: center; width: 170px">Acción</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -104,6 +103,12 @@
                                     $periodo = $esSeccion
                                         ? 'Lapso ' . ($alerta->lapso?->numero ?? '?') . ' / Corte ' . ($alerta->corte?->numero ?? '?')
                                         : 'Lapso ' . ($alerta->lapso?->numero ?? '?');
+
+                                    $indicadorTexto = $esSeccion
+                                        ? number_format((float) $alerta->porcentaje_reprobados, 2) . '% reprobados'
+                                        : $alerta->cortes_reprobados . ' cortes reprobados';
+                                    $tipoTexto = $esSeccion ? 'Sección / Corte (grupal)' : 'Estudiante (individual)';
+                                    $fechaTexto = $alerta->fecha_alerta?->format('d/m/Y H:i') ?? '—';
                                 @endphp
                                 <tr class="fila-alerta"
                                     data-tipo="{{ $alerta->tipo }}"
@@ -116,7 +121,6 @@
                                         @endif
                                     </td>
                                     <td><strong>{{ $area }}</strong></td>
-                                    <td>{{ $docente }}</td>
                                     <td>{{ $afectado }}</td>
                                     <td style="text-align: center"><strong>{{ $periodo }}</strong></td>
                                     <td style="text-align: center">
@@ -126,12 +130,27 @@
                                             <strong class="text-danger">{{ $alerta->cortes_reprobados }} cortes reprob.</strong>
                                         @endif
                                     </td>
-                                    <td class="small text-muted">{{ $alerta->detalle ?? '—' }}</td>
-                                    <td style="text-align: center">{{ $alerta->fecha_alerta?->format('d/m/Y H:i') }}</td>
+                                    <td style="text-align: center">
+                                        <button type="button"
+                                            class="btn btn-sm btn-outline-primary btn-ver-alerta"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#modalDetalleAlerta"
+                                            data-tipo-label="{{ $tipoTexto }}"
+                                            data-es-seccion="{{ $esSeccion ? '1' : '0' }}"
+                                            data-area="{{ $area }}"
+                                            data-docente="{{ $docente }}"
+                                            data-afectado="{{ $afectado }}"
+                                            data-periodo="{{ $periodo }}"
+                                            data-indicador="{{ $indicadorTexto }}"
+                                            data-detalle="{{ $alerta->detalle ?? 'Sin detalle adicional.' }}"
+                                            data-fecha="{{ $fechaTexto }}">
+                                            <i class="fas fa-eye me-1"></i> Ver más detalles
+                                        </button>
+                                    </td>
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="8">
+                                    <td colspan="6">
                                         <div class="empty-state">
                                             <div class="empty-icon"><i class="fas fa-check-circle"></i></div>
                                             <h4>No hay alertas de rendimiento registradas</h4>
@@ -142,6 +161,54 @@
                             @endforelse
                         </tbody>
                     </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Modal de solo consulta con el detalle completo de la alerta --}}
+    <div class="modal fade" id="modalDetalleAlerta" tabindex="-1" aria-labelledby="modalDetalleAlertaLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content modal-modern">
+                <div class="modal-header-view">
+                    <div class="modal-icon-view"><i class="fas fa-exclamation-triangle"></i></div>
+                    <h5 class="modal-title-view" id="modalDetalleAlertaLabel">Detalle de Alerta de Rendimiento</h5>
+                    <button type="button" class="btn-close-modal" data-bs-dismiss="modal" aria-label="Cerrar">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <div class="modal-body-view">
+                    <div class="mb-3">
+                        <span id="detAlertaTipoBadge" class="badge-tipo badge-seccion"></span>
+                    </div>
+                    <dl class="row mb-0" style="font-size: 0.92rem;">
+                        <dt class="col-sm-4 text-muted">Área / Sección:</dt>
+                        <dd class="col-sm-8 fw-bold" id="detAlertaArea">—</dd>
+
+                        <dt class="col-sm-4 text-muted">Docente:</dt>
+                        <dd class="col-sm-8" id="detAlertaDocente">—</dd>
+
+                        <dt class="col-sm-4 text-muted">Afectado / Alcance:</dt>
+                        <dd class="col-sm-8" id="detAlertaAfectado">—</dd>
+
+                        <dt class="col-sm-4 text-muted">Lapso / Corte:</dt>
+                        <dd class="col-sm-8 fw-bold" id="detAlertaPeriodo">—</dd>
+
+                        <dt class="col-sm-4 text-muted">Indicador:</dt>
+                        <dd class="col-sm-8 fw-bold text-danger" id="detAlertaIndicador">—</dd>
+
+                        <dt class="col-sm-4 text-muted">Fecha detección:</dt>
+                        <dd class="col-sm-8" id="detAlertaFecha">—</dd>
+                    </dl>
+                    <div class="p-3 mt-2 rounded" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+                        <div class="small fw-bold text-muted mb-1"><i class="fas fa-info-circle me-1"></i> Detalle completo</div>
+                        <p class="mb-0" id="detAlertaDetalle">—</p>
+                    </div>
+                </div>
+                <div class="modal-footer-view">
+                    <div class="footer-buttons">
+                        <button type="button" class="btn-modal-cancel" data-bs-dismiss="modal">Cerrar</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -166,6 +233,22 @@
 
             buscador?.addEventListener('input', aplicarFiltros);
             filtroTipo?.addEventListener('change', aplicarFiltros);
+
+            document.querySelectorAll('.btn-ver-alerta').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const badge = document.getElementById('detAlertaTipoBadge');
+                    badge.textContent = btn.dataset.tipoLabel || '';
+                    badge.className = 'badge-tipo ' + (btn.dataset.esSeccion === '1' ? 'badge-seccion' : 'badge-individual');
+
+                    document.getElementById('detAlertaArea').textContent = btn.dataset.area || '—';
+                    document.getElementById('detAlertaDocente').textContent = btn.dataset.docente || '—';
+                    document.getElementById('detAlertaAfectado').textContent = btn.dataset.afectado || '—';
+                    document.getElementById('detAlertaPeriodo').textContent = btn.dataset.periodo || '—';
+                    document.getElementById('detAlertaIndicador').textContent = btn.dataset.indicador || '—';
+                    document.getElementById('detAlertaFecha').textContent = btn.dataset.fecha || '—';
+                    document.getElementById('detAlertaDetalle').textContent = btn.dataset.detalle || '—';
+                });
+            });
         });
     </script>
 @stop

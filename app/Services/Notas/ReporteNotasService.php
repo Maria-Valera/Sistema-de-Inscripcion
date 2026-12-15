@@ -2,6 +2,8 @@
 
 namespace App\Services\Notas;
 
+use App\Enums\EstadoCorte;
+use App\Enums\EstadoLapso;
 use App\Enums\TipoAsignacionNota;
 use App\Models\Alumno;
 use App\Models\AnioEscolar;
@@ -622,6 +624,86 @@ class ReporteNotasService
         return $prefijo . str_pad((string) $consecutivo, 3, '0', STR_PAD_LEFT);
     }
 
+        /**
+     * Verifica si la Planilla del Docente puede emitirse para esta carga y lapso:
+     * - Numéricas: los 4 cortes del lapso deben estar cerrados y todos los estudiantes activos deben tener sus 4 notas cargadas.
+     * - Cualitativas / Grupos Estables: los 4 cortes del lapso cerrados (o lapso cerrado) y todos los estudiantes activos con su letra cargada.
+     *
+     * @return array{habilitada: bool, motivo: ?string}
+     */
+    public function estadoPlanillaDocente(CargaAcademica $carga, Lapso $lapso): array
+    {
+        $lapso->loadMissing(['cortes' => fn ($q) => $q->orderBy('numero')]);
+
+        $cargaService = new CargaNotasService();
+        $esCualitativa = $cargaService->esCargaCualitativa($carga);
+        $estudiantes = $cargaService->estudiantesElegibles($carga, (int) $lapso->anio_escolar_id);
+
+        if ($estudiantes->isEmpty()) {
+            return [
+                'habilitada' => false,
+                'motivo' => 'No hay estudiantes activos asignados a esta carga académica.',
+            ];
+        }
+
+        $cortes = $lapso->cortes->take(4)->values();
+        $cortesCerrados = $cortes->filter(fn ($c) => $c->estado === EstadoCorte::Cerrado)->count();
+        $cuatroCortesCerrados = $cortes->count() === 4 && $cortesCerrados === 4;
+
+        if ($esCualitativa) {
+            if (! $cuatroCortesCerrados && $lapso->estado !== EstadoLapso::Cerrado) {
+                return [
+                    'habilitada' => false,
+                    'motivo' => "Disponible cuando cierren los 4 cortes del {$lapso->nombre} ({$cortesCerrados}/4 cerrados) o cierre el lapso.",
+                ];
+            }
+
+            $inscripcionIds = $estudiantes->pluck('id')->all();
+            $conLetra = Calificacion::where('carga_academica_id', $carga->id)
+                ->where('lapso_id', $lapso->id)
+                ->whereIn('inscripcion_id', $inscripcionIds)
+                ->whereNotNull('literal')
+                ->where('literal', '!=', '')
+                ->count();
+
+            if ($conLetra < count($inscripcionIds)) {
+                return [
+                    'habilitada' => false,
+                    'motivo' => "Faltan calificaciones literales por cargar ({$conLetra}/" . count($inscripcionIds) . ' estudiantes completos).',
+                ];
+            }
+
+            return ['habilitada' => true, 'motivo' => null];
+        }
+
+        if (! $cuatroCortesCerrados) {
+            return [
+                'habilitada' => false,
+                'motivo' => "Solo se puede emitir cuando los 4 cortes del {$lapso->nombre} estén cerrados ({$cortesCerrados}/4 cerrados).",
+            ];
+        }
+
+        $inscripcionIds = $estudiantes->pluck('id')->all();
+        $corteIds = $cortes->pluck('id')->all();
+        $esperadas = count($inscripcionIds) * 4;
+
+        $cargadas = CorteNota::where('carga_academica_id', $carga->id)
+            ->where('lapso_id', $lapso->id)
+            ->whereIn('corte_id', $corteIds)
+            ->whereIn('inscripcion_id', $inscripcionIds)
+            ->whereNotNull('nota_corte')
+            ->count();
+
+        if ($cargadas < $esperadas) {
+            return [
+                'habilitada' => false,
+                'motivo' => "Faltan notas por emitir en los 4 cortes ({$cargadas}/{$esperadas} notas registradas).",
+            ];
+        }
+
+        return ['habilitada' => true, 'motivo' => null];
+    }
+
     /**
      * Construye los datos de la Planilla del Docente ("Registro Informativo de los Procesos de Aprendizaje"):
      * 4 cortes + promedio + definitiva cuantitativa y cualitativa + asistencia/inasistencia/% asistencia.
@@ -693,12 +775,21 @@ class ReporteNotasService
                 $corteObj = $cortes->get($c);
                 $cn = $corteObj ? $notasEst->get($corteObj->id) : null;
                 if ($cn) {
-                    $valoresCortes[$c + 1] = (int) $cn->nota_corte;
-                    $sumaCortes += (int) $cn->nota_corte;
+                    $efectiva = $cn->notaEfectiva();
+                    $valoresCortes[$c + 1] = [
+                        'cuant' => (int) $cn->nota_corte,
+                        'art_112' => $cn->nota_art_112 !== null ? (int) $cn->nota_art_112 : null,
+                        'def' => $efectiva,
+                    ];
+                    $sumaCortes += $efectiva;
                     $tieneCortes = true;
                     $inasistenciasCortes += (int) ($cn->inasistencias ?? 0);
                 } else {
-                    $valoresCortes[$c + 1] = null;
+                    $valoresCortes[$c + 1] = [
+                        'cuant' => null,
+                        'art_112' => null,
+                        'def' => null,
+                    ];
                 }
             }
 

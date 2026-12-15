@@ -79,7 +79,7 @@
             <td style="width: 63%;">
                 <div class="plantel">{{ $institucion?->nombre ?? 'LICEO GENERAL JUAN GUILLERMO IRIBARREN' }}</div>
                 <div class="sub">{{ $institucion?->direccion ?? 'Araure - Estado Portuguesa' }}</div>
-                <div class="sub">Año Escolar: <strong>{{ $anio->inicio_anio_escolar->format('Y') }} - {{ $anio->cierre_anio_escolar->format('Y') }}</strong> · Corte hasta: <strong>Lapso {{ $hasta_lapso }}</strong></div>
+                <div class="sub">Año Escolar: <strong>{{ $anio->inicio_anio_escolar->format('Y') }} - {{ $anio->cierre_anio_escolar->format('Y') }}</strong> · Lapso: <strong>{{ $hasta_lapso }}</strong></div>
             </td>
             <td style="width: 25%; text-align: right; font-size: 8.5px; color: #374151;">
                 <div><strong>Fecha de emisión:</strong></div>

@@ -5,6 +5,8 @@
         ? route('admin.calificaciones.guardar_literal', [$cargaSeleccionada, $lapsoSeleccionado])
         : route('admin.calificaciones.guardar_corte', [$cargaSeleccionada, $corteSeleccionado]);
     $notaVal = $usarOld ? old('notas.0.nota', $registro?->nota_corte ?? '') : ($registro?->nota_corte ?? '');
+    $art112Db = (! $esCualitativa && $registro?->nota_art_112 !== null) ? (int) $registro->nota_art_112 : '';
+    $art112Val = $usarOld ? old('notas.0.nota_art_112', $art112Db) : $art112Db;
     $literalVal = $usarOld ? old('notas.0.literal', $registro?->literal ?? '') : ($registro?->literal ?? '');
     $inasDb = $registro?->inasistencias ? (int) $registro->inasistencias : '';
     $inasVal = $usarOld ? old('notas.0.inasistencias', $inasDb) : $inasDb;
@@ -55,6 +57,18 @@
                                 value="{{ $notaVal }}" required>
                             @if ($usarOld && $errors->first('notas.0.nota'))
                                 <small class="mensaje-error">{{ $errors->first('notas.0.nota') }}</small>
+                            @endif
+                        </div>
+
+                        <div class="form-group-modern">
+                            <label for="{{ $idModal }}_art112" class="form-label-modern">
+                                Art. 112 <span class="text-muted">(opcional — segunda forma de evaluación, entero {{ $notaMin }} a {{ $notaMax }})</span>
+                            </label>
+                            <input type="number" class="form-control-modern" id="{{ $idModal }}_art112"
+                                name="notas[0][nota_art_112]" min="{{ $notaMin }}" max="{{ $notaMax }}" step="1"
+                                placeholder="Dejar vacío si no aplica" value="{{ $art112Val }}">
+                            @if ($usarOld && $errors->first('notas.0.nota_art_112'))
+                                <small class="mensaje-error">{{ $errors->first('notas.0.nota_art_112') }}</small>
                             @endif
                         </div>
                     @endif

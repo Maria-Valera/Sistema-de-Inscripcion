@@ -58,6 +58,7 @@ class CargaNotasCorteRequest extends FormRequest
             'notas' => ['required', 'array', 'min:1'],
             'notas.*.inscripcion_id' => ['required', 'integer', 'distinct', 'exists:inscripcions,id'],
             'notas.*.nota' => ['required', 'integer', "min:{$min}", "max:{$max}"],
+            'notas.*.nota_art_112' => ['nullable', 'integer', "min:{$min}", "max:{$max}"],
             'notas.*.inasistencias' => ['nullable', 'integer', 'min:0', 'max:255'],
             'notas.*.observacion' => ['nullable', 'string', 'max:500'],
             'notas.*.motivo' => ['nullable', 'string', 'max:500'],
@@ -146,6 +147,9 @@ class CargaNotasCorteRequest extends FormRequest
             'notas.*.nota.integer' => 'La nota de corte debe ser un número entero (sin decimales).',
             'notas.*.nota.min' => 'La nota no puede ser menor que :min.',
             'notas.*.nota.max' => 'La nota no puede ser mayor que :max.',
+            'notas.*.nota_art_112.integer' => 'La nota de Art. 112 debe ser un número entero (sin decimales).',
+            'notas.*.nota_art_112.min' => 'La nota de Art. 112 no puede ser menor que :min.',
+            'notas.*.nota_art_112.max' => 'La nota de Art. 112 no puede ser mayor que :max.',
             'notas.*.inasistencias.integer' => 'Las inasistencias deben ser un número entero.',
             'notas.*.inasistencias.min' => 'Las inasistencias no pueden ser negativas.',
         ];

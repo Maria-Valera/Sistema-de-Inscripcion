@@ -15,6 +15,7 @@ use App\Models\CorteNota;
 use App\Models\EscalaLiteral;
 use App\Models\Lapso;
 use App\Services\Notas\CargaNotasService;
+use App\Services\Notas\ReporteNotasService;
 use App\Services\Notas\SincronizacionCronogramaService;
 use App\Support\AnioEscolarSeleccionado;
 use DomainException;
@@ -28,7 +29,8 @@ class CalificacionController extends Controller
     public function index(
         Request $request,
         CargaNotasService $service,
-        SincronizacionCronogramaService $sync
+        SincronizacionCronogramaService $sync,
+        ReporteNotasService $reporteService
     ): View {
         $anio = AnioEscolarSeleccionado::modelo();
         $user = auth()->user();
@@ -138,6 +140,10 @@ class CalificacionController extends Controller
             }
         }
 
+        $estadoPlanilla = ($cargaSeleccionada && $lapsoSeleccionado)
+            ? $reporteService->estadoPlanillaDocente($cargaSeleccionada, $lapsoSeleccionado)
+            : ['habilitada' => false, 'motivo' => 'Selecciona una carga y un lapso.'];
+
         return view('admin.notas.calificaciones.index', compact(
             'anio',
             'config',
@@ -156,7 +162,8 @@ class CalificacionController extends Controller
             'notasActuales',
             'inasistenciasOtrosCortes',
             'clasesImpartidas',
-            'puedeEditar'
+            'puedeEditar',
+            'estadoPlanilla'
         ));
     }
 
