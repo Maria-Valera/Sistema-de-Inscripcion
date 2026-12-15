@@ -137,7 +137,7 @@
         </div>
 
         <div class="card-body-modern">
-            <div class="table-wrapper">
+            <div class="table-wrapper table-responsive">
                 <table class="table-modern w-100 align-middle">
                     <thead>
                         <tr>
@@ -159,28 +159,16 @@
                                 // Configuración de colores de contraste medio-oscuro para las acciones
                                 $accionRaw = strtolower(trim($auditoria->accion ?? ''));
                                 [$badgeBg, $badgeColor, $badgeBorder] = match($accionRaw) {
-                                    'crear', 'modulo_asignado' => ['#16a34a', '#ffffff', '#15803d'],
-                                    'actualizar', 'correo_corregido' => ['#4A6FC1', '#ffffff', '#3b5998'],
+                                    'crear', 'crear_rol', 'modulo_asignado' => ['#16a34a', '#ffffff', '#15803d'],
+                                    'actualizar', 'actualizar_rol', 'sincronizar_permisos_rol', 'correo_corregido' => ['#4A6FC1', '#ffffff', '#3b5998'],
                                     'login', 'logout' => ['#7c3aed', '#ffffff', '#6d28d9'],
-                                    'eliminar', 'acceso_denegado', 'fallo' => ['#dc2626', '#ffffff', '#b91c1c'],
+                                    'eliminar', 'eliminar_rol', 'acceso_denegado', 'fallo' => ['#dc2626', '#ffffff', '#b91c1c'],
                                     'modulo_retirado' => ['#d97706', '#ffffff', '#b45309'],
                                     default => ['#475569', '#ffffff', '#334155'],
                                 };
 
-                                $textoAccion = match($accionRaw) {
-                                    'crear' => 'Creación',
-                                    'actualizar' => 'Actualización',
-                                    'eliminar' => 'Eliminación',
-                                    'acceso_denegado' => 'Acceso denegado',
-                                    'login' => 'Inicio de sesión',
-                                    'logout' => 'Cierre de sesión',
-                                    'modulo_asignado' => 'Módulo asignado',
-                                    'modulo_retirado' => 'Módulo retirado',
-                                    'correo_corregido' => 'Correo corregido',
-                                    default => ucfirst(str_replace('_', ' ', $accionRaw))
-                                };
-
-                                $desc = $this->formatearDescripcion($auditoria, $usuariosAfectados);
+                                $textoAccion = $this->etiquetaAccion($accionRaw);
+                                $detalle = $this->detalleAuditoria($auditoria, $usuariosAfectados);
                             @endphp
                             <tr>
                                 {{-- 1. Fecha y Hora --}}
@@ -223,8 +211,8 @@
 
                                 {{-- 5. Descripción --}}
                                 <td class="align-middle" style="width: 39%;">
-                                    <div style="color: #000000; line-height: 1.45; font-size: 0.86rem;">
-                                        {{ $desc }}
+                                    <div style="color: #000000; line-height: 1.45; font-size: 0.86rem; max-width: 520px; white-space: normal; word-wrap: break-word; overflow-wrap: anywhere; word-break: break-word;">
+                                        {{ $detalle['texto'] }}
                                     </div>
                                 </td>
                             </tr>
@@ -265,18 +253,7 @@
                     <option value="">Todas las acciones</option>
                     @foreach($accionesDisponibles as $accion)
                         @php
-                            $nombreAccionOpcion = match(strtolower($accion)) {
-                                'crear' => 'Creación',
-                                'actualizar' => 'Actualización',
-                                'eliminar' => 'Eliminación',
-                                'acceso_denegado' => 'Acceso denegado',
-                                'login' => 'Inicio de sesión',
-                                'logout' => 'Cierre de sesión',
-                                'modulo_asignado' => 'Módulo asignado',
-                                'modulo_retirado' => 'Módulo retirado',
-                                'correo_corregido' => 'Correo corregido',
-                                default => ucfirst(str_replace('_', ' ', $accion))
-                            };
+                            $nombreAccionOpcion = $this->etiquetaAccion($accion);
                         @endphp
                         <option value="{{ $accion }}">{{ $nombreAccionOpcion }}</option>
                     @endforeach

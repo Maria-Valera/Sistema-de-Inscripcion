@@ -151,7 +151,44 @@ class IndexAuditoria extends Component
         };
     }
 
+    public function etiquetaAccion(?string $accion): string
+    {
+        $accionRaw = strtolower(trim((string) $accion));
+        if ($accionRaw === '') {
+            return '';
+        }
+
+        return match ($accionRaw) {
+            'crear_rol'                => 'Rol creado',
+            'actualizar_rol'           => 'Rol actualizado',
+            'sincronizar_permisos_rol' => 'Permisos del rol actualizados',
+            'eliminar_rol'             => 'Rol eliminado',
+            'crear'                    => 'Registro creado',
+            'actualizar'               => 'Registro actualizado',
+            'eliminar'                 => 'Registro eliminado',
+            'correo_corregido'         => 'Correo corregido',
+            'usuario_estado_cambiado'  => 'Estado de usuario cambiado',
+            'acceso_reenviado'         => 'Acceso reenviado',
+            'acceso_denegado'          => 'Acceso denegado',
+            'login'                    => 'Inicio de sesión',
+            'logout'                   => 'Cierre de sesión',
+            'modulo_asignado'          => 'Módulo asignado',
+            'modulo_retirado'          => 'Módulo retirado',
+            default                    => ucwords(str_replace('_', ' ', $accionRaw)),
+        };
+    }
+
     public function formatearDescripcion(Auditoria $auditoria, Collection $usuariosAfectados): string
+    {
+        return $this->detalleAuditoria($auditoria, $usuariosAfectados)['texto'];
+    }
+
+    /**
+     * Construye el texto legible y un tooltip opcional cuando la lista se trunca.
+     *
+     * @return array{texto: string, tooltip: ?string}
+     */
+    public function detalleAuditoria(Auditoria $auditoria, Collection $usuariosAfectados): array
     {
         $desc = trim((string) ($auditoria->descripcion ?? ''));
         if (preg_match('/\[Ruta:\s*[^\]]+\]/i', $desc, $m)) {
@@ -159,6 +196,19 @@ class IndexAuditoria extends Component
         }
 
         $accion = strtolower(trim((string) ($auditoria->accion ?? '')));
+
+        if ($accion === 'sincronizar_permisos_rol' && (is_array($auditoria->valores_anteriores) || is_array($auditoria->valores_nuevos))) {
+            return $this->formatearSincronizacionPermisos($auditoria, $desc);
+        }
+
+        if ($accion === 'crear_rol' && is_array($auditoria->valores_nuevos)) {
+            return $this->formatearRolPermisos($auditoria, $desc, true);
+        }
+
+        if ($accion === 'eliminar_rol' && is_array($auditoria->valores_anteriores)) {
+            return $this->formatearRolPermisos($auditoria, $desc, false);
+        }
+
         $esGenerica = $desc === ''
             || str_starts_with($desc, 'Se creó ')
             || str_starts_with($desc, 'Se actualizó ')
@@ -166,7 +216,7 @@ class IndexAuditoria extends Component
             || str_starts_with($desc, 'Ruta:');
 
         if (!$esGenerica) {
-            return $desc;
+            return ['texto' => $desc, 'tooltip' => null];
         }
 
         $entidad = $this->etiquetaEntidad($auditoria->auditable_type) ?: 'Registro';
@@ -188,53 +238,186 @@ class IndexAuditoria extends Component
             );
 
             if (!empty($nuevos)) {
-                $traducciones = [
-                    'email'                 => 'correo',
-                    'status'                => 'estado',
-                    'name'                  => 'nombre',
-                    'activo'                => 'activo',
-                    'telefono'              => 'teléfono',
-                    'direccion'             => 'dirección',
-                    'primer_nombre'         => 'nombre',
-                    'primer_apellido'       => 'apellido',
-                    'email_verified_at'     => 'verificación de correo',
-                    'debe_cambiar_password' => 'cambio de contraseña',
-                    'ultimo_acceso_at'      => 'último acceso',
-                ];
-
-                if (count($nuevos) === 1) {
-                    $campo = array_key_first($nuevos);
-                    $valor = $nuevos[$campo];
-                    $campoLabel = $traducciones[$campo] ?? str_replace('_', ' ', $campo);
-
-                    if ($campo === 'activo') {
-                        $valorTexto = $valor ? 'activo' : 'inactivo';
-                    } elseif (is_bool($valor)) {
-                        $valorTexto = $valor ? 'sí' : 'no';
-                    } elseif (is_array($valor)) {
-                        $valorTexto = json_encode($valor, JSON_UNESCAPED_UNICODE);
-                    } elseif ($valor === null || $valor === '') {
-                        $valorTexto = 'vacío';
-                    } else {
-                        $valorTexto = (string) $valor;
-                    }
-
-                    return "Se cambió {$campoLabel} de {$objetivo} a {$valorTexto}";
-                }
-
-                $camposLabels = array_map(
-                    fn ($c) => $traducciones[$c] ?? str_replace('_', ' ', $c),
-                    array_keys($nuevos)
-                );
-
-                return 'Se actualizaron ' . count($camposLabels) . " campos de {$objetivo}: " . implode(', ', $camposLabels);
+                return $this->formatearActualizacionModelo($auditoria, $objetivo, $nuevos);
             }
         }
 
-        return match ($accion) {
+        $texto = match ($accion) {
             'crear'    => "Se creó {$objetivo}",
             'eliminar' => "Se eliminó {$objetivo}",
             default    => $desc !== '' ? $desc : "Acción en {$objetivo}",
         };
+
+        return ['texto' => $texto, 'tooltip' => null];
+    }
+
+    private function formatearSincronizacionPermisos(Auditoria $auditoria, string $desc): array
+    {
+        $antes = array_values(array_map('strval', $auditoria->valores_anteriores['permissions'] ?? []));
+        $despues = array_values(array_map('strval', $auditoria->valores_nuevos['permissions'] ?? []));
+
+        $agregados = array_values(array_diff($despues, $antes));
+        $quitados = array_values(array_diff($antes, $despues));
+
+        $rolNombre = $this->extraerNombreRol($desc, $auditoria->auditable_id);
+
+        if (empty($agregados) && empty($quitados)) {
+            return ['texto' => "Rol {$rolNombre} — Sin cambios en permisos", 'tooltip' => null];
+        }
+
+        $partes = [];
+        $tooltipPartes = [];
+
+        if (!empty($agregados)) {
+            $count = count($agregados);
+            $etiqueta = $count > 5 ? "+ Agregados ({$count})" : '+ Agregados';
+            $partes[] = "{$etiqueta}: " . $this->truncarLista($agregados, 5);
+            $tooltipPartes[] = "+ Agregados ({$count}): " . implode(', ', $agregados);
+        }
+
+        if (!empty($quitados)) {
+            $count = count($quitados);
+            $etiqueta = $count > 5 ? "− Quitados ({$count})" : '− Quitados';
+            $partes[] = "{$etiqueta}: " . $this->truncarLista($quitados, 5);
+            $tooltipPartes[] = "− Quitados ({$count}): " . implode(', ', $quitados);
+        }
+
+        $hayTruncado = count($agregados) > 5 || count($quitados) > 5;
+
+        return [
+            'texto'   => "Rol {$rolNombre} — Permisos actualizados. " . implode(' | ', $partes),
+            'tooltip' => $hayTruncado ? implode(' | ', $tooltipPartes) : null,
+        ];
+    }
+
+    private function formatearRolPermisos(Auditoria $auditoria, string $desc, bool $esCreacion): array
+    {
+        $datos = $esCreacion ? ($auditoria->valores_nuevos ?? []) : ($auditoria->valores_anteriores ?? []);
+        $nombre = trim((string) ($datos['name'] ?? ''));
+        if ($nombre === '') {
+            $nombre = $this->extraerNombreRol($desc, $auditoria->auditable_id);
+        }
+
+        $permisos = array_values(array_map('strval', $datos['permissions'] ?? []));
+        $count = count($permisos);
+        $permLabel = $count === 1 ? 'permiso' : 'permisos';
+
+        if ($count === 0) {
+            $texto = $esCreacion
+                ? "Rol {$nombre} creado sin permisos"
+                : "Rol {$nombre} eliminado (sin permisos)";
+
+            return ['texto' => $texto, 'tooltip' => null];
+        }
+
+        $listaTruncada = $this->truncarLista($permisos, 5);
+        $texto = $esCreacion
+            ? "Rol {$nombre} creado con {$count} {$permLabel}: {$listaTruncada}"
+            : "Rol {$nombre} eliminado (tenía {$count} {$permLabel}): {$listaTruncada}";
+
+        $tooltip = $count > 5 ? implode(', ', $permisos) : null;
+
+        return ['texto' => $texto, 'tooltip' => $tooltip];
+    }
+
+    private function formatearActualizacionModelo(Auditoria $auditoria, string $objetivo, array $nuevos): array
+    {
+        $traducciones = [
+            'email'                 => 'correo',
+            'status'                => 'estado',
+            'name'                  => 'nombre',
+            'activo'                => 'activo',
+            'telefono'              => 'teléfono',
+            'direccion'             => 'dirección',
+            'primer_nombre'         => 'nombre',
+            'primer_apellido'       => 'apellido',
+            'email_verified_at'     => 'verificación de correo',
+            'debe_cambiar_password' => 'cambio de contraseña',
+            'ultimo_acceso_at'      => 'último acceso',
+        ];
+
+        $anteriores = is_array($auditoria->valores_anteriores) ? $auditoria->valores_anteriores : [];
+
+        if (count($nuevos) === 1) {
+            $campo = array_key_first($nuevos);
+            $campoLabel = $traducciones[$campo] ?? str_replace('_', ' ', $campo);
+            $despuesTexto = $this->formatearValorCampo($campo, $nuevos[$campo]);
+
+            if (array_key_exists($campo, $anteriores)) {
+                $antesTexto = $this->formatearValorCampo($campo, $anteriores[$campo]);
+                return [
+                    'texto'   => "Se cambió {$campoLabel} de {$objetivo}: {$antesTexto} → {$despuesTexto}",
+                    'tooltip' => null,
+                ];
+            }
+
+            return [
+                'texto'   => "Se cambió {$campoLabel} de {$objetivo} a {$despuesTexto}",
+                'tooltip' => null,
+            ];
+        }
+
+        $cambios = [];
+        foreach ($nuevos as $campo => $valorNuevo) {
+            $campoLabel = $traducciones[$campo] ?? str_replace('_', ' ', $campo);
+            $despuesTexto = $this->formatearValorCampo($campo, $valorNuevo);
+
+            if (array_key_exists($campo, $anteriores)) {
+                $antesTexto = $this->formatearValorCampo($campo, $anteriores[$campo]);
+                $cambios[] = "{$campoLabel} ({$antesTexto} → {$despuesTexto})";
+            } else {
+                $cambios[] = "{$campoLabel} ({$despuesTexto})";
+            }
+        }
+
+        $total = count($cambios);
+        $resumen = $this->truncarLista($cambios, 4);
+
+        return [
+            'texto'   => "Se actualizaron {$total} campos de {$objetivo}: {$resumen}",
+            'tooltip' => $total > 4 ? implode(', ', $cambios) : null,
+        ];
+    }
+
+    private function formatearValorCampo(string $campo, mixed $valor): string
+    {
+        if ($campo === 'activo') {
+            return $valor ? 'activo' : 'inactivo';
+        }
+        if (is_bool($valor)) {
+            return $valor ? 'sí' : 'no';
+        }
+        if (is_array($valor)) {
+            return json_encode($valor, JSON_UNESCAPED_UNICODE);
+        }
+        if ($valor === null || $valor === '') {
+            return 'vacío';
+        }
+
+        return (string) $valor;
+    }
+
+    private function extraerNombreRol(string $desc, ?int $auditableId): string
+    {
+        if (preg_match('/para rol\s+(.+)$/i', $desc, $m)) {
+            return trim($m[1]);
+        }
+        if (preg_match('/^Rol\s+(.+?)\s+(?:creado|eliminado|actualizado)/i', $desc, $m)) {
+            return trim($m[1]);
+        }
+
+        return $auditableId ? "#{$auditableId}" : 'sin nombre';
+    }
+
+    private function truncarLista(array $items, int $limite = 5): string
+    {
+        if (count($items) <= $limite) {
+            return implode(', ', $items);
+        }
+
+        $visibles = array_slice($items, 0, $limite);
+        $restantes = count($items) - $limite;
+
+        return implode(', ', $visibles) . "... ({$restantes} más)";
     }
 }

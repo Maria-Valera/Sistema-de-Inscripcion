@@ -1297,10 +1297,10 @@ label.form-label,
     gap: 0.4rem;
 }
 
-input.form-control,
+input.form-control:not(.search-pill-input):not(.search-input-modern),
 input.form-control-modern,
 textarea.form-control,
-.form-control {
+.form-control:not(.search-pill-input):not(.search-input-modern) {
     background-color: #FFFFFF !important;
     color: #1E293B !important;
     -webkit-text-fill-color: #1E293B !important;
@@ -3176,12 +3176,12 @@ a.btn-pdf-global i {
 }
 
 /* 2. Estilo de los Inputs: Blanco Puro (#FFFFFF) con borde gris muy sutil (#E5E7EB) */
-.form-card-modern input.form-control,
+.form-card-modern input.form-control:not(.search-pill-input):not(.search-input-modern),
 .form-card-modern select.form-select,
 .form-card-modern textarea.form-control,
 .form-card-modern .bootstrap-select>.btn.dropdown-toggle,
 .form-card-modern .bootstrap-select>button.btn.dropdown-toggle,
-.main-container input.form-control,
+.main-container input.form-control:not(.search-pill-input):not(.search-input-modern),
 .main-container select.form-select,
 .main-container textarea.form-control,
 .main-container .bootstrap-select>.btn.dropdown-toggle,
@@ -3198,6 +3198,16 @@ select.form-select-saas,
     height: 42px;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
     transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+}
+
+/* Preservar padding izquierdo de buscadores con lupa dentro de .main-container */
+.main-container .search-wrapper input.form-control,
+.main-container .search-wrapper input.search-input-modern {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding-left: 36px !important;
+    padding-right: 12px !important;
 }
 
 .form-card-modern textarea.form-control,

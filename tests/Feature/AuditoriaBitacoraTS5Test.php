@@ -352,4 +352,27 @@ class AuditoriaBitacoraTS5Test extends TestCase
         $this->assertSame('NombreViejo', $auditoria->valores_anteriores['name']);
         $this->assertSame('NombreNuevo', $auditoria->valores_nuevos['name']);
     }
+
+    public function test_13_livewire_muestra_diff_de_permisos_agregados_y_quitados(): void
+    {
+        Permission::firstOrCreate(['name' => 'horarios.ver', 'guard_name' => 'web']);
+        Permission::firstOrCreate(['name' => 'horarios.gestionar', 'guard_name' => 'web']);
+
+        $role = Role::create(['name' => 'Docente', 'guard_name' => 'web']);
+        $role->syncPermissions(['auditoria.ver', 'horarios.ver']);
+
+        $this->actingAs($this->adminUser)
+            ->post(route('admin.roles.modales.update', $role->id), [
+                'name'                   => 'Docente',
+                'permisos_seleccionados' => ['auditoria.ver', 'horarios.gestionar'],
+            ])
+            ->assertRedirect(route('admin.roles.index'));
+
+        Livewire::test(IndexAuditoria::class)
+            ->assertStatus(200)
+            ->assertSee('Permisos del rol actualizados')
+            ->assertSee('Rol Docente — Permisos actualizados')
+            ->assertSee('+ Agregados: horarios.gestionar')
+            ->assertSee('− Quitados: horarios.ver');
+    }
 }
