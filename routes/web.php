@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\AnioEscolarController;
+use App\Http\Controllers\AuditoriaReporteController;
 use App\Http\Controllers\RepresentanteController;
 use App\Http\Controllers\BancoController;
 use App\Http\Controllers\EtniaIndigenaController;
@@ -315,6 +316,12 @@ Route::middleware(['auth', 'verified', 'forzar.cambio.password'])->prefix('admin
         return view('admin.auditoria.index');
     })->middleware('permission:auditoria.ver')
       ->name('auditoria.index');
+    Route::get('auditoria/pdf', [AuditoriaReporteController::class, 'exportarPdf'])
+        ->middleware('permission:auditoria.ver')
+        ->name('auditoria.export.pdf');
+    Route::get('auditoria/csv', [AuditoriaReporteController::class, 'exportarCsv'])
+        ->middleware('permission:auditoria.ver')
+        ->name('auditoria.export.csv');
 
     Route::middleware(['verificar.anio.escolar', 'permission:usuarios_accesos.gestionar'])->group(function () {
         Route::post('roles/modales/store', [RoleController::class, 'store'])->name('roles.modales.store');
