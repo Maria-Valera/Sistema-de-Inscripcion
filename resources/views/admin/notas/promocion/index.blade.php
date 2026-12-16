@@ -171,7 +171,7 @@
                                                 data-cls="{{ $cls }}"
                                                 data-prom="{{ number_format((float) $prom->promedio_final, 2, ',', '.') }}"
                                                 data-obs="{{ $prom->observacion ?? '—' }}"
-                                                data-fecha="{{ $prom->procesado_at?->format('d/m/Y H:i') ?? '—' }}"
+                                                data-fecha="{{ $prom->procesado_at?->copy()->timezone('America/Caracas')->format('d/m/Y H:i') ?? '—' }}"
                                                 data-areas='@json($prom->detalle_areas_reprobadas ?? [])'>
                                                 <i class="fas fa-eye me-1"></i> Ver detalle
                                             </button>

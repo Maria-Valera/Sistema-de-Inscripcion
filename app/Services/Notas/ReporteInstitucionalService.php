@@ -72,7 +72,7 @@ class ReporteInstitucionalService
         $estado = $institucion?->localidad?->municipio?->estado?->nombre_estado ?? 'Portuguesa';
         $ciudad = $municipio;
 
-        $hoy = now();
+        $hoy = now('America/Caracas');
 
         return [
             'inscripcion' => $inscripcion,
@@ -224,8 +224,8 @@ class ReporteInstitucionalService
             'logo_path' => $this->resolverLogoPath($institucion),
             'filas' => $filas,
             'totales' => $totales,
-            'fecha_emision' => now()->format('d/m/Y'),
-            'hora_emision' => now()->format('H:i:s'),
+            'fecha_emision' => now('America/Caracas')->format('d/m/Y'),
+            'hora_emision' => now('America/Caracas')->format('H:i:s'),
         ];
     }
 

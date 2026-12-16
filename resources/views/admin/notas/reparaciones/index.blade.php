@@ -215,7 +215,7 @@
                                                         data-nota="{{ $rep->nota_reparacion ?? '' }}"
                                                         data-literal="{{ $rep->literal_reparacion ?? '' }}"
                                                         data-np="{{ $rep->estado === 'no_presento' ? '1' : '0' }}"
-                                                        data-fecha="{{ $rep->fecha_evaluacion?->toDateString() ?? now()->toDateString() }}"
+                                                        data-fecha="{{ $rep->fecha_evaluacion?->toDateString() ?? now('America/Caracas')->toDateString() }}"
                                                         data-obs="{{ $rep->observacion ?? '' }}"
                                                         title="Calificar reparación">
                                                         <i class="fas fa-pen"></i>
@@ -315,7 +315,7 @@
     {{-- Modal para registrar o calificar reparación --}}
     @if ($anio && auth()->user()->can('reparaciones.gestionar') && \App\Support\AnioEscolarSeleccionado::esActual())
         <div class="modal fade" id="modalReparacion" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
                 <div class="modal-content modal-modern">
                     <div class="modal-header-edit">
                         <div class="modal-icon-edit"><i class="fas fa-redo-alt"></i></div>
@@ -324,50 +324,49 @@
                             <i class="fas fa-times"></i>
                         </button>
                     </div>
-                    <div class="modal-body-edit">
+                    <div class="modal-body-edit" style="max-height: 75vh; overflow-y: auto;">
                         <form action="{{ route('admin.reparaciones.guardar') }}" method="POST">
                             @csrf
-                            <div class="form-group-modern">
-                                <label for="m_rep_insc" class="form-label-modern">Estudiante</label>
-                                <select id="m_rep_insc" name="inscripcion_id" class="form-control-modern" required>
-                                    <option value="">Seleccione un estudiante...</option>
-                                    @foreach ($inscripciones as $i)
-                                        @php $pe = $i->alumno?->persona; @endphp
-                                        <option value="{{ $i->id }}">
-                                            {{ trim(($pe?->primer_apellido ?? '') . ' ' . ($pe?->primer_nombre ?? '')) }} ({{ $pe?->numero_documento }}) · {{ $i->grado?->nombre_grado }} {{ $i->seccion?->nombre }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-
-                            <div class="form-group-modern">
-                                <label for="m_rep_area" class="form-label-modern">Área de Formación</label>
-                                <select id="m_rep_area" name="area_formacion_id" class="form-control-modern" required>
-                                    <option value="">Seleccione el área...</option>
-                                    @foreach ($areas as $a)
-                                        <option value="{{ $a->id }}">{{ $a->nombre_area_formacion }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-
-                            <div class="row g-2">
-                                <div class="col-md-6">
-                                    <div class="form-group-modern">
-                                        <label for="m_rep_nota" class="form-label-modern">Nota Reparación ({{ $notaMin }}–{{ $notaMax }})</label>
-                                        <input type="number" id="m_rep_nota" name="nota_reparacion" class="form-control-modern"
-                                            min="{{ $notaMin }}" max="{{ $notaMax }}" step="1" placeholder="Ej: 14">
-                                    </div>
+                            <div class="filtros-grid mb-3">
+                                <div>
+                                    <label for="m_rep_insc" class="form-label-modern">Estudiante</label>
+                                    <select id="m_rep_insc" name="inscripcion_id" class="form-control-modern w-100" required>
+                                        <option value="">Seleccione un estudiante...</option>
+                                        @foreach ($inscripciones as $i)
+                                            @php $pe = $i->alumno?->persona; @endphp
+                                            <option value="{{ $i->id }}">
+                                                {{ trim(($pe?->primer_apellido ?? '') . ' ' . ($pe?->primer_nombre ?? '')) }} ({{ $pe?->numero_documento }}) · {{ $i->grado?->nombre_grado }} {{ $i->seccion?->nombre }}
+                                            </option>
+                                        @endforeach
+                                    </select>
                                 </div>
-                                <div class="col-md-6">
-                                    <div class="form-group-modern">
-                                        <label for="m_rep_lit" class="form-label-modern">O Literal (si es cualitativa)</label>
-                                        <select id="m_rep_lit" name="literal_reparacion" class="form-control-modern">
-                                            <option value="">— No aplica —</option>
-                                            @foreach ($escalas as $esc)
-                                                <option value="{{ $esc->letra }}">{{ $esc->letra }} ({{ $esc->descripcion }})</option>
-                                            @endforeach
-                                        </select>
-                                    </div>
+
+                                <div>
+                                    <label for="m_rep_area" class="form-label-modern">Área de Formación</label>
+                                    <select id="m_rep_area" name="area_formacion_id" class="form-control-modern w-100" required>
+                                        <option value="">Seleccione el área...</option>
+                                        @foreach ($areas as $a)
+                                            <option value="{{ $a->id }}">{{ $a->nombre_area_formacion }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="filtros-grid mb-3">
+                                <div>
+                                    <label for="m_rep_nota" class="form-label-modern">Nota Reparación ({{ $notaMin }}–{{ $notaMax }})</label>
+                                    <input type="number" id="m_rep_nota" name="nota_reparacion" class="form-control-modern w-100"
+                                        min="{{ $notaMin }}" max="{{ $notaMax }}" step="1" placeholder="Ej: 14">
+                                </div>
+
+                                <div>
+                                    <label for="m_rep_lit" class="form-label-modern">O Literal (si es cualitativa)</label>
+                                    <select id="m_rep_lit" name="literal_reparacion" class="form-control-modern w-100">
+                                        <option value="">— No aplica —</option>
+                                        @foreach ($escalas as $esc)
+                                            <option value="{{ $esc->letra }}">{{ $esc->letra }} ({{ $esc->descripcion }})</option>
+                                        @endforeach
+                                    </select>
                                 </div>
                             </div>
 
@@ -378,14 +377,16 @@
                                 </label>
                             </div>
 
-                            <div class="form-group-modern">
-                                <label for="m_rep_fecha" class="form-label-modern">Fecha de evaluación</label>
-                                <input type="date" id="m_rep_fecha" name="fecha_evaluacion" class="form-control-modern" value="{{ now()->toDateString() }}">
-                            </div>
+                            <div class="filtros-grid mb-3">
+                                <div>
+                                    <label for="m_rep_fecha" class="form-label-modern">Fecha de evaluación</label>
+                                    <input type="date" id="m_rep_fecha" name="fecha_evaluacion" class="form-control-modern w-100" value="{{ now('America/Caracas')->toDateString() }}">
+                                </div>
 
-                            <div class="form-group-modern">
-                                <label for="m_rep_obs" class="form-label-modern">Observación (opcional)</label>
-                                <textarea id="m_rep_obs" name="observacion" class="form-control-modern" rows="2" maxlength="500"></textarea>
+                                <div>
+                                    <label for="m_rep_obs" class="form-label-modern">Observación (opcional)</label>
+                                    <input type="text" id="m_rep_obs" name="observacion" class="form-control-modern w-100" maxlength="500" placeholder="Observación opcional...">
+                                </div>
                             </div>
 
                             <div class="modal-footer-edit">

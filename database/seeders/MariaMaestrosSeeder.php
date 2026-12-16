@@ -37,6 +37,8 @@ use App\Models\NotaMateriaPendiente;
 use App\Models\Seccion;
 use App\Models\User;
 use App\Services\Notas\AlertaRendimientoService;
+use App\Services\Notas\PromocionAnualService;
+use App\Services\Notas\ReparacionService;
 use App\Services\Notas\CargaNotasService;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
@@ -249,9 +251,10 @@ class MariaMaestrosSeeder extends Seeder
 
         // Notas de ejemplo por materia (5 estudiantes × 3 cortes cerrados)
         $notasPorMateria = [
+            // Castellano (Carolina Ramos): incluye aplazados en Corte 1 y Corte 2 para pruebas con rol Docente
             'Castellano' => [
-                [13, 14, 10],
-                [15, 16, 14],
+                [8, 7, 11],
+                [9, 14, 15],
                 [12, 13, 12],
                 [17, 18, 16],
                 [11, 12, 13],
@@ -643,7 +646,7 @@ class MariaMaestrosSeeder extends Seeder
                 [[14, 15, 13, 14], [15, 16, 14, 15], [16, 15, 17, 16]],
                 [[10, 11, 10, 9],  [11, 10, 12, 11], [12, 11, 13, 12]],
                 [[19, 18, 19, 20], [18, 19, 18, 17], [19, 20, 19, 18]],
-                [[9, 10, 11, 10],  [10, 11, 10, 9],  [11, 12, 11, 10]],
+                [[7, 8, 7, 8],     [8, 7, 8, 9],     [7, 8, 8, 7]],
             ],
             'Educación Física' => [
                 [[16, 17, 16, 15], [17, 16, 18, 17], [18, 17, 18, 19]],
@@ -894,6 +897,29 @@ class MariaMaestrosSeeder extends Seeder
                 ]
             );
         }
+
+        // Sembrar Reparaciones históricas y Promoción Anual ya procesada en 2025-2026 (modo solo consulta)
+        $reparacionSvc = app(ReparacionService::class);
+        $promocionSvc = app(PromocionAnualService::class);
+
+        $reparacionSvc->convocarDesdeSeccion($anioAnterior, $seccionA, $usuario);
+
+        $est5 = $inscripciones->values()->get(4);
+        $areaMat = AreaFormacion::where('nombre_area_formacion', 'Matemáticas')->first();
+        if ($est5 && $areaMat) {
+            $reparacionSvc->registrarResultado(
+                $est5,
+                $areaMat->id,
+                8,
+                null,
+                false,
+                $anioAnterior->cierre_anio_escolar->toDateString(),
+                'Reprobó reparación de Matemáticas (histórico 2025-2026).',
+                $usuario
+            );
+        }
+
+        $promocionSvc->procesarSeccion($anioAnterior, $seccionA, $usuario);
     }
 
     private function asegurarEscalaLiteral(int $anioEscolarId): void

@@ -75,6 +75,18 @@ class PromocionAnualService
             ->get()
             ->groupBy('inscripcion_id');
 
+        if ($notasPorInsc->isEmpty()) {
+            throw new DomainException(
+                'No se puede procesar la promoción anual de esta sección porque todavía no tiene notas oficiales de lapsos cerrados.'
+            );
+        }
+
+        if ($notasPorInsc->isEmpty()) {
+            throw new DomainException(
+                'No se puede procesar la promoción anual de esta sección porque todavía no tiene notas oficiales de lapsos cerrados.'
+            );
+        }
+
         $califsCualPorInsc = Calificacion::with(['cargaAcademica.areaFormacion', 'cargaAcademica.grupoEstable', 'lapso:id,numero'])
             ->whereIn('inscripcion_id', $inscripcionIds)
             ->whereIn('lapso_id', $lapsoIds)
@@ -316,6 +328,15 @@ class PromocionAnualService
             }
         }
 
+        if (($areasAprobadas + $areasReprobadasFinal) === 0) {
+            $per = $insc->alumno?->persona;
+            $nomEst = trim(($per?->primer_apellido ?? '') . ' ' . ($per?->primer_nombre ?? '')) ?: "Inscripción #{$insc->id}";
+
+            throw new DomainException(
+                "No se puede procesar la promoción anual: el estudiante {$nomEst} no tiene notas oficiales registradas (cierra primero los lapsos de la sección)."
+            );
+        }
+
         $totalReprobadas = $areasReprobadasFinal + $cualReprobadasFinal;
         $promedioFinal = $definitivasNumericas !== []
             ? round(array_sum($definitivasNumericas) / count($definitivasNumericas), 2)
@@ -443,7 +464,7 @@ class PromocionAnualService
             'max_momentos' => $maxMomentos,
             'reparaciones' => $reparaciones,
             'pendientes' => $pendientes,
-            'fecha_emision' => now()->format('d/m/Y'),
+            'fecha_emision' => now('America/Caracas')->format('d/m/Y'),
         ];
     }
 

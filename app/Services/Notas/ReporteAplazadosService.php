@@ -161,7 +161,7 @@ class ReporteAplazadosService
                 'porcentaje_global' => $pctGlobal,
                 'area_critica' => $resumen->first(),
             ],
-            'fecha_emision' => now()->format('d/m/Y'),
+            'fecha_emision' => now('America/Caracas')->format('d/m/Y'),
         ];
     }
 

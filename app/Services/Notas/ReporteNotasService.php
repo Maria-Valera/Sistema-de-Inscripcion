@@ -422,7 +422,7 @@ class ReporteNotasService
             'logo_path' => $logoPath,
             'escalas' => $escalas,
             'max_momentos' => $maxMomentos,
-            'fecha_emision' => now()->format('d/m/Y'),
+            'fecha_emision' => now('America/Caracas')->format('d/m/Y'),
             'boletines' => $boletines,
         ];
     }
@@ -565,7 +565,7 @@ class ReporteNotasService
             'anio' => $anio,
             'seccion' => $seccion,
             'institucion' => $datosBoletin['institucion'],
-            'fecha_emision' => now()->format('d/m/Y'),
+            'fecha_emision' => now('America/Caracas')->format('d/m/Y'),
             'columnas' => $columnas,
             'filas' => $filas,
         ];
@@ -1009,7 +1009,7 @@ class ReporteNotasService
             'escalas' => $escalas,
             'nota_aprobatoria' => (int) ($config->nota_aprobatoria ?? 10),
             'filas' => $filas,
-            'fecha_emision' => now()->format('d/m/Y'),
+            'fecha_emision' => now('America/Caracas')->format('d/m/Y'),
         ];
     }
 
@@ -1132,7 +1132,7 @@ class ReporteNotasService
             'total_aprobados' => $totalAprobados,
             'pct_aprobacion_global' => $totalEstudiantes > 0 ? round(($totalAprobados * 100) / $totalEstudiantes, 2) : 0.00,
             'promedio_institucional' => $promedioInstitucional,
-            'fecha_emision' => now()->format('d/m/Y'),
+            'fecha_emision' => now('America/Caracas')->format('d/m/Y'),
         ];
     }
 

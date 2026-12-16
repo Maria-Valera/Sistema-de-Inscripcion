@@ -277,4 +277,37 @@ class ReparacionYPromocionAnualTest extends TestCase
             'nota_calculada' => $letraOyc === 'E' ? 5 : 16,
         ]);
     }
+
+        public function test_promocion_anual_rechaza_seccion_sin_notas_oficiales(): void
+    {
+        $seccionVacia = Seccion::create([
+            'nombre' => 'C',
+            'cantidad_actual' => 1,
+            'grado_id' => $this->grado->id,
+            'status' => true,
+        ]);
+
+        $docV = TipoDocumento::first();
+        $gen = Genero::first();
+        $loc = Localidad::first();
+
+        $p = Persona::create([
+            'primer_nombre' => 'Daniel', 'primer_apellido' => 'Castillo', 'numero_documento' => '34019999',
+            'fecha_nacimiento' => '2011-05-01', 'tipo_documento_id' => $docV->id, 'genero_id' => $gen->id,
+            'localidad_id' => $loc->id, 'email' => 'sinnotas@prom.test', 'status' => true,
+        ]);
+        $a = Alumno::create(['persona_id' => $p->id, 'talla_zapato' => '37', 'peso' => 44, 'estatura' => 1.54, 'status' => 'Activo']);
+        $inscSinNotas = Inscripcion::create([
+            'anio_escolar_id' => $this->anio->id, 'alumno_id' => $a->id, 'grado_id' => $this->grado->id,
+            'seccion_id' => $seccionVacia->id, 'tipo_inscripcion' => 'nuevo_ingreso', 'status' => 'Activo',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.promocion_anual.procesar'), ['seccion_id' => $seccionVacia->id])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertFalse(PromocionAnual::where('inscripcion_id', $inscSinNotas->id)->exists());
+    }
+
 }

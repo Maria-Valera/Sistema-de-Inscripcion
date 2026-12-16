@@ -219,7 +219,7 @@ class ReparacionService
                     'nota_reparacion' => $notaReparacion,
                     'literal_reparacion' => $literalLimpio,
                     'estado' => $estado,
-                    'fecha_evaluacion' => $fechaEvaluacion ?: now()->toDateString(),
+                    'fecha_evaluacion' => $fechaEvaluacion ?: now('America/Caracas')->toDateString(),
                     'observacion' => $observacion ? trim($observacion) : null,
                     'registrado_por_id' => $usuario->id,
                     'registrado_at' => now(),

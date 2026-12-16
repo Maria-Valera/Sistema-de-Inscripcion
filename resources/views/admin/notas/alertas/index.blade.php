@@ -108,7 +108,7 @@
                                         ? number_format((float) $alerta->porcentaje_reprobados, 2) . '% reprobados'
                                         : $alerta->cortes_reprobados . ' cortes reprobados';
                                     $tipoTexto = $esSeccion ? 'Sección / Corte (grupal)' : 'Estudiante (individual)';
-                                    $fechaTexto = $alerta->fecha_alerta?->format('d/m/Y H:i') ?? '—';
+                                    $fechaTexto = $alerta->fecha_alerta?->copy()->timezone('America/Caracas')->format('d/m/Y H:i') ?? '—';
                                 @endphp
                                 <tr class="fila-alerta"
                                     data-tipo="{{ $alerta->tipo }}"

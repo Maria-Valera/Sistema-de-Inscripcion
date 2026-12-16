@@ -146,7 +146,7 @@ class ReporteCalendarioService
             'total_feriados' => $calendario->dias->where('categoria', CategoriaDia::NoLaborable)->count(),
             'total_actividades' => $calendario->dias->where('categoria', CategoriaDia::Laborable)->where('es_efemeride', false)->count(),
             'total_efemerides' => $calendario->dias->where('es_efemeride', true)->count(),
-            'fecha_emision' => now()->format('d/m/Y'),
+            'fecha_emision' => now('America/Caracas')->format('d/m/Y'),
         ];
     }
 
@@ -294,7 +294,7 @@ class ReporteCalendarioService
             'observaciones' => $diasDelLapso->take(10),
             'coord_control' => $nombrePersona($coordControl) ?? 'Coord. Control de Estudio',
             'coord_evaluacion' => $nombrePersona($coordEvaluacion) ?? 'Coord. Dpto. de Evaluación',
-            'fecha_emision' => now()->format('d/m/Y'),
+            'fecha_emision' => now('America/Caracas')->format('d/m/Y'),
         ];
     }
 
