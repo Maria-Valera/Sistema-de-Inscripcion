@@ -107,6 +107,8 @@ class GeneradorHorarioController extends Controller
         $validado = $request->validate([
             'anio_escolar_id' => 'nullable|integer',
             'grado_id' => 'nullable|integer',
+            'seccion_id' => 'nullable|integer',
+            'grado_seccion_id' => 'nullable|integer',
             'area_formacion_id' => 'nullable|integer',
         ]);
 
@@ -127,10 +129,24 @@ class GeneradorHorarioController extends Controller
         ->where('anio_escolar_id', $anioEscolarId)
         ->where('conflicto_manual', false);
 
+        // Filtrar por grado_seccion_id si se proporciona
+        if (!empty($validado['grado_seccion_id'])) {
+            $query->whereHas('cargaAcademica', function($q) use ($validado) {
+                $q->where('grado_seccion_id', $validado['grado_seccion_id']);
+            });
+        }
+
         // Filtrar por grado_id si se proporciona
         if (isset($validado['grado_id']) && $validado['grado_id']) {
             $query->whereHas('cargaAcademica.gradoSeccion', function($q) use ($validado) {
                 $q->where('grado_id', $validado['grado_id']);
+            });
+        }
+
+        // Filtrar por seccion_id si se proporciona
+        if (!empty($validado['seccion_id'])) {
+            $query->whereHas('cargaAcademica.gradoSeccion', function($q) use ($validado) {
+                $q->where('seccion_id', $validado['seccion_id']);
             });
         }
 

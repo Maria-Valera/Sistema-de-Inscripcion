@@ -1481,4 +1481,146 @@ class HorarioCreateTest extends TestCase
         $apiResp->assertJsonCount(1);
         $apiResp->assertJsonFragment(['id' => $areaMat->id, 'nombre' => 'Matemáticas']);
     }
+
+    public function test_flujo_editar_horario_selector_preseleccion_y_filtro_por_seccion(): void
+    {
+        $admin = $this->crearAdmin();
+
+        $anio = AnioEscolar::create([
+            'inicio_anio_escolar' => '2026-09-15',
+            'cierre_anio_escolar' => '2027-07-15',
+            'status' => 'Activo',
+        ]);
+
+        ConfiguracionHorario::create([
+            'hora_inicio' => '07:00:00',
+            'numero_bloques' => 6,
+            'duracion_bloque_min' => 45,
+            'minutos_entre_bloques' => 0,
+        ]);
+
+        $calendario = CalendarioAcademico::create([
+            'anio_escolar_id' => $anio->id,
+            'fecha_inicio' => '2026-09-15',
+            'fecha_fin' => '2027-07-15',
+            'status' => 'Activo',
+        ]);
+
+        $grado = Grado::create(['numero_grado' => '1', 'capacidad_max' => 35, 'min_seccion' => 1, 'max_seccion' => 3, 'status' => 1]);
+        $secA = Seccion::create(['nombre' => 'A', 'grado_id' => $grado->id, 'cantidad_actual' => 25, 'status' => 1]);
+        $secB = Seccion::create(['nombre' => 'B', 'grado_id' => $grado->id, 'cantidad_actual' => 25, 'status' => 1]);
+        $gsA = GradoSeccion::firstOrCreate(['grado_id' => $grado->id, 'seccion_id' => $secA->id]);
+        $gsB = GradoSeccion::firstOrCreate(['grado_id' => $grado->id, 'seccion_id' => $secB->id]);
+
+        $aulaA = Aula::create(['nombre_aula' => 'Aula 1A', 'tipo_aula' => Aula::TIPO_REGULAR, 'capacidad_maxima' => 35, 'status' => true]);
+        $aulaB = Aula::create(['nombre_aula' => 'Aula 1B', 'tipo_aula' => Aula::TIPO_REGULAR, 'capacidad_maxima' => 35, 'status' => true]);
+        seccion_aula::create(['id_seccion' => $secA->id, 'id_aula' => $aulaA->id_aula, 'status' => true]);
+        seccion_aula::create(['id_seccion' => $secB->id, 'id_aula' => $aulaB->id_aula, 'status' => true]);
+
+        $tipoDocId = \DB::table('tipo_documentos')->insertGetId(['nombre' => 'V', 'status' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $generoId = \DB::table('generos')->insertGetId(['genero' => 'M', 'status' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $persona = Persona::create([
+            'primer_nombre' => 'Carlos',
+            'primer_apellido' => 'Mendoza',
+            'numero_documento' => 'V-19111222',
+            'tipo_documento_id' => $tipoDocId,
+            'genero_id' => $generoId,
+            'telefono' => '04141112233',
+            'fecha_nacimiento' => '1988-03-10',
+            'status' => true,
+        ]);
+        $docente = Docente::create([
+            'persona_id' => $persona->id,
+            'anio_escolar_id' => $anio->id,
+            'codigo' => 'DOC-EDIT-01',
+            'horas_academicas' => 36,
+            'tipo_jornada' => 'completo',
+            'status' => true,
+        ]);
+
+        $areaArte = AreaFormacion::create(['nombre_area_formacion' => 'Arte y Patrimonio', 'codigo_area' => '2', 'siglas' => 'ART', 'bloques_semanales' => 2, 'status' => true]);
+        $areaMat = AreaFormacion::create(['nombre_area_formacion' => 'Matemáticas', 'codigo_area' => '5', 'siglas' => 'MAT', 'bloques_semanales' => 2, 'status' => true]);
+
+        $cargaA = CargaAcademica::create([
+            'calendario_academico_id' => $calendario->id,
+            'docente_id' => $docente->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $areaMat->id,
+            'grado_seccion_id' => $gsA->id,
+            'activa' => true,
+        ]);
+        $cargaB = CargaAcademica::create([
+            'calendario_academico_id' => $calendario->id,
+            'docente_id' => $docente->id,
+            'tipo' => 'area',
+            'area_formacion_id' => $areaMat->id,
+            'grado_seccion_id' => $gsB->id,
+            'activa' => true,
+        ]);
+
+        HorarioAsignacion::create([
+            'anio_escolar_id' => $anio->id,
+            'carga_academica_id' => $cargaA->id,
+            'aula_id' => $aulaA->id_aula,
+            'dia' => 1,
+            'bloque' => 1,
+            'conflicto_manual' => false,
+        ]);
+        HorarioAsignacion::create([
+            'anio_escolar_id' => $anio->id,
+            'carga_academica_id' => $cargaB->id,
+            'aula_id' => $aulaB->id_aula,
+            'dia' => 2,
+            'bloque' => 1,
+            'conflicto_manual' => false,
+        ]);
+
+        // 1. Index ya no tiene enlace a admin.horario.edit en la tabla, y sí tiene la modal #modalEditarHorario con 2 selects (Grado + Área, sin Sección) y botón Editar
+        $indexResp = $this->actingAs($admin)->get(route('admin.horario.index'));
+        $indexResp->assertStatus(200);
+        $indexResp->assertSee('data-bs-target="#modalEditarHorario"', false);
+        $indexResp->assertSee('id="editarGrado"', false);
+        $indexResp->assertSee('id="editarArea"', false);
+        $indexResp->assertDontSee('id="editarSeccion"', false);
+        $indexResp->assertSee('id="btnEditarHorario"', false);
+        $indexResp->assertDontSee(route('admin.horario.edit', ['grado_id' => $grado->id, 'seccion_id' => $secA->id]));
+
+        // 2. Endpoint /api/areas-formacion/grado devuelve las áreas con carga activa del grado
+        $areasResp = $this->actingAs($admin)->getJson('/api/areas-formacion/grado?grado_id=' . $grado->id);
+        $areasResp->assertStatus(200);
+        $areasResp->assertJsonCount(1);
+        $areasResp->assertJsonFragment(['id' => $areaMat->id, 'nombre' => 'Matemáticas']);
+
+        // 3. Abrir create en modo edición con grado_id + area_formacion_id (sin seccion_id) respeta el área y no fuerza sección
+        $createResp = $this->actingAs($admin)->get(route('admin.horario.create', [
+            'grado_id' => $grado->id,
+            'area_formacion_id' => $areaMat->id,
+            'modo_edicion' => 1,
+        ]));
+        $createResp->assertStatus(200);
+        $createResp->assertSee('data-area-seleccionada="' . $areaMat->id . '"', false);
+        $createResp->assertSee('data-seccion-seleccionada=""', false);
+        $createResp->assertViewHas('editSeccionId', null);
+        $createResp->assertViewHas('areaId', (string) $areaMat->id);
+
+        // 4. obtenerAsignaciones sin seccion_id devuelve TODAS las secciones del grado para esa área (A y B)
+        $apiSinFiltroSeccion = $this->actingAs($admin)->getJson(route('api.horario.obtener_asignaciones', [
+            'grado_id' => $grado->id,
+            'area_formacion_id' => $areaMat->id,
+        ]));
+        $apiSinFiltroSeccion->assertStatus(200);
+        $apiSinFiltroSeccion->assertJsonCount(2);
+        $apiSinFiltroSeccion->assertJsonFragment(['seccion_id' => $secA->id]);
+        $apiSinFiltroSeccion->assertJsonFragment(['seccion_id' => $secB->id]);
+
+        // 5. obtenerAsignaciones filtrado por seccion_id sigue funcionando si se pasa explícitamente
+        $apiFiltrada = $this->actingAs($admin)->getJson(route('api.horario.obtener_asignaciones', [
+            'grado_id' => $grado->id,
+            'seccion_id' => $secA->id,
+            'area_formacion_id' => $areaMat->id,
+        ]));
+        $apiFiltrada->assertStatus(200);
+        $apiFiltrada->assertJsonCount(1);
+        $apiFiltrada->assertJsonFragment(['seccion_id' => $secA->id]);
+    }
 }

@@ -487,6 +487,8 @@ Route::middleware(['auth', 'verified', 'forzar.cambio.password'])->prefix('admin
         Route::post('horario/posiciones', [PosicionMateriaController::class, 'guardar'])->name('horario.posiciones.guardar');
         Route::get('horario/posiciones/consultar', [PosicionMateriaController::class, 'consultar'])->name('horario.posiciones.consultar');
         Route::get('horario/create', [HorarioController::class, 'create'])->name('horario.create');
+        Route::get('horario/secciones-por-grado', [HorarioController::class, 'seccionesPorGrado'])->name('horario.secciones-por-grado');
+        Route::get('horario/areas-por-seccion', [HorarioController::class, 'areasPorSeccion'])->name('horario.areas-por-seccion');
         Route::get('horario/{grado_id}/{seccion_id}/edit', [HorarioController::class, 'edit'])->name('horario.edit');
         Route::put('horario/{grado_id}/{seccion_id}', [HorarioController::class, 'update'])->name('horario.update');
         Route::delete('horario/{grado_id}/{seccion_id}', [HorarioController::class, 'destroy'])->name('horario.destroy');

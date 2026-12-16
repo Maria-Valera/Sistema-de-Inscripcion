@@ -1003,7 +1003,8 @@
         <!-- Parámetros de edición (ocultos) -->
         <input type="hidden" id="editGradoId" value="{{ $editGradoId ?? '' }}">
         <input type="hidden" id="editSeccionId" value="{{ $editSeccionId ?? '' }}">
-        <input type="hidden" id="modoEdicion" value="{{ $modoEdicion ? 'true' : 'false' }}">
+        <input type="hidden" id="editGradoSeccionId" value="{{ $gradoSeccionId ?? '' }}">
+        <input type="hidden" id="modoEdicion" value="{{ $modoEdicion ? 'true' : 'false' }}" data-area-seleccionada="{{ $areaId ?? '' }}" data-seccion-seleccionada="{{ $editSeccionId ?? '' }}">
 
 
         <!-- Parámetros seleccionados desde el modal (ocultos para mantener compatibilidad con la cuadrícula JS) -->
@@ -1032,7 +1033,7 @@
             <select class="d-none" id="seccion" aria-hidden="true">
                 <option value="">Todas las secciones</option>
                 @foreach($secciones as $seccion)
-                    <option value="{{ $seccion->id }}">
+                    <option value="{{ $seccion->id }}" {{ (string)($editSeccionId ?? '') === (string)$seccion->id ? 'selected' : '' }}>
                         {{ $seccion->nombre }}
                     </option>
                 @endforeach
@@ -1287,98 +1288,48 @@
             const contextArea = document.getElementById('contextArea');
             const btnVolverPaso1 = document.getElementById('btnVolverPaso1');
 
+            const docentesIniciales = @json($docentes ?? []);
+
             // Detectar modo de edición
             const editGradoId = document.getElementById('editGradoId').value;
             const editSeccionId = document.getElementById('editSeccionId').value;
-            const modoEdicion = document.getElementById('modoEdicion').value === 'true';
-
-            console.log('Modo edición detectado:', { modoEdicion, editGradoId, editSeccionId });
+            const editGradoSeccionId = document.getElementById('editGradoSeccionId')?.value || '';
+            const modoEdicionEl = document.getElementById('modoEdicion');
+            const modoEdicion = modoEdicionEl.value === 'true';
+            const preselectedAreaId = modoEdicionEl.dataset.areaSeleccionada || areaFormacionSelect?.value || '';
 
             // Si está en modo edición, cargar datos directamente
             if (modoEdicion && editGradoId) {
-                console.log('Iniciando modo edición...');
-
-                // Mostrar cuadrícula inmediatamente
                 vistaCalendario.style.display = 'flex';
-
-                // Pre-cargar el grado
                 nivelSelect.value = editGradoId;
 
-                // Esperar un poco antes de disparar el evento change para cargar áreas
-                setTimeout(() => {
-                    console.log('Disparando evento change para cargar áreas...');
-                    nivelSelect.dispatchEvent(new Event('change'));
+                const seccionSelect = document.getElementById('seccion');
+                if (seccionSelect && editSeccionId) {
+                    seccionSelect.value = editSeccionId;
+                }
 
-                    // Esperar a que se carguen las áreas y analizar asignaciones existentes
-                    setTimeout(() => {
-                        console.log('Cargando áreas...');
-                        console.log('Opciones de área:', areaFormacionSelect.options.length);
+                if (areaFormacionSelect && preselectedAreaId) {
+                    areaFormacionSelect.value = preselectedAreaId;
+                    areaFormacionSelect.disabled = false;
+                    if (btnContinuar) btnContinuar.disabled = false;
+                }
 
-                        // Cargar asignaciones existentes para identificar el área correcta
-                        fetch(`/api/horario/asignaciones?grado_id=${editGradoId}&seccion_id=${editSeccionId}`)
-                            .then(response => response.json())
-                            .then(asignaciones => {
-                                console.log('Asignaciones existentes:', asignaciones);
+                const gradoSeleccionado = nivelSelect.options[nivelSelect.selectedIndex]?.text || '';
+                const seccionTexto = seccionSelect && seccionSelect.selectedIndex > 0
+                    ? ` — Sección ${seccionSelect.options[seccionSelect.selectedIndex]?.text}`
+                    : '';
+                const areaTexto = areaFormacionSelect && areaFormacionSelect.selectedIndex > 0
+                    ? areaFormacionSelect.options[areaFormacionSelect.selectedIndex]?.text
+                    : 'Todas las áreas';
+                contextNivel.textContent = `Grado: ${gradoSeleccionado}${seccionTexto}`;
+                contextArea.textContent = `Área: ${areaTexto}`;
 
-                                if (asignaciones && asignaciones.length > 0) {
-                                    // Obtener áreas únicas de las asignaciones existentes
-                                    const areasExistentes = [...new Set(asignaciones.map(a => a.materia_id))];
-                                    console.log('Áreas existentes en asignaciones:', areasExistentes);
-
-                                    if (areasExistentes.length > 0) {
-                                        // Seleccionar la primera área que tiene asignaciones
-                                        const areaSeleccionar = areasExistentes[0];
-                                        console.log('Área a seleccionar:', areaSeleccionar);
-
-                                        // Buscar y seleccionar el área en el select
-                                        for (let i = 0; i < areaFormacionSelect.options.length; i++) {
-                                            if (areaFormacionSelect.options[i].value == areaSeleccionar) {
-                                                areaFormacionSelect.selectedIndex = i;
-                                                areaFormacionSelect.disabled = false;
-                                                if (btnContinuar) btnContinuar.disabled = false;
-                                                console.log('Área seleccionada en índice:', i);
-                                                break;
-                                            }
-                                        }
-
-                                        // Disparar evento change para aplicar filtro
-                                        areaFormacionSelect.dispatchEvent(new Event('change'));
-                                    } else {
-                                        console.warn('No se encontraron áreas específicas en las asignaciones. Mostrando todas las áreas.');
-                                        // Dejar el select vacío para mostrar todas las áreas
-                                    }
-                                } else {
-                                    console.warn('No hay asignaciones existentes. Mostrando todas las áreas.');
-                                    // Si no hay asignaciones, dejar el select vacío
-                                }
-
-                                // Actualizar contexto
-                                const gradoSeleccionado = nivelSelect.options[nivelSelect.selectedIndex]?.text || '';
-                                const areaSeleccionada = areaFormacionSelect.selectedIndex > 0 
-                                    ? areaFormacionSelect.options[areaFormacionSelect.selectedIndex]?.text 
-                                    : 'Todas las áreas';
-                                contextNivel.textContent = `Grado: ${gradoSeleccionado}`;
-                                contextArea.textContent = `Área: ${areaSeleccionada}`;
-
-                                // Cargar datos existentes del horario con filtros correctos
-                                setTimeout(() => {
-                                    console.log('Cargando datos API con filtros...');
-                                    cargarDatosAPI();
-
-                                    // Cargar docentes filtrados por nivel, sección y área
-                                    setTimeout(() => {
-                                        console.log('Cargando docentes con filtros...');
-                                        cargarDocentesAPI(editGradoId);
-                                    }, 1000);
-                                }, 500);
-                            })
-                            .catch(error => {
-                                console.error('Error al cargar asignaciones existentes:', error);
-                                // En caso de error, proceder con todas las áreas
-                                console.log('Error cargando asignaciones, usando todas las áreas.');
-                            });
-                    }, 1000);
-                }, 300);
+                Promise.all([
+                    cargarDatosAPI(),
+                    cargarDocentesAPI(editGradoId)
+                ]).then(() => {
+                    filtrarAulasPorSeccion();
+                });
             }
 
             // Datos de prueba para docentes
@@ -2158,11 +2109,19 @@
                     mostrarPantallaCarga('Cargando horario...');
                     
                     const nivelSeleccionado = nivelSelect.value;
+                    const seccionSeleccionada = document.getElementById('seccion')?.value || '';
+                    const gradoSeccionSeleccionada = document.getElementById('editGradoSeccionId')?.value || '';
                     const areaFormacionSeleccionado = areaFormacionSelect?.value || null;
                     
                     const params = new URLSearchParams();
                     if (nivelSeleccionado) {
                         params.append('grado_id', nivelSeleccionado);
+                    }
+                    if (seccionSeleccionada) {
+                        params.append('seccion_id', seccionSeleccionada);
+                    }
+                    if (gradoSeccionSeleccionada) {
+                        params.append('grado_seccion_id', gradoSeccionSeleccionada);
                     }
                     if (areaFormacionSeleccionado) {
                         params.append('area_formacion_id', areaFormacionSeleccionado);
@@ -2209,30 +2168,65 @@
                 }
             }
 
-            // Función para cargar docentes desde la API
-            async function cargarDocentesAPI(nivel) {
-                try {
-                    const areaFormacionId = areaFormacionSelect.value;
-                    const seccionId = document.getElementById('seccion').value;
+            function filtrarDocentesLocales(nivel, areaFormacionId, seccionId) {
+                if (!Array.isArray(docentesIniciales) || docentesIniciales.length === 0) {
+                    return [];
+                }
+                const areaIdNum = areaFormacionId ? Number(areaFormacionId) : null;
+                const gradoIdNum = nivel ? Number(nivel) : null;
+                const seccionIdNum = seccionId ? Number(seccionId) : null;
+                const areaNombre = areaFormacionSelect && areaFormacionSelect.selectedIndex > 0
+                    ? areaFormacionSelect.options[areaFormacionSelect.selectedIndex]?.text?.trim().toLowerCase()
+                    : null;
 
+                return docentesIniciales.filter(d => {
+                    if (Array.isArray(d.cargas) && d.cargas.length > 0) {
+                        return d.cargas.some(c => {
+                            const okGrado = !gradoIdNum || Number(c.grado_id) === gradoIdNum;
+                            const okArea = !areaIdNum || Number(c.area_id) === areaIdNum;
+                            const okSeccion = !seccionIdNum || Number(c.seccion_id) === seccionIdNum;
+                            return okGrado && okArea && okSeccion;
+                        });
+                    }
+                    const matchArea = !areaIdNum
+                        || (Array.isArray(d.area_ids) && d.area_ids.map(Number).includes(areaIdNum))
+                        || (areaNombre && Array.isArray(d.areas) && d.areas.some(a => (a || '').trim().toLowerCase() === areaNombre));
+                    const matchGrado = !gradoIdNum
+                        || (Array.isArray(d.secciones) && d.secciones.some(s => Number(s.grado_id) === gradoIdNum));
+                    const matchSeccion = !seccionIdNum
+                        || (Array.isArray(d.secciones) && d.secciones.some(s => Number(s.id) === seccionIdNum));
+                    return matchArea && matchGrado && matchSeccion;
+                });
+            }
+
+            // Función para cargar docentes desde la API (con respaldo local)
+            async function cargarDocentesAPI(nivel) {
+                const areaFormacionId = areaFormacionSelect.value;
+                const seccionId = document.getElementById('seccion').value;
+
+                try {
                     const params = new URLSearchParams();
                     if (nivel) params.append('grado_id', nivel);
                     if (areaFormacionId) params.append('area_formacion_id', areaFormacionId);
                     if (seccionId) params.append('seccion_id', seccionId);
 
                     const url = `/api/docente?${params.toString()}`;
-                    const response = await fetch(url);
+                    const response = await fetch(url, {
+                        headers: { 'Accept': 'application/json' },
+                        credentials: 'same-origin'
+                    });
                     if (!response.ok) {
                         throw new Error(`HTTP error ${response.status}`);
                     }
                     const docentes = await response.json();
+                    const lista = Array.isArray(docentes) && docentes.length > 0
+                        ? docentes
+                        : filtrarDocentesLocales(nivel, areaFormacionId, seccionId);
 
-                    console.log('Docentes cargados:', docentes);
-
-                    renderizarDocentes(Array.isArray(docentes) ? docentes : []);
+                    renderizarDocentes(lista);
                 } catch (error) {
                     console.error('Error al cargar docentes:', error);
-                    renderizarDocentes([]);
+                    renderizarDocentes(filtrarDocentesLocales(nivel, areaFormacionId, seccionId));
                 }
             }
 

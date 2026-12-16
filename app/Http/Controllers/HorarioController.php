@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Grado;
+use App\Models\GradoSeccion;
 use App\Models\AreaFormacion;
 use App\Models\Seccion;
 use App\Models\Docente;
@@ -469,8 +470,16 @@ class HorarioController extends Controller
             }
         }
 
+        $gradosSecciones = GradoSeccion::with(['grado', 'seccion'])
+            ->whereHas('grado', fn($q) => $q->where('status', true))
+            ->whereHas('seccion', fn($q) => $q->where('status', true))
+            ->get()
+            ->sortBy(fn($gs) => sprintf('%02d-%s', (int) ($gs->grado?->numero_grado ?? 0), $gs->seccion?->nombre ?? ''))
+            ->values();
+
         return view('admin.horario.index', compact(
             'grados',
+            'gradosSecciones',
             'areasFormacion',
             'secciones',
             'bloquesHorarios',
@@ -512,11 +521,21 @@ class HorarioController extends Controller
                 ->with('warning', 'No puedes crear horarios en un año escolar anterior (solo lectura).');
         }
 
-        // Detectar modo de edición y parámetros seleccionados desde el modal
-        $modoEdicion = $request->has('modo_edicion') && $request->modo_edicion === 'true';
+        // Detectar modo de edición y parámetros seleccionados desde el modal o selector de edición
+        $modoEdicion = filter_var($request->input('modo_edicion', false), FILTER_VALIDATE_BOOLEAN);
+        $gradoSeccionId = $request->input('grado_seccion_id');
         $editGradoId = $request->input('grado_id');
         $editSeccionId = $request->input('seccion_id');
-        $nivelId = $request->input('nivel_id', $request->input('grado_id'));
+
+        if ($gradoSeccionId) {
+            $gradoSeccionSeleccionada = GradoSeccion::find($gradoSeccionId);
+            if ($gradoSeccionSeleccionada) {
+                $editGradoId = $editGradoId ?? $gradoSeccionSeleccionada->grado_id;
+                $editSeccionId = $editSeccionId ?? $gradoSeccionSeleccionada->seccion_id;
+            }
+        }
+
+        $nivelId = $request->input('nivel_id', $editGradoId);
         $areaId = $request->input('area_id', $request->input('area_formacion_id'));
         if ($areaId === 'todas' || $areaId === '') {
             $areaId = null;
@@ -624,6 +643,7 @@ class HorarioController extends Controller
         $docentesCollection = Docente::with([
                 'persona',
                 'cargasAcademicas' => fn($q) => $q
+                    ->where('activa', true)
                     ->whereHas('calendarioAcademico', fn($cal) => $cal->where('anio_escolar_id', $anioId))
                     ->with(['areaFormacion', 'gradoSeccion.seccion']),
             ])
@@ -686,11 +706,20 @@ class HorarioController extends Controller
                     return $sec ? [
                         'id' => $sec->id,
                         'nombre' => $sec->nombre,
+                        'grado_id' => $sec->grado_id,
                     ] : null;
                 })->filter()->unique('id')->values()->all();
+                $areaIdsDocente = $cargas->pluck('area_formacion_id')->filter()->unique()->values()->all();
+                $cargasPares = $cargas->map(fn($c) => [
+                    'grado_id' => $c->gradoSeccion?->grado_id,
+                    'seccion_id' => $c->gradoSeccion?->seccion_id,
+                    'area_id' => $c->area_formacion_id,
+                ])->values()->all();
             } else {
                 $areas = $areasHistoricasPorDocente->get($docente->id, []);
                 $secciones = $seccionesHistoricasPorDocente->get($docente->id, []);
+                $areaIdsDocente = [];
+                $cargasPares = [];
             }
 
             $rawNombre = preg_replace('/\s+/', ' ', trim($docente->nombre_completo));
@@ -706,6 +735,8 @@ class HorarioController extends Controller
                 'nombre_completo' => $rawNombre,
                 'area' => !empty($areas) ? implode(', ', $areas) : 'Sin área asignada',
                 'areas' => $areas,
+                'area_ids' => $areaIdsDocente,
+                'cargas' => $cargasPares,
                 'secciones' => $secciones,
                 'horas_academicas' => (int) ($docente->horas_academicas ?? 0),
                 'cedula' => $docente->persona?->numero_documento,
@@ -759,6 +790,7 @@ class HorarioController extends Controller
             'aulas', 
             'anioEscolarActivo',
             'modoEdicion',
+            'gradoSeccionId',
             'editGradoId',
             'editSeccionId',
             'nivelId',
@@ -774,6 +806,69 @@ class HorarioController extends Controller
             'bloquesReservados',
             'todasLasSecciones'
         ));
+    }
+
+    // Endpoint AJAX: secciones activas de un grado (deduplicadas por nombre)
+    public function seccionesPorGrado(Request $request)
+    {
+        $gradoId = $request->input('grado_id');
+        if (!$gradoId) {
+            return response()->json([]);
+        }
+
+        $secciones = Seccion::where('grado_id', $gradoId)
+            ->where('status', true)
+            ->orderBy('id', 'asc')
+            ->get()
+            ->unique(fn($s) => mb_strtoupper(trim($s->nombre)))
+            ->sortBy('nombre')
+            ->values()
+            ->map(fn($s) => [
+                'id' => $s->id,
+                'nombre' => $s->nombre,
+            ]);
+
+        return response()->json($secciones);
+    }
+
+    // Endpoint AJAX: áreas con carga activa para una sección específica en el año activo
+    public function areasPorSeccion(Request $request)
+    {
+        $anioId = AnioEscolarSeleccionado::id();
+        $gradoSeccionId = $request->input('grado_seccion_id');
+        $gradoId = $request->input('grado_id');
+        $seccionId = $request->input('seccion_id');
+
+        if (!$anioId) {
+            return response()->json([]);
+        }
+
+        if (!$gradoSeccionId && $gradoId && $seccionId) {
+            $gradoSeccionId = GradoSeccion::where('grado_id', $gradoId)
+                ->where('seccion_id', $seccionId)
+                ->value('id');
+        }
+
+        if (!$gradoSeccionId) {
+            return response()->json([]);
+        }
+
+        $areas = CargaAcademica::with(['areaFormacion', 'docente.persona'])
+            ->where('activa', true)
+            ->where('grado_seccion_id', $gradoSeccionId)
+            ->whereNotNull('area_formacion_id')
+            ->whereHas('calendarioAcademico', fn($q) => $q->where('anio_escolar_id', $anioId))
+            ->get()
+            ->map(fn($c) => [
+                'id' => $c->area_formacion_id,
+                'nombre' => $c->areaFormacion?->nombre_area_formacion ?? 'Área sin nombre',
+                'docente' => $c->docente?->persona?->nombre_completo ?? 'Sin docente asignado',
+            ])
+            ->unique('id')
+            ->sortBy('nombre')
+            ->values();
+
+        return response()->json($areas);
     }
 
     //redirige a la vista de crear con modo edicion activado

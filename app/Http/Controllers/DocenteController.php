@@ -27,18 +27,28 @@ class DocenteController extends Controller
         $gradoId = $request->query('grado_id');
         $areaFormacionId = $request->query('area_formacion_id');
         $seccionId = $request->query('seccion_id');
+        $anioId = $request->query('anio_escolar_id') ?? AnioEscolarSeleccionado::id();
 
-        $query = Docente::with(['persona', 'cargasAcademicas.areaFormacion', 'cargasAcademicas.gradoSeccion.seccion'])
+        $query = Docente::with([
+                'persona',
+                'cargasAcademicas' => fn($q) => $q->where('activa', true)
+                    ->when($anioId, fn($aq) => $aq->whereHas('calendarioAcademico', fn($cal) => $cal->where('anio_escolar_id', $anioId)))
+                    ->with(['areaFormacion', 'gradoSeccion.seccion']),
+            ])
             ->where('status', true)
             ->whereHas('persona', function ($query) {
                 $query->where('status', true);
             });
 
-        // Filtrar por grado, área y/o sección usando CargaAcademica (con fallback a docente_area_grados)
+        // Filtrar por año seleccionado, grado, área y/o sección usando CargaAcademica (con fallback solo si no tiene cargas en el año)
         if ($seccionId || $areaFormacionId || $gradoId) {
-            $query->where(function ($q) use ($gradoId, $areaFormacionId, $seccionId) {
-                // 1. Carga Académica (modelo normalizado)
-                $q->whereHas('cargasAcademicas', function ($cq) use ($gradoId, $areaFormacionId, $seccionId) {
+            $query->where(function ($q) use ($gradoId, $areaFormacionId, $seccionId, $anioId) {
+                // 1. Carga Académica activa del año seleccionado (misma fila cumple grado + área + sección)
+                $q->whereHas('cargasAcademicas', function ($cq) use ($gradoId, $areaFormacionId, $seccionId, $anioId) {
+                    $cq->where('activa', true);
+                    if ($anioId) {
+                        $cq->whereHas('calendarioAcademico', fn($cal) => $cal->where('anio_escolar_id', $anioId));
+                    }
                     if ($seccionId) {
                         $cq->whereHas('gradoSeccion', fn($gs) => $gs->where('seccion_id', $seccionId));
                     }
@@ -49,18 +59,25 @@ class DocenteController extends Controller
                         $cq->whereHas('gradoSeccion', fn($gs) => $gs->where('grado_id', $gradoId));
                     }
                 })
-                // 2. Fallback: docente_area_grados (histórico)
-                ->orWhereHas('detalleDocenteEstudio.docenteAreaGrados', function ($dq) use ($gradoId, $areaFormacionId, $seccionId) {
-                    $dq->where('status', true);
-                    if ($seccionId) {
-                        $dq->where('seccion_id', $seccionId);
-                    }
-                    if ($gradoId) {
-                        $dq->where('grado_id', $gradoId);
-                    }
-                    if ($areaFormacionId) {
-                        $dq->whereHas('areaEstudios', fn($aq) => $aq->where('area_formacion_id', $areaFormacionId));
-                    }
+                // 2. Fallback histórico solo para docentes sin cargas académicas en el año seleccionado
+                ->orWhere(function ($fallback) use ($gradoId, $areaFormacionId, $seccionId, $anioId) {
+                    $fallback->whereDoesntHave('cargasAcademicas', function ($cq) use ($anioId) {
+                        $cq->where('activa', true);
+                        if ($anioId) {
+                            $cq->whereHas('calendarioAcademico', fn($cal) => $cal->where('anio_escolar_id', $anioId));
+                        }
+                    })->whereHas('detalleDocenteEstudio.docenteAreaGrados', function ($dq) use ($gradoId, $areaFormacionId, $seccionId) {
+                        $dq->where('status', true);
+                        if ($seccionId) {
+                            $dq->where('seccion_id', $seccionId);
+                        }
+                        if ($gradoId) {
+                            $dq->where('grado_id', $gradoId);
+                        }
+                        if ($areaFormacionId) {
+                            $dq->whereHas('areaEstudios', fn($aq) => $aq->where('area_formacion_id', $areaFormacionId));
+                        }
+                    });
                 });
             });
         }
