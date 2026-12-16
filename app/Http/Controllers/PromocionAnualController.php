@@ -38,7 +38,7 @@ class PromocionAnualController extends Controller
             ?? $secciones->first();
 
         $promociones = ($anio && $seccionSeleccionada)
-            ? PromocionAnual::with(['inscripcion.alumno.persona', 'grado', 'seccion', 'procesadoPor'])
+            ? PromocionAnual::with(['inscripcion.alumno.persona', 'grado', 'gradoDestino', 'seccion', 'procesadoPor'])
                 ->where('anio_escolar_id', $anio->id)
                 ->where('seccion_id', $seccionSeleccionada->id)
                 ->get()

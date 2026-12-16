@@ -6,6 +6,7 @@
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
     <link rel="stylesheet" href="{{ asset('css/modal-styles.css') }}">
     <link rel="stylesheet" href="{{ asset('css/pagination.css') }}">
+        <link rel="stylesheet" href="{{ asset('css/maria-tablas.css') }}">
     <style>
         /* Validación en tiempo real de M3 */
         .form-control-modern.campo-invalido { border-color: #dc3545; }
@@ -114,7 +115,7 @@
 
             <div class="card-body-modern">
                 <div class="table-wrapper">
-                    <table class="table-modern">
+                    <table class="table-modern table-ajustada">
                         <thead>
                             <tr>
                                 <th style="text-align: center">Año escolar</th>

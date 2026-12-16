@@ -5,6 +5,7 @@
 @section('css')
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
     <link rel="stylesheet" href="{{ asset('css/modal-styles.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/maria-tablas.css') }}">
     <style>
         .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.9rem; margin-bottom: 1.25rem; }
         .kpi-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 1rem 1.15rem; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04); }
@@ -15,6 +16,10 @@
         .prom-rep { background: #fef3c7; color: #92400e; }
         .prom-mp { background: #dbeafe; color: #1e40af; }
         .prom-bad { background: #fee2e2; color: #991b1b; }
+        .destino-pill { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.78rem; font-weight: 700; padding: 0.26rem 0.6rem; border-radius: 8px; }
+        .dest-sube { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+        .dest-repite { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+        .dest-pend { background: #f8fafc; color: #64748b; border: 1px solid #cbd5e1; }
     </style>
 @stop
 
@@ -124,15 +129,16 @@
 
                 <div class="card-body-modern">
                     <div class="table-wrapper">
-                        <table class="table-modern">
+                        <table class="table-modern table-ajustada">
                             <thead>
                                 <tr>
                                     <th>Estudiante</th>
-                                    <th style="text-align: center">Promedio Final</th>
+                                    <th style="text-align: center">Promedio</th>
                                     <th style="text-align: center">Numéricas (A / R)</th>
-                                    <th style="text-align: center">Cualitativas (A / R)</th>
+                                    <th style="text-align: center">Cualit. (A / R)</th>
                                     <th style="text-align: center">Estatus Final</th>
-                                    <th style="text-align: center; width: 140px">Detalle</th>
+                                    <th style="text-align: center">Año Destino</th>
+                                    <th style="text-align: center; width: 120px">Detalle</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -147,39 +153,57 @@
                                             'promovido_materia_pendiente' => 'prom-mp',
                                             default => 'prom-bad',
                                         };
+                                        $destinoLbl = $prom->etiquetaDestino();
+                                        $clsDest = match ($prom->estatus) {
+                                            'promovido', 'promovido_materia_pendiente' => 'dest-sube',
+                                            'reprobado' => 'dest-repite',
+                                            default => 'dest-pend',
+                                        };
+                                        $icoDest = match ($prom->estatus) {
+                                            'promovido', 'promovido_materia_pendiente' => 'fa-arrow-right',
+                                            'reprobado' => 'fa-undo-alt',
+                                            default => 'fa-clock',
+                                        };
                                     @endphp
-                                    <tr class="fila-prom" data-texto="{{ strtolower($ced . ' ' . $nom . ' ' . $prom->etiquetaEstatus()) }}">
+                                    <tr class="fila-prom" data-texto="{{ strtolower($ced . ' ' . $nom . ' ' . $prom->etiquetaEstatus() . ' ' . $destinoLbl) }}">
                                         <td>
                                             <strong>{{ $nom }}</strong>
                                             <small class="d-block text-muted">C.I.: {{ $ced }}</small>
                                         </td>
-                                        <td style="text-align: center"><strong>{{ number_format((float) $prom->promedio_final, 2, ',', '.') }}</strong></td>
-                                        <td style="text-align: center">
+                                        <td class="celda-nowrap" style="text-align: center"><strong>{{ number_format((float) $prom->promedio_final, 2, ',', '.') }}</strong></td>
+                                        <td class="celda-nowrap" style="text-align: center">
                                             <span class="text-success fw-bold">{{ $prom->areas_aprobadas }}</span> /
                                             <span class="text-danger fw-bold">{{ $prom->areas_reprobadas }}</span>
                                         </td>
-                                        <td style="text-align: center">
+                                        <td class="celda-nowrap" style="text-align: center">
                                             <span class="text-success fw-bold">{{ $prom->areas_cualitativas_aprobadas }}</span> /
                                             <span class="text-danger fw-bold">{{ $prom->areas_cualitativas_reprobadas }}</span>
                                         </td>
                                         <td style="text-align: center"><span class="badge-prom {{ $cls }}">{{ $prom->etiquetaEstatus() }}</span></td>
                                         <td style="text-align: center">
+                                            <span class="destino-pill {{ $clsDest }}">
+                                                <i class="fas {{ $icoDest }}"></i> {{ $destinoLbl }}
+                                            </span>
+                                        </td>
+                                        <td class="celda-nowrap" style="text-align: center">
                                             <button type="button" class="btn btn-sm btn-outline-primary btn-det-prom"
                                                 data-bs-toggle="modal" data-bs-target="#modalDetalleProm"
                                                 data-est="{{ $nom }} (C.I. {{ $ced }})"
                                                 data-estatus="{{ $prom->etiquetaEstatus() }}"
+                                                data-destino="{{ $destinoLbl }}"
+                                                data-cls-dest="{{ $clsDest }}"
                                                 data-cls="{{ $cls }}"
                                                 data-prom="{{ number_format((float) $prom->promedio_final, 2, ',', '.') }}"
                                                 data-obs="{{ $prom->observacion ?? '—' }}"
                                                 data-fecha="{{ $prom->procesado_at?->copy()->timezone('America/Caracas')->format('d/m/Y H:i') ?? '—' }}"
                                                 data-areas='@json($prom->detalle_areas_reprobadas ?? [])'>
-                                                <i class="fas fa-eye me-1"></i> Ver detalle
+                                                <i class="fas fa-eye me-1"></i> Detalle
                                             </button>
                                         </td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="6">
+                                        <td colspan="7">
                                             <div class="empty-state">
                                                 <div class="empty-icon"><i class="fas fa-graduation-cap"></i></div>
                                                 <h4>Promoción aún no procesada para esta sección</h4>
@@ -208,7 +232,10 @@
                     </button>
                 </div>
                 <div class="modal-body-view">
-                    <div class="mb-2"><span id="detPromBadge" class="badge-prom prom-ok"></span></div>
+                    <div class="mb-2 d-flex flex-wrap align-items-center gap-2">
+                        <span id="detPromBadge" class="badge-prom prom-ok"></span>
+                        <span id="detPromDestino" class="destino-pill dest-sube"></span>
+                    </div>
                     <p class="mb-1"><strong id="detPromEst">—</strong></p>
                     <p class="small text-muted mb-3">Promedio final: <strong id="detPromVal">—</strong> · Procesado: <span id="detPromFecha">—</span></p>
                     <div class="p-3 rounded mb-3" style="background: #f8fafc; border: 1px solid #e2e8f0;">
@@ -246,6 +273,9 @@
                     const badge = document.getElementById('detPromBadge');
                     badge.textContent = btn.dataset.estatus || '';
                     badge.className = 'badge-prom ' + (btn.dataset.cls || 'prom-ok');
+                    const dest = document.getElementById('detPromDestino');
+                    dest.textContent = btn.dataset.destino || '';
+                    dest.className = 'destino-pill ' + (btn.dataset.clsDest || 'dest-pend');
                     document.getElementById('detPromEst').textContent = btn.dataset.est || '—';
                     document.getElementById('detPromVal').textContent = btn.dataset.prom || '—';
                     document.getElementById('detPromFecha').textContent = btn.dataset.fecha || '—';

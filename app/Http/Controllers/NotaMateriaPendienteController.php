@@ -8,16 +8,18 @@ use App\Models\ConfiguracionEvaluacion;
 use App\Models\Grado;
 use App\Models\Inscripcion;
 use App\Models\NotaMateriaPendiente;
+use App\Models\Seccion;
 use App\Services\Notas\NotaMateriaPendienteService;
 use App\Support\AnioEscolarSeleccionado;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 // Carga de los 4 momentos pedagógicos de estudiantes con materia pendiente.
 class NotaMateriaPendienteController extends Controller
 {
-    public function index(NotaMateriaPendienteService $service): View
+    public function index(Request $request, NotaMateriaPendienteService $service): View
     {
         $anio = AnioEscolarSeleccionado::modelo();
         $user = auth()->user();
@@ -31,7 +33,7 @@ class NotaMateriaPendienteController extends Controller
 
         $calendarioMomentos = $service->calendarioMomentos($config, $maxMomentos);
         $hayMomentoHabilitado = collect($calendarioMomentos)->contains(fn ($m) => $m['habilitado']);
-        $mesActualNombre = ConfiguracionEvaluacion::nombreMes((int) now()->month);
+        $mesActualNombre = ConfiguracionEvaluacion::nombreMes((int) now('America/Caracas')->month);
 
         $areasPermitidas = $anio ? $service->areasPermitidasParaUsuario($user, $anio->id) : [];
 
@@ -44,10 +46,31 @@ class NotaMateriaPendienteController extends Controller
             ->orderBy('numero_grado')
             ->get();
 
+        // Secciones activas de 2do a 5to Año (las únicas que pueden tener materias pendientes de años anteriores)
+        $secciones = $anio
+            ? Seccion::with('grado')
+                ->whereHas('grado')
+                ->whereIn('id', Inscripcion::where('anio_escolar_id', $anio->id)
+                    ->whereIn('status', ['Activo', '1', 1])
+                    ->distinct()
+                    ->pluck('seccion_id'))
+                ->get()
+                ->filter(fn (Seccion $s) => (int) preg_replace('/\D+/', '', (string) ($s->grado?->numero_grado ?? '0')) > 1)
+                ->sortBy(fn (Seccion $s) => sprintf('%02d_%s', (int) preg_replace('/\D+/', '', (string) ($s->grado?->numero_grado ?? '99')), mb_strtolower($s->nombre ?? '')))
+                ->values()
+            : collect();
+
+        // Filtro por tanda (Año y Sección + Área de Formación) para evitar cuello de botella con cientos de estudiantes
+        $seccionId = $request->has('seccion_id')
+            ? ($request->query('seccion_id') ? (int) $request->query('seccion_id') : null)
+            : $secciones->first()?->id;
+        $areaId = $request->query('area_id') ? (int) $request->query('area_id') : null;
+
         $inscripciones = $anio
             ? Inscripcion::with(['alumno.persona', 'grado', 'seccion'])
                 ->where('anio_escolar_id', $anio->id)
                 ->whereIn('status', ['Activo', '1', 1])
+                ->when($seccionId, fn ($q) => $q->where('seccion_id', $seccionId))
                 ->get()
                 ->filter(fn (Inscripcion $i) => (int) preg_replace('/\D+/', '', (string) ($i->grado?->numero_grado ?? '0')) > 1)
                 ->sortBy(function (Inscripcion $i) {
@@ -67,7 +90,11 @@ class NotaMateriaPendienteController extends Controller
                 'gradoOrigen',
                 'cargadoPor',
             ])
-                ->whereHas('inscripcion', fn ($q) => $q->where('anio_escolar_id', $anio->id))
+                ->whereHas('inscripcion', function ($q) use ($anio, $seccionId) {
+                    $q->where('anio_escolar_id', $anio->id)
+                        ->when($seccionId, fn ($sq) => $sq->where('seccion_id', $seccionId));
+                })
+                ->when($areaId, fn ($q) => $q->where('area_formacion_id', $areaId))
                 ->when($areasPermitidas !== null, fn ($q) => $q->whereIn('area_formacion_id', $areasPermitidas === [] ? [-1] : $areasPermitidas))
                 ->orderBy('inscripcion_id')
                 ->orderBy('area_formacion_id')
@@ -118,6 +145,9 @@ class NotaMateriaPendienteController extends Controller
             'calendarioMomentos',
             'hayMomentoHabilitado',
             'mesActualNombre',
+            'secciones',
+            'seccionId',
+            'areaId',
             'areas',
             'grados',
             'inscripciones',

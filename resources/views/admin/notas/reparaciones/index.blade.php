@@ -5,6 +5,7 @@
 @section('css')
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
     <link rel="stylesheet" href="{{ asset('css/modal-styles.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/maria-tablas.css') }}">
     <style>
         .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 0.9rem; margin-bottom: 1.25rem; }
         .kpi-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 1rem 1.15rem; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04); }
@@ -162,7 +163,7 @@
                 </div>
                 <div class="card-body-modern">
                     <div class="table-wrapper">
-                        <table class="table-modern">
+                        <table class="table-modern table-ajustada">
                             <thead>
                                 <tr>
                                     <th>Estudiante</th>
@@ -262,7 +263,7 @@
                 </div>
                 <div class="card-body-modern">
                     <div class="table-wrapper">
-                        <table class="table-modern">
+                        <table class="table-modern table-ajustada">
                             <thead>
                                 <tr>
                                     <th>Estudiante</th>

@@ -117,6 +117,7 @@ class ReparacionYPromocionAnualTest extends TestCase
         $docente = Docente::create(['anio_escolar_id' => $this->anio->id, 'persona_id' => $pDoc->id, 'status' => true]);
 
         $this->grado = Grado::create(['numero_grado' => '2', 'capacidad_max' => 35, 'min_seccion' => 1, 'max_seccion' => 4, 'status' => true]);
+        Grado::create(['numero_grado' => '3', 'capacidad_max' => 35, 'min_seccion' => 1, 'max_seccion' => 4, 'status' => true]);
         $this->seccion = Seccion::create(['nombre' => 'A', 'cantidad_actual' => 4, 'grado_id' => $this->grado->id, 'status' => true]);
         $gs = GradoSeccion::create(['grado_id' => $this->grado->id, 'seccion_id' => $this->seccion->id, 'status' => true]);
 
@@ -227,9 +228,22 @@ class ReparacionYPromocionAnualTest extends TestCase
         }
         $this->assertSame(PromocionAnual::ESTATUS_REPROBADO, PromocionAnual::where('inscripcion_id', $this->estReprobado3->id)->value('estatus'));
 
+        // Verificar grado_destino_id funcional: Ana (promovida de 2do) -> 3er Año; Carlos (reprobado) -> repite 2do Año
+        $grado3 = Grado::where('numero_grado', '3')->firstOrFail();
+        $promAna = PromocionAnual::with(['grado', 'gradoDestino'])->where('inscripcion_id', $this->estPromovido->id)->firstOrFail();
+        $promCarlos = PromocionAnual::with(['grado', 'gradoDestino'])->where('inscripcion_id', $this->estReprobado3->id)->firstOrFail();
+        $this->assertSame($grado3->id, $promAna->grado_destino_id);
+        $this->assertSame('Pasa a 3er Año', $promAna->etiquetaDestino());
+        $this->assertSame($this->grado->id, $promCarlos->grado_destino_id);
+        $this->assertSame('Repite 2do Año', $promCarlos->etiquetaDestino());
+
         // 6. Vistas web + descarga del Listado Oficial PDF de Reparación y Áreas Pendientes
         $this->actingAs($this->admin)->get(route('admin.reparaciones.index'))->assertOk()->assertSee('Reparaciones y Áreas de Formación Pendientes');
-        $this->actingAs($this->admin)->get(route('admin.promocion_anual.index'))->assertOk()->assertSee('Gestión de Promoción Anual');
+        $this->actingAs($this->admin)->get(route('admin.promocion_anual.index'))
+            ->assertOk()
+            ->assertSee('Gestión de Promoción Anual')
+            ->assertSee('Pasa a 3er Año')
+            ->assertSee('Repite 2do Año');
 
         $respPdf = $this->actingAs($this->admin)->get(route('admin.reparaciones.listado_pdf'));
         $respPdf->assertOk();

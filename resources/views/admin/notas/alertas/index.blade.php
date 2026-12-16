@@ -5,6 +5,7 @@
 @section('css')
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
     <link rel="stylesheet" href="{{ asset('css/modal-styles.css') }}">
+        <link rel="stylesheet" href="{{ asset('css/maria-tablas.css') }}">
     <style>
         .badge-tipo { padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.76rem; font-weight: 600; display: inline-block; }
         .badge-seccion { background: #fee2e2; color: #991b1b; }
@@ -41,10 +42,12 @@
     <div class="main-container">
         @include('partials.alerta-modo-consulta')
 
-        <div class="alert alert-info">
-            <i class="fas fa-eye me-1"></i>
-            <strong>Pantalla de solo consulta:</strong> las alertas se generan y actualizan automáticamente al cargar las notas de corte; no son editables manualmente.
-        </div>
+      <div class="alert alert-info alert-fluida">
+          <i class="fas fa-eye"></i>
+          <div class="alert-cuerpo">
+              <strong>Pantalla de solo consulta:</strong> las alertas se generan y actualizan automáticamente al cargar las notas de corte; no son editables manualmente.
+          </div>
+      </div>
 
         <div class="resumen-bar">
             <div><i class="fas fa-users text-danger me-1"></i> Por sección / corte (&ge; {{ $config ? rtrim(rtrim(number_format((float) $config->porcentaje_alerta_reprobados, 2, '.', ''), '0'), '.') : 30 }}%): <strong>{{ $totalSeccion }}</strong></div>
@@ -74,7 +77,7 @@
 
             <div class="card-body-modern">
                 <div class="table-wrapper">
-                    <table class="table-modern">
+                    <table class="table-modern table-ajustada">
                         <thead>
                             <tr>
                                 <th style="text-align: center">Tipo</th>

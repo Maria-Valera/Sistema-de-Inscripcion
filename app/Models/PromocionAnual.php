@@ -18,6 +18,7 @@ class PromocionAnual extends Model
         'anio_escolar_id',
         'inscripcion_id',
         'grado_id',
+        'grado_destino_id',
         'seccion_id',
         'estatus',
         'promedio_final',
@@ -58,6 +59,11 @@ class PromocionAnual extends Model
         return $this->belongsTo(Grado::class, 'grado_id');
     }
 
+    public function gradoDestino(): BelongsTo
+    {
+        return $this->belongsTo(Grado::class, 'grado_destino_id');
+    }
+
     public function seccion(): BelongsTo
     {
         return $this->belongsTo(Seccion::class, 'seccion_id');
@@ -76,5 +82,32 @@ class PromocionAnual extends Model
             self::ESTATUS_PROMOVIDO_PENDIENTE => 'Promovido con Materia Pendiente',
             default => 'Reprobado (Repite el Año)',
         };
+    }
+
+    /**
+     * Indica el año destino asignado por el dictamen (pasa al año siguiente, egresa o repite).
+     */
+    public function etiquetaDestino(): string
+    {
+        if ($this->estatus === self::ESTATUS_EN_REPARACION) {
+            return 'Pendiente de reparación';
+        }
+
+        if ($this->estatus === self::ESTATUS_REPROBADO) {
+            $actual = $this->grado?->nombre_grado ?? 'Año actual';
+
+            return "Repite {$actual}";
+        }
+
+        if ($this->gradoDestino) {
+            return "Pasa a {$this->gradoDestino->nombre_grado}";
+        }
+
+        $numActual = (int) preg_replace('/\D+/', '', (string) ($this->grado?->numero_grado ?? '0'));
+        if ($numActual >= 5) {
+            return 'Egresado (Bachiller)';
+        }
+
+        return $numActual > 0 ? 'Pasa a ' . ($numActual + 1) . '° Año' : 'Promovido';
     }
 }

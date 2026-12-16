@@ -5,7 +5,10 @@
 @section('css')
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
     <link rel="stylesheet" href="{{ asset('css/modal-styles.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/maria-tablas.css') }}">
     <style>
+        .filtros-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: end; }
+        @media (max-width: 767px) { .filtros-grid { grid-template-columns: 1fr; } }
         .mensaje-error { display: block; color: #dc3545; font-size: 0.8rem; margin-top: 4px; }
         .form-control-modern.campo-invalido { border-color: #dc3545; }
         .nota-pill { display: inline-block; min-width: 38px; padding: 0.2rem 0.5rem; border-radius: 8px; font-weight: 700; font-size: 0.88rem; }
@@ -78,21 +81,57 @@
         </div>
 
         @if (! $hayMomentoHabilitado && $anio && \App\Support\AnioEscolarSeleccionado::esActual())
-            <div class="alert alert-warning">
-                <i class="fas fa-calendar-times me-1"></i>
-                Durante <strong>{{ $mesActualNombre }}</strong> no hay ningún momento pedagógico habilitado según la configuración actual.
-                @can('configuracion_evaluacion.ver')
-                    Puedes ajustar los meses en <a href="{{ route('admin.configuracion_evaluacion.index') }}" class="alert-link">Configuración de evaluación</a>.
-                @endcan
+            <div class="alert alert-warning alert-fluida">
+                <i class="fas fa-calendar-times"></i>
+                <div class="alert-cuerpo">
+                    Durante <strong>{{ $mesActualNombre }}</strong> no hay ningún momento pedagógico habilitado según la configuración actual.
+                    @can('configuracion_evaluacion.ver')
+                        Puedes ajustar los meses en <a href="{{ route('admin.configuracion_evaluacion.index') }}" class="alert-link">Configuración de evaluación</a>.
+                    @endcan
+                </div>
             </div>
         @endif
 
-        <div class="alert alert-info">
-            <i class="fas fa-info-circle me-1"></i>
-            Las notas de los <strong>{{ $maxMomentos }} momentos</strong> <strong>no se suman ni se promedian</strong>.
-            Si el estudiante aprueba (&ge; {{ $notaAprobatoria }}) en una oportunidad, la materia queda <strong>promovida</strong> y los momentos restantes se marcan con <strong>*</strong> en el boletín.
-            Si reprueba las {{ $maxMomentos }} oportunidades, pierde el año y repite con todas las materias.
+        <div class="alert alert-info alert-fluida">
+            <i class="fas fa-info-circle"></i>
+            <div class="alert-cuerpo">
+                Las notas de los <strong>{{ $maxMomentos }} momentos</strong> <strong>no se suman ni se promedian</strong>.
+                Si el estudiante aprueba (&ge; {{ $notaAprobatoria }}) en una oportunidad, la materia queda <strong>promovida</strong> y los momentos restantes se marcan con <strong>*</strong> en el boletín.
+                Si reprueba las {{ $maxMomentos }} oportunidades, pierde el año y repite con todas las materias.
+            </div>
         </div>
+
+        {{-- Filtros por tanda (Año y Sección + Área de Formación) desde BD --}}
+        @if ($anio)
+            <div class="card-modern mb-3">
+                <div class="card-body-modern p-3">
+                    <form method="GET" action="{{ route('admin.materia_pendiente.index') }}" class="filtros-grid">
+                        <div>
+                            <label for="mp_sec" class="form-label-modern">Filtrar por Año y Sección (por tanda):</label>
+                            <select id="mp_sec" name="seccion_id" class="form-control-modern w-100" onchange="this.form.submit()">
+                                <option value="" @selected($seccionId === null)>Todas las secciones (2do a 5to Año)</option>
+                                @foreach ($secciones as $sec)
+                                    <option value="{{ $sec->id }}" @selected($seccionId === $sec->id)>
+                                        {{ $sec->grado?->nombre_grado }} {{ $sec->nombre }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label for="mp_area" class="form-label-modern">Filtrar por Área de Formación:</label>
+                            <select id="mp_area" name="area_id" class="form-control-modern w-100" onchange="this.form.submit()">
+                                <option value="">Todas las áreas</option>
+                                @foreach ($areas as $a)
+                                    <option value="{{ $a->id }}" @selected($areaId === $a->id)>
+                                        {{ $a->nombre_area_formacion }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
 
         <div class="card-modern">
             <div class="card-header-modern d-flex align-items-center justify-content-between flex-wrap gap-3">
@@ -111,7 +150,7 @@
 
             <div class="card-body-modern">
                 <div class="table-wrapper">
-                    <table class="table-modern">
+                    <table class="table-modern table-ajustada">
                         <thead>
                             <tr>
                                 <th>Estudiante</th>

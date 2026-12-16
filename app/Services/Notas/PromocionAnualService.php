@@ -7,6 +7,7 @@ use App\Models\AnioEscolar;
 use App\Models\Calificacion;
 use App\Models\ConfiguracionEvaluacion;
 use App\Models\EscalaLiteral;
+use App\Models\Grado;
 use App\Models\GradoAreaFormacion;
 use App\Models\Inscripcion;
 use App\Models\Institucion;
@@ -81,11 +82,9 @@ class PromocionAnualService
             );
         }
 
-        if ($notasPorInsc->isEmpty()) {
-            throw new DomainException(
-                'No se puede procesar la promoción anual de esta sección porque todavía no tiene notas oficiales de lapsos cerrados.'
-            );
-        }
+        $gradosPorNumero = Grado::where('status', true)
+            ->get()
+            ->keyBy(fn (Grado $g) => (int) preg_replace('/\D+/', '', (string) $g->numero_grado));
 
         $califsCualPorInsc = Calificacion::with(['cargaAcademica.areaFormacion', 'cargaAcademica.grupoEstable', 'lapso:id,numero'])
             ->whereIn('inscripcion_id', $inscripcionIds)
@@ -121,6 +120,7 @@ class PromocionAnualService
             $califsCualPorInsc,
             $reparacionesPorInsc,
             $pendientesPorInsc,
+            $gradosPorNumero,
             $reporteSvc
         ): array {
             $ahora = now();
@@ -145,6 +145,7 @@ class PromocionAnualService
                     $notaAprobatoria,
                     $maxAreasPendientes,
                     $maxMomentos,
+                    $gradosPorNumero,
                     $reporteSvc
                 );
 
@@ -153,6 +154,7 @@ class PromocionAnualService
                     [
                         'anio_escolar_id' => $anio->id,
                         'grado_id' => $insc->grado_id,
+                        'grado_destino_id' => $eval['grado_destino_id'],
                         'seccion_id' => $seccion->id,
                         'estatus' => $eval['estatus'],
                         'promedio_final' => $eval['promedio_final'],
@@ -196,6 +198,7 @@ class PromocionAnualService
         int $notaAprobatoria,
         int $maxAreasPendientes,
         int $maxMomentos,
+        Collection $gradosPorNumero,
         ReporteNotasService $reporteSvc
     ): array {
         $repPorArea = $reparaciones->keyBy('area_formacion_id');
@@ -342,26 +345,46 @@ class PromocionAnualService
             ? round(array_sum($definitivasNumericas) / count($definitivasNumericas), 2)
             : 0.00;
 
-        // 4. Determinación oficial del estatus de promoción anual (Media General)
+        // 4. Determinación oficial del estatus de promoción anual (Media General) y año destino
+        $numGradoActual = (int) preg_replace('/\D+/', '', (string) ($insc->grado?->numero_grado ?? '0'));
+        $nombreGradoActual = $insc->grado?->nombre_grado ?? 'el año actual';
+        $gradoSiguiente = $numGradoActual > 0 ? $gradosPorNumero->get($numGradoActual + 1) : null;
+        $esUltimoAnio = $numGradoActual >= 5 && ! $gradoSiguiente;
+        $textoSiguiente = $gradoSiguiente
+            ? $gradoSiguiente->nombre_grado
+            : ($esUltimoAnio ? 'Egresado (Bachiller)' : 'el año siguiente');
+
+        $gradoDestinoId = null;
+
         if ($mpReprobadas > 0) {
             $estatus = PromocionAnual::ESTATUS_REPROBADO;
-            $obs = "Reprobó {$mpReprobadas} área(s) pendiente(s) tras agotar los {$maxMomentos} momentos pedagógicos. Repite el año.";
+            $gradoDestinoId = $insc->grado_id;
+            $obs = "Reprobó {$mpReprobadas} área(s) pendiente(s) tras agotar los {$maxMomentos} momentos pedagógicos. Repite {$nombreGradoActual}.";
         } elseif ($totalReprobadas === 0) {
             $estatus = PromocionAnual::ESTATUS_PROMOVIDO;
-            $obs = 'Aprobó la totalidad de sus áreas de formación (numéricas y cualitativas).';
+            $gradoDestinoId = $gradoSiguiente?->id;
+            $obs = $esUltimoAnio
+                ? 'Aprobó la totalidad de sus áreas de formación (numéricas y cualitativas). Egresado de Educación Media General (Bachiller).'
+                : "Aprobó la totalidad de sus áreas de formación (numéricas y cualitativas). Promovido a {$textoSiguiente}.";
         } elseif ($tieneReparacionPendiente) {
             $estatus = PromocionAnual::ESTATUS_EN_REPARACION;
+            $gradoDestinoId = null;
             $obs = "Convocado a reparación en {$totalReprobadas} área(s) de formación antes del dictamen definitivo.";
         } elseif ($totalReprobadas <= $maxAreasPendientes) {
             $estatus = PromocionAnual::ESTATUS_PROMOVIDO_PENDIENTE;
-            $obs = "Promovido al grado siguiente con {$totalReprobadas} área(s) de formación pendiente(s) (máximo permitido: {$maxAreasPendientes}).";
+            $gradoDestinoId = $gradoSiguiente?->id;
+            $obs = $esUltimoAnio
+                ? "Egresado pendiente por {$totalReprobadas} área(s) de formación (máximo permitido: {$maxAreasPendientes})."
+                : "Promovido a {$textoSiguiente} con {$totalReprobadas} área(s) de formación pendiente(s) (máximo permitido: {$maxAreasPendientes}).";
         } else {
             $estatus = PromocionAnual::ESTATUS_REPROBADO;
-            $obs = "Reprobó {$totalReprobadas} áreas tras el proceso de reparación (supera el máximo de {$maxAreasPendientes} pendientes). Repite el año.";
+            $gradoDestinoId = $insc->grado_id;
+            $obs = "Reprobó {$totalReprobadas} áreas tras el proceso de reparación (supera el máximo de {$maxAreasPendientes} pendientes). Repite {$nombreGradoActual}.";
         }
 
         return [
             'estatus' => $estatus,
+            'grado_destino_id' => $gradoDestinoId,
             'promedio_final' => $promedioFinal,
             'areas_aprobadas' => $areasAprobadas,
             'areas_reprobadas' => $areasReprobadasFinal,

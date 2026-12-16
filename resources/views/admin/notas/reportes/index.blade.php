@@ -4,6 +4,7 @@
 
 @section('css')
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/maria-tablas.css') }}">
 @stop
 
 @section('content_header')
@@ -116,7 +117,7 @@
 
                 <div class="card-body-modern">
                     <div class="table-wrapper">
-                        <table class="table-modern">
+                        <table class="table-modern table-ajustada">
                             <thead>
                                 <tr>
                                     <th style="text-align: center; width: 65px">N°</th>
@@ -181,7 +182,7 @@
                     </div>
                     <div class="card-body-modern">
                         <div class="table-wrapper">
-                            <table class="table-modern">
+                            <table class="table-modern table-ajustada">
                                 <thead>
                                     <tr>
                                         <th>Área / Grupo Estable</th>
@@ -203,8 +204,8 @@
                                             <td><strong>{{ $nomArea }}</strong></td>
                                             <td>{{ $nomSec }}</td>
                                             <td>{{ $cDoc->docente?->nombre_completo ?? '—' }}</td>
-                                            <td style="text-align: center">
-                                                <div class="d-flex justify-content-center gap-1 flex-wrap">
+                                            <td class="celda-nowrap" style="text-align: center">
+                                                <div class="d-inline-flex justify-content-center gap-1 flex-nowrap">
                                                     @foreach ($lapsos as $lap)
                                                         @php
                                                             $estP = $estadosPlanilla["{$cDoc->id}_{$lap->id}"] ?? ['habilitada' => false, 'motivo' => 'Aún no disponible.'];
