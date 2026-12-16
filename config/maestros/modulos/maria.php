@@ -101,6 +101,27 @@ return [
             'materia_pendiente.gestionar',
         ],
     ],
+        'reparaciones' => [
+        'nombre' => 'Reparaciones y Áreas Pendientes',
+        'icono' => 'fas fa-redo-alt',
+        'ruta' => 'admin.reparaciones.index',
+        'grupo' => 'notas',
+        'permisos' => [
+            'reparaciones.ver',
+            'reparaciones.gestionar',
+        ],
+    ],
+
+    'promocion_anual' => [
+        'nombre' => 'Promoción Anual',
+        'icono' => 'fas fa-graduation-cap',
+        'ruta' => 'admin.promocion_anual.index',
+        'grupo' => 'notas',
+        'permisos' => [
+            'promocion_anual.ver',
+            'promocion_anual.gestionar',
+        ],
+    ],
 
     'control_docentes' => [
         'nombre' => 'Control de Docentes (Notas Pendientes)',

@@ -42,6 +42,20 @@ return [
             'active' => ['admin/materia_pendiente*'],
             'can' => 'materia_pendiente.ver',
         ],
+                [
+            'text' => 'Reparaciones',
+            'url' => 'admin/reparaciones',
+            'icon' => 'fas fa-fw fa-redo-alt',
+            'active' => ['admin/reparaciones*'],
+            'can' => 'reparaciones.ver',
+        ],
+        [
+            'text' => 'Promoción Anual',
+            'url' => 'admin/promocion_anual',
+            'icon' => 'fas fa-fw fa-graduation-cap',
+            'active' => ['admin/promocion_anual*'],
+            'can' => 'promocion_anual.ver',
+        ],
         [
             'text' => 'Alertas de Rendimiento',
             'url' => 'admin/alertas_rendimiento',

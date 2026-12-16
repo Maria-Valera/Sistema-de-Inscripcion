@@ -33,6 +33,11 @@
                 <a href="{{ route('admin.reportes_notas.demografica') }}" class="btn btn-outline-info">
                     <i class="fas fa-users me-1"></i> Estadística Demográfica
                 </a>
+                @can('reparaciones.ver')
+                    <a href="{{ route('admin.reparaciones.listado_pdf') }}" target="_blank" class="btn btn-outline-warning">
+                        <i class="fas fa-redo-alt me-1"></i> Listado Reparación y Pendientes (PDF)
+                    </a>
+                @endcan
                 @can('institucion.ver')
                     <a href="{{ route('admin.institucion.index') }}" class="btn btn-outline-secondary" title="Configurar nombre, dirección y teléfono del plantel para los boletines">
                         <i class="fas fa-phone-alt me-1"></i> Teléfono / Datos del Plantel

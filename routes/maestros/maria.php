@@ -3,6 +3,8 @@
 // Maestros de María Valera. Solo María edita este archivo.
 // Se carga dentro del grupo admin de routes/web.php: prefijo /admin, nombre admin.*,
 // auth, verified y forzar.cambio.password.
+use App\Http\Controllers\PromocionAnualController;
+use App\Http\Controllers\ReparacionController;
 use App\Http\Controllers\AlertaRendimientoController;
 use App\Http\Controllers\AsistenteAnioEscolarController;
 use App\Http\Controllers\CalendarioAcademicoController;
@@ -160,3 +162,22 @@ Route::middleware(['permission:reportes_notas.ver'])->prefix('reportes_notas')->
     Route::get('demografica', [ReporteInstitucionalController::class, 'demografica'])->name('demografica');
     Route::get('demografica/pdf', [ReporteInstitucionalController::class, 'demograficaPdf'])->name('demografica_pdf');
 });
+
+// ===== Reparaciones y Listado Oficial de Reparación y Áreas Pendientes =====
+Route::middleware(['permission:reparaciones.ver'])->prefix('reparaciones')->name('reparaciones.')->group(function () {
+    Route::get('/', [ReparacionController::class, 'index'])->name('index');
+    Route::get('listado-pdf', [ReparacionController::class, 'listadoPdf'])->name('listado_pdf');
+});
+
+Route::middleware(['permission:reparaciones.gestionar'])->prefix('reparaciones')->name('reparaciones.')->group(function () {
+    Route::post('convocar', [ReparacionController::class, 'convocar'])->name('convocar');
+    Route::post('guardar', [ReparacionController::class, 'guardar'])->name('guardar');
+    Route::delete('{reparacion}', [ReparacionController::class, 'destroy'])->name('destroy');
+});
+
+// ===== Promoción Anual automática por tanda (Año y Sección) =====
+Route::get('promocion_anual', [PromocionAnualController::class, 'index'])
+    ->middleware('permission:promocion_anual.ver')->name('promocion_anual.index');
+
+Route::post('promocion_anual/procesar', [PromocionAnualController::class, 'procesar'])
+    ->middleware('permission:promocion_anual.gestionar')->name('promocion_anual.procesar');

@@ -63,3 +63,13 @@ Breadcrumbs::for('admin.reportes_notas.demografica', function (Trail $trail) {
     $trail->parent('admin.reportes_notas.index');
     $trail->push('Estadística Demográfica', route('admin.reportes_notas.demografica'));
 });
+
+Breadcrumbs::for('admin.reparaciones.index', function (Trail $trail) {
+    $trail->parent('home');
+    $trail->push('Reparaciones y Áreas Pendientes', route('admin.reparaciones.index'));
+});
+
+Breadcrumbs::for('admin.promocion_anual.index', function (Trail $trail) {
+    $trail->parent('home');
+    $trail->push('Promoción Anual', route('admin.promocion_anual.index'));
+});
