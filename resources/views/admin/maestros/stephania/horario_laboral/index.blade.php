@@ -7,13 +7,30 @@
     <link rel="stylesheet" href="{{ asset('css/pagination.css') }}">
     <link rel="stylesheet" href="{{ asset('css/design-system.css') }}?v={{ @filemtime(public_path('css/design-system.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/horario-pilot.css') }}?v={{ @filemtime(public_path('css/horario-pilot.css')) }}">
+    <style>
+        #personalTableCard .card-saas-tools {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+        #personalTableCard .card-saas-tools > .personal-action-btn {
+            order: 1;
+        }
+        #personalTableCard .card-saas-tools > .search-pill-saas {
+            order: 2;
+        }
+        #personalTableCard .card-saas-tools > .personal-filter-btn-wrap {
+            order: 3;
+        }
+    </style>
 @stop
 
 @section('content_header')
     <div class="content-header-modern hero-header-horario">
-        <div class="header-content">
-            <div class="header-title">
-                <div class="icon-wrapper">
+        <div class="header-content d-flex justify-content-between align-items-center flex-wrap flex-lg-nowrap gap-3">
+            <div class="header-title" style="min-width: 0; flex: 1 1 auto;">
+                <div class="icon-wrapper flex-shrink-0">
                     <i class="fas fa-user-clock"></i>
                 </div>
                 <div>
@@ -27,7 +44,7 @@
                 </div>
             </div>
             @can('horario_laboral.gestionar')
-                <div class="d-flex align-items-center flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2 flex-wrap flex-shrink-0">
                     <button type="button" class="btn-hero-white" data-bs-toggle="modal" data-bs-target="#modalGenerarHorarios" onclick="if(window.jQuery && !window.bootstrap) jQuery('#modalGenerarHorarios').modal('show');">
                         <i class="fas fa-magic"></i>
                         <span>Generar horarios del personal</span>
@@ -122,6 +139,7 @@
 
         {{-- Tabla de Personal --}}
         <x-ui.data-table
+            id="personalTableCard"
             title="Listado de Personal"
             :subtitle="$personales->total() . ' registros encontrados'"
             sync-count-id="personalTotalCount"
@@ -133,17 +151,19 @@
             results-wrapper-id="personalResultadosWrapper"
         >
             <x-slot:headerActions>
-                <x-ui.filter-bar target="personalFilterPanel" label="Filtrar" :active-count="$activeFiltersCount" />
                 @can('horario_laboral.gestionar')
-                    <button type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1" style="border-radius: 8px; font-weight: 600;" data-bs-toggle="modal" data-bs-target="#modalRegistrarPersonal" onclick="if(window.jQuery && !window.bootstrap) jQuery('#modalRegistrarPersonal').modal('show');">
+                    <button type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1 personal-action-btn" style="border-radius: 8px; font-weight: 600;" data-bs-toggle="modal" data-bs-target="#modalRegistrarPersonal" onclick="if(window.jQuery && !window.bootstrap) jQuery('#modalRegistrarPersonal').modal('show');">
                         <i class="fas fa-user-plus"></i>
                         <span>Registrar Personal</span>
                     </button>
                 @endcan
-                <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1" style="border-radius: 8px; font-weight: 600;" data-bs-toggle="modal" data-bs-target="#modalReportePdfLaboral" onclick="if(window.jQuery && !window.bootstrap) jQuery('#modalReportePdfLaboral').modal('show');">
+                <button type="button" class="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1 personal-action-btn" style="border-radius: 8px; font-weight: 600;" data-bs-toggle="modal" data-bs-target="#modalReportePdfLaboral" onclick="if(window.jQuery && !window.bootstrap) jQuery('#modalReportePdfLaboral').modal('show');">
                     <i class="fas fa-file-pdf"></i>
                     <span>Reporte PDF</span>
                 </button>
+                <span class="personal-filter-btn-wrap d-inline-flex">
+                    <x-ui.filter-bar target="personalFilterPanel" label="Filtrar" :active-count="$activeFiltersCount" />
+                </span>
             </x-slot:headerActions>
 
             <x-slot:thead>

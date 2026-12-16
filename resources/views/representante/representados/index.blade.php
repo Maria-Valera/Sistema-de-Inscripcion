@@ -10,31 +10,163 @@
         body, .content-wrapper, .wrapper {
             background-color: #F1F5F9 !important;
         }
-        .rep-card {
-            background: #FFFFFF;
-            border: 1px solid #E2E8F0;
-            border-radius: 14px;
-            box-shadow: 0 6px 14px -4px rgba(15, 23, 42, 0.08);
-            transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-            cursor: pointer;
-        }
-        .rep-card:hover {
-            transform: translateY(-3px);
-            border-color: #4A6FC1;
-            box-shadow: 0 14px 24px -6px rgba(74, 111, 193, 0.18);
-        }
         .rep-avatar {
-            width: 48px;
-            height: 48px;
-            border-radius: 12px;
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
             background: linear-gradient(135deg, #4A6FC1 0%, #3B5BA5 100%);
             color: #FFFFFF;
             font-weight: 700;
-            font-size: 1rem;
+            font-size: 0.88rem;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
+        }
+        .card-modern {
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 14px;
+            box-shadow: 0 6px 14px -4px rgba(15, 23, 42, 0.06);
+            overflow: hidden;
+        }
+        .rep-table thead th {
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: #475569;
+            font-weight: 700;
+            border-top: none;
+            border-bottom: 1px solid #E2E8F0;
+            padding: 0.85rem 1rem;
+            white-space: nowrap;
+        }
+        .rep-table tbody td {
+            padding: 0.85rem 1rem;
+            vertical-align: middle;
+            border-color: #F1F5F9;
+        }
+        .rep-table tbody tr {
+            transition: background-color 0.15s ease;
+        }
+        .rep-table tbody tr:hover {
+            background-color: #F8FAFC;
+        }
+        /* Rejilla de horario estilo "Ver Horario" */
+        .rep-horario-wrapper {
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 14px;
+            box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.05);
+            overflow-x: auto;
+            overflow-y: visible;
+            width: 100%;
+        }
+        .rep-horario-matrix {
+            width: 100%;
+            table-layout: fixed;
+            border-collapse: collapse;
+            border: none;
+            min-width: 720px;
+        }
+        .rep-horario-matrix thead th {
+            background: #F8FAFC;
+            color: #475569;
+            font-weight: 600;
+            font-size: 0.82rem;
+            text-align: center;
+            padding: 0.75rem 0.5rem;
+            border: none;
+            border-bottom: 1px solid #E2E8F0;
+        }
+        .rep-horario-matrix thead th.time-header {
+            border-right: 1px solid #E2E8F0;
+            text-align: right;
+            padding: 0.75rem 0.85rem 0.75rem 0.25rem;
+            width: 120px;
+        }
+        .rep-horario-matrix tbody td.time-cell {
+            background: #F8FAFC;
+            color: #475569;
+            font-size: 0.74rem;
+            text-align: right;
+            vertical-align: top;
+            padding: 0.6rem 0.85rem 0.6rem 0.25rem;
+            border: none;
+            border-right: 1px solid #E2E8F0;
+            border-bottom: 1px solid #F1F5F9;
+            line-height: 1.35;
+        }
+        .rep-horario-matrix tbody td.time-cell strong {
+            color: #1E293B;
+            font-weight: 600;
+            display: block;
+            margin-bottom: 2px;
+        }
+        .rep-horario-matrix tbody td.time-cell small {
+            color: #64748B;
+            font-size: 0.71rem;
+            white-space: nowrap;
+        }
+        .rep-horario-matrix tbody td.drop-zone {
+            background: #FFFFFF;
+            border: none;
+            border-bottom: 1px solid #F1F5F9;
+            border-right: 1px solid #F8FAFC;
+            padding: 6px;
+            min-height: 68px;
+            vertical-align: top;
+        }
+        .rep-horario-matrix tbody td.celda-doble-span {
+            height: 1px;
+        }
+        .rep-horario-matrix tbody tr:last-child td {
+            border-bottom: none;
+        }
+        .rep-event-card {
+            border-radius: 8px;
+            padding: 7px 9px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            word-wrap: break-word;
+        }
+        .rep-event-card:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(15, 23, 42, 0.09);
+        }
+        .rep-event-card.is-doble {
+            height: 100%;
+            min-height: 110px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .rep-event-materia {
+            font-weight: 700;
+            font-size: 0.76rem;
+            line-height: 1.25;
+            margin-bottom: 3px;
+        }
+        .rep-event-meta {
+            font-size: 0.7rem;
+            line-height: 1.25;
+            opacity: 0.88;
+        }
+        .rep-event-card.card-pastel-blue { background-color: #EEF2FF; color: #312E81; border: 1px solid #C7D2FE; }
+        .rep-event-card.card-pastel-purple { background-color: #F5F3FF; color: #4C1D95; border: 1px solid #DDD6FE; }
+        .rep-event-card.card-pastel-green { background-color: #ECFDF5; color: #064E3B; border: 1px solid #A7F3D0; }
+        .rep-event-card.card-pastel-orange { background-color: #FFF7ED; color: #7C2D12; border: 1px solid #FED7AA; }
+        .rep-event-card.card-pastel-pink { background-color: #FDF2F8; color: #831843; border: 1px solid #FBCFE8; }
+        .rep-event-card.card-pastel-teal { background-color: #F0FDFA; color: #134E4A; border: 1px solid #99F6E4; }
+        .rep-event-card.card-reservado { background-color: #F8FAFC; color: #334155; border: 1px solid #CBD5E1; }
+        .rep-horario-receso-row td {
+            background-color: #FFFBEB !important;
+            color: #B45309;
+            font-weight: 700;
+            font-size: 0.74rem;
+            letter-spacing: 0.04em;
+            border-top: 1px solid #FDE68A !important;
+            border-bottom: 1px solid #FDE68A !important;
         }
         .rep-modal-avatar {
             width: 58px;
@@ -122,7 +254,7 @@
                 </div>
                 <div>
                     <h1 class="title-main">Mis Representados</h1>
-                    <p class="title-subtitle">Seleccione la tarjeta de un estudiante para consultar su ficha completa y descargar su plantilla o horario</p>
+                    <p class="title-subtitle">Seleccione un estudiante para consultar su ficha completa y descargar su plantilla o horario</p>
                 </div>
             </div>
             <div class="d-flex align-items-center flex-wrap gap-2">
@@ -146,48 +278,94 @@
                 <p class="text-muted mb-0">Cuando sus representados estén registrados en el sistema aparecerán en esta sección.</p>
             </div>
         @else
-            <div class="row">
-                @foreach($representados as $rep)
-                    <div class="col-12 col-md-6 col-lg-4 mb-4">
-                        <div class="rep-card h-100 p-4 d-flex flex-column"
-                             data-toggle="modal"
-                             data-target="#modalRepresentado{{ $rep['id'] }}">
-                            <div class="d-flex align-items-center justify-content-between mb-3" style="gap: 0.75rem;">
-                                <div class="d-flex align-items-center" style="gap: 0.8rem; min-width: 0;">
-                                    <div class="rep-avatar">
-                                        {{ $rep['iniciales'] }}
-                                    </div>
-                                    <div style="min-width: 0;">
-                                        <div class="fw-bold text-truncate" style="font-size: 1rem; color: #1E293B;" title="{{ $rep['nombre'] }}">
-                                            {{ $rep['nombre'] }}
-                                        </div>
-                                        <div class="small" style="color: #64748B;">
-                                            <i class="far fa-id-card mr-1"></i>{{ $rep['cedula'] }}
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="d-flex flex-wrap mb-3" style="gap: 0.4rem;">
-                                <span class="badge" style="background-color: {{ $rep['activa'] ? '#4A6FC1' : '#FEE2E2' }}; color: {{ $rep['activa'] ? '#FFFFFF' : '#991B1B' }}; border-radius: 999px; padding: 0.32rem 0.65rem; font-weight: 600;">
-                                    {{ $rep['nivel'] }}
-                                </span>
-                                <span class="badge" style="background-color: #F1F5F9; color: #1E293B; border: 1px solid #E2E8F0; border-radius: 999px; padding: 0.32rem 0.65rem; font-weight: 600;">
-                                    {{ $rep['seccion'] }}
-                                </span>
-                            </div>
-
-                            <div class="mt-auto pt-2 border-top d-flex align-items-center justify-content-between" style="border-color: #F1F5F9 !important;">
-                                <span class="small" style="color: #64748B;">
-                                    <i class="fas fa-chalkboard-teacher mr-1"></i>Guía: {{ $rep['docente_guia'] }}
-                                </span>
-                                <span class="small fw-semibold" style="color: #4A6FC1;">
-                                    Ver detalle <i class="fas fa-chevron-right ml-1"></i>
-                                </span>
-                            </div>
+            <div class="card-modern">
+                <div class="px-4 py-3 bg-white d-flex align-items-center justify-content-between flex-wrap" style="border-bottom: 1px solid #E2E8F0; gap: 0.5rem;">
+                    <div class="d-flex align-items-center" style="gap: 0.75rem;">
+                        <span class="d-inline-flex align-items-center justify-content-center" style="width: 36px; height: 36px; border-radius: 10px; background: #EFF6FF; color: #4A6FC1;">
+                            <i class="fas fa-user-graduate"></i>
+                        </span>
+                        <div>
+                            <h2 class="fw-bold mb-0" style="font-size: 1rem; color: #1E293B;">Mis Representados</h2>
+                            <p class="mb-0 text-muted" style="font-size: 0.8rem;">
+                                {{ $representados->count() }} {{ $representados->count() === 1 ? 'estudiante' : 'estudiantes' }}
+                            </p>
                         </div>
                     </div>
-                @endforeach
+                    <span class="badge" style="background-color: #3B5BA5; color: #FFFFFF; border-radius: 999px; font-weight: 600; padding: 0.35rem 0.75rem;">
+                        {{ $representados->count() }} {{ $representados->count() === 1 ? 'estudiante' : 'estudiantes' }}
+                    </span>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 rep-table">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Estudiante</th>
+                                <th>Cédula</th>
+                                <th class="text-center">Grado / Año</th>
+                                <th class="text-center">Sección</th>
+                                <th class="text-center">Estado</th>
+                                <th>Docente Guía</th>
+                                <th class="text-right">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($representados as $rep)
+                                @php
+                                    $esSinGuia = empty($rep['docente_guia']) || $rep['docente_guia'] === 'Sin asignar';
+                                @endphp
+                                <tr>
+                                    <td>
+                                        <div class="d-flex align-items-center" style="gap: 0.75rem; min-width: 180px;">
+                                            <div class="rep-avatar">
+                                                {{ $rep['iniciales'] }}
+                                            </div>
+                                            <span class="fw-bold" style="color: #1E293B; font-size: 0.92rem;" title="{{ $rep['nombre'] }}">
+                                                {{ $rep['nombre'] }}
+                                            </span>
+                                        </div>
+                                    </td>
+                                    <td style="white-space: nowrap; color: #475569; font-size: 0.86rem;">
+                                        <i class="far fa-id-card mr-1 text-muted"></i>{{ $rep['cedula'] }}
+                                    </td>
+                                    <td class="text-center" style="white-space: nowrap;">
+                                        <span class="badge" style="background-color: {{ $rep['activa'] ? '#4A6FC1' : '#FEE2E2' }}; color: {{ $rep['activa'] ? '#FFFFFF' : '#991B1B' }}; border-radius: 999px; padding: 0.3rem 0.65rem; font-weight: 600;">
+                                            {{ $rep['nivel'] }}
+                                        </span>
+                                    </td>
+                                    <td class="text-center" style="white-space: nowrap;">
+                                        <span class="badge" style="background-color: #F1F5F9; color: {{ $rep['seccion'] === 'Sin sección' ? '#64748B' : '#1E293B' }}; border: 1px solid #E2E8F0; border-radius: 999px; padding: 0.3rem 0.65rem; font-weight: 600;">
+                                            {{ $rep['seccion'] }}
+                                        </span>
+                                    </td>
+                                    <td class="text-center" style="white-space: nowrap;">
+                                        @if($rep['activa'])
+                                            <span class="badge" style="background-color: #DCFCE7; color: #166534; border-radius: 999px; padding: 0.32rem 0.68rem; font-weight: 600;">
+                                                Activa
+                                            </span>
+                                        @else
+                                            <span class="badge" style="background-color: #FEE2E2; color: #991B1B; border-radius: 999px; padding: 0.32rem 0.68rem; font-weight: 600;">
+                                                Sin inscripción activa
+                                            </span>
+                                        @endif
+                                    </td>
+                                    <td style="font-size: 0.86rem; color: {{ $esSinGuia ? '#94A3B8' : '#334155' }};">
+                                        {{ $esSinGuia ? 'Sin asignar' : $rep['docente_guia'] }}
+                                    </td>
+                                    <td class="text-right" style="white-space: nowrap;">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary font-weight-bold"
+                                                style="border-radius: 8px;"
+                                                data-toggle="modal"
+                                                data-target="#modalRepresentado{{ $rep['id'] }}">
+                                            <i class="fas fa-eye mr-1"></i> Ver detalle
+                                        </button>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             {{-- Modales de Detalle por Representado --}}
@@ -310,67 +488,48 @@
                                     </div>
 
                                     {{-- Representante y Datos Adicionales --}}
-                                    <div class="col-12 col-md-5 mb-3 mb-md-0">
+                                    <div class="col-12 mb-3">
                                         <div class="detail-subcard">
                                             <h6 class="fw-bold mb-3" style="color: #1E293B;">Representante y Adicionales</h6>
-                                            <div class="detail-row">
-                                                <span class="detail-label">Representante</span>
-                                                <span class="detail-value">{{ $rep['representante_nombre'] }}</span>
-                                            </div>
-                                            <div class="detail-row">
-                                                <span class="detail-label">Teléfono</span>
-                                                <span class="detail-value">{{ $rep['representante_telefono'] }}</span>
-                                            </div>
-                                            <div class="detail-row">
-                                                <span class="detail-label">Correo</span>
-                                                <span class="detail-value">{{ $rep['representante_email'] }}</span>
-                                            </div>
-                                            <div class="detail-row">
-                                                <span class="detail-label">Lateralidad</span>
-                                                <span class="detail-value">{{ $rep['lateralidad'] }}</span>
-                                            </div>
-                                            <div class="detail-row">
-                                                <span class="detail-label">Etnia indígena</span>
-                                                <span class="detail-value">{{ $rep['etnia'] }}</span>
+                                            <div class="row">
+                                                <div class="col-12 col-md-6">
+                                                    <div class="detail-row">
+                                                        <span class="detail-label">Representante</span>
+                                                        <span class="detail-value">{{ $rep['representante_nombre'] }}</span>
+                                                    </div>
+                                                    <div class="detail-row">
+                                                        <span class="detail-label">Teléfono</span>
+                                                        <span class="detail-value">{{ $rep['representante_telefono'] }}</span>
+                                                    </div>
+                                                    <div class="detail-row">
+                                                        <span class="detail-label">Correo</span>
+                                                        <span class="detail-value">{{ $rep['representante_email'] }}</span>
+                                                    </div>
+                                                </div>
+                                                <div class="col-12 col-md-6">
+                                                    <div class="detail-row">
+                                                        <span class="detail-label">Lateralidad</span>
+                                                        <span class="detail-value">{{ $rep['lateralidad'] }}</span>
+                                                    </div>
+                                                    <div class="detail-row">
+                                                        <span class="detail-label">Etnia indígena</span>
+                                                        <span class="detail-value">{{ $rep['etnia'] }}</span>
+                                                    </div>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
 
-                                    {{-- Vista rápida del Horario --}}
-                                    <div class="col-12 col-md-7">
+                                    {{-- Vista rápida del Horario (Rejilla semanal) --}}
+                                    <div class="col-12">
                                         <div class="detail-subcard">
-                                            <div class="d-flex align-items-center justify-content-between mb-3">
+                                            <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap" style="gap: 0.5rem;">
                                                 <h6 class="fw-bold mb-0" style="color: #1E293B;">Horario de Clases</h6>
-                                                <span class="small" style="color: #64748B;">{{ count($rep['horario_items']) }} bloques asignados</span>
+                                                <span class="badge" style="background-color: #EFF6FF; color: #4A6FC1; border: 1px solid #DBEAFE; border-radius: 999px; font-weight: 600; padding: 0.3rem 0.7rem;">
+                                                    {{ count($rep['horario_items']) }} bloques asignados
+                                                </span>
                                             </div>
-                                            @if(empty($rep['horario_items']))
-                                                <div class="text-center py-4" style="background: #F8FAFC; border-radius: 8px; border: 1px dashed #CBD5E1;">
-                                                    <p class="small mb-0" style="color: #64748B;">Aún no hay bloques de horario publicados para la sección de este estudiante.</p>
-                                                </div>
-                                            @else
-                                                <div class="table-responsive" style="max-height: 210px;">
-                                                    <table class="table table-sm table-hover mb-0" style="font-size: 0.8rem;">
-                                                        <thead style="background: #F8FAFC; color: #64748B;">
-                                                            <tr>
-                                                                <th>Día</th>
-                                                                <th>Hora</th>
-                                                                <th>Área / Grupo</th>
-                                                                <th>Docente</th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody>
-                                                            @foreach($rep['horario_items'] as $h)
-                                                                <tr>
-                                                                    <td class="fw-semibold" style="color: #1E293B;">{{ $h['dia'] }}</td>
-                                                                    <td style="color: #64748B;">{{ $h['hora'] }}</td>
-                                                                    <td class="fw-semibold" style="color: #4A6FC1;">{{ $h['materia'] }}</td>
-                                                                    <td style="color: #1E293B;">{{ $h['docente'] }}</td>
-                                                                </tr>
-                                                            @endforeach
-                                                        </tbody>
-                                                    </table>
-                                                </div>
-                                            @endif
+                                            @include('representante.representados._horario_grid', ['rep' => $rep])
                                         </div>
                                     </div>
                                 </div>

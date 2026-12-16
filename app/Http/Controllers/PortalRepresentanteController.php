@@ -315,6 +315,11 @@ class PortalRepresentanteController extends Controller
                 'representante_telefono' => $repTelefono,
                 'representante_email' => $repEmail,
                 'horario_items' => $horario['items'],
+                'horario_bloques' => $horario['bloques'],
+                'horario_dias' => $horario['dias'],
+                'horario_matriz' => $horario['matriz'],
+                'horario_recesos' => $horario['recesos'],
+                'horario_reservados' => $horario['reservados'],
             ];
         });
 
@@ -418,6 +423,7 @@ class PortalRepresentanteController extends Controller
         ];
 
         $bloques = [];
+        $recesos = [];
         $configService = app(\App\Services\ConfiguracionHorarioService::class);
         $config = $configService->actual();
         if ($config) {
@@ -428,13 +434,39 @@ class PortalRepresentanteController extends Controller
                     'fin' => $info['fin'],
                 ];
             })->values()->all();
+
+            foreach (($config->recesos ?? []) as $receso) {
+                $despuesDe = (int) ($receso['despues_de_bloque'] ?? 0);
+                $duracion = (int) ($receso['duracion_min'] ?? 0);
+                if ($despuesDe > 0 && $duracion > 0) {
+                    $recesos[$despuesDe] = $duracion;
+                }
+            }
+        }
+
+        $reservados = [];
+        if ($anioActivo) {
+            $bloquesReservados = \App\Models\BloqueReservado::where('anio_escolar_id', $anioActivo->id)->get();
+            foreach ($bloquesReservados as $res) {
+                $diaVal = $res->dia instanceof \App\Enums\Dia ? $res->dia->value : (int) $res->dia;
+                $reservados[(int) $res->bloque][$diaVal] = $res->tipo === 'acto_civico'
+                    ? 'Acto Cívico'
+                    : ($res->tipo === 'orientacion' ? 'Orientación' : 'Reservado');
+            }
         }
 
         $matriz = [];
         $items = [];
 
         if (!$inscripcion || !$inscripcion->seccion_id || !$anioActivo) {
-            return ['bloques' => $bloques, 'dias' => $dias, 'matriz' => $matriz, 'items' => $items];
+            return [
+                'bloques' => $bloques,
+                'dias' => $dias,
+                'matriz' => $matriz,
+                'recesos' => $recesos,
+                'reservados' => $reservados,
+                'items' => $items,
+            ];
         }
 
         $asignaciones = \App\Models\HorarioAsignacion::where('anio_escolar_id', $anioActivo->id)
@@ -481,6 +513,8 @@ class PortalRepresentanteController extends Controller
             'bloques' => $bloques,
             'dias' => $dias,
             'matriz' => $matriz,
+            'recesos' => $recesos,
+            'reservados' => $reservados,
             'items' => $items,
         ];
     }
