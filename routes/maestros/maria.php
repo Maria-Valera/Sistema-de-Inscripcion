@@ -17,6 +17,7 @@ use App\Http\Controllers\TituloSerialController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\ControlDocentesController;
 use App\Http\Controllers\ReporteAplazadosController;
+use App\Http\Controllers\ReporteInstitucionalController;
 
 // ===== M1 y M2: Calendario académico y sus eventos =====
 // Sin verificar.anio.escolar: se puede cargar el calendario de un año que todavía no esté activo.
@@ -155,4 +156,7 @@ Route::middleware(['permission:reportes_notas.ver'])->prefix('reportes_notas')->
     Route::get('estadistica/pdf', [ReporteNotasController::class, 'estadisticaPdf'])->name('estadistica_pdf');
     Route::get('aplazados', [ReporteAplazadosController::class, 'index'])->name('aplazados');
     Route::get('aplazados/pdf', [ReporteAplazadosController::class, 'pdf'])->name('aplazados_pdf');
+    Route::get('constancia-estudio/{inscripcion}', [ReporteInstitucionalController::class, 'constanciaEstudio'])->name('constancia_estudio');
+    Route::get('demografica', [ReporteInstitucionalController::class, 'demografica'])->name('demografica');
+    Route::get('demografica/pdf', [ReporteInstitucionalController::class, 'demograficaPdf'])->name('demografica_pdf');
 });

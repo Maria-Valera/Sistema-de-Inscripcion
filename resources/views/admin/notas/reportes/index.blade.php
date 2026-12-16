@@ -30,6 +30,9 @@
                 <a href="{{ route('admin.reportes_notas.aplazados') }}" class="btn btn-outline-danger">
                     <i class="fas fa-user-times me-1"></i> Reporte de Aplazados
                 </a>
+                <a href="{{ route('admin.reportes_notas.demografica') }}" class="btn btn-outline-info">
+                    <i class="fas fa-users me-1"></i> Estadística Demográfica
+                </a>
                 @can('institucion.ver')
                     <a href="{{ route('admin.institucion.index') }}" class="btn btn-outline-secondary" title="Configurar nombre, dirección y teléfono del plantel para los boletines">
                         <i class="fas fa-phone-alt me-1"></i> Teléfono / Datos del Plantel
@@ -114,7 +117,7 @@
                                     <th style="text-align: center; width: 65px">N°</th>
                                     <th>Cédula</th>
                                     <th>Apellidos y Nombres</th>
-                                    <th style="text-align: center; width: 220px">Boletín Individual</th>
+                                    <th style="text-align: center; width: 340px">Documentos Individuales (PDF)</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -129,10 +132,16 @@
                                         <td>{{ $ced }}</td>
                                         <td><strong>{{ $nom }}</strong></td>
                                         <td style="text-align: center">
-                                            <a href="{{ route('admin.reportes_notas.boletin_individual', ['inscripcion' => $insc->id, 'lapso' => $hastaLapso]) }}"
-                                                target="_blank" class="btn btn-sm btn-outline-primary">
-                                                <i class="fas fa-file-pdf me-1"></i> Descargar Boletín (Lapso {{ $hastaLapso }})
-                                            </a>
+                                            <div class="d-flex justify-content-center gap-1 flex-wrap">
+                                                <a href="{{ route('admin.reportes_notas.boletin_individual', ['inscripcion' => $insc->id, 'lapso' => $hastaLapso]) }}"
+                                                    target="_blank" class="btn btn-sm btn-outline-primary">
+                                                    <i class="fas fa-file-pdf me-1"></i> Boletín (L{{ $hastaLapso }})
+                                                </a>
+                                                <a href="{{ route('admin.reportes_notas.constancia_estudio', $insc) }}"
+                                                    target="_blank" class="btn btn-sm btn-outline-success">
+                                                    <i class="fas fa-file-alt me-1"></i> Constancia
+                                                </a>
+                                            </div>
                                         </td>
                                     </tr>
                                 @empty

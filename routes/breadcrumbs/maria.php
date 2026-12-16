@@ -58,3 +58,8 @@ Breadcrumbs::for('admin.reportes_notas.aplazados', function (Trail $trail) {
     $trail->parent('admin.reportes_notas.index');
     $trail->push('Reporte de Estudiantes Aplazados', route('admin.reportes_notas.aplazados'));
 });
+
+Breadcrumbs::for('admin.reportes_notas.demografica', function (Trail $trail) {
+    $trail->parent('admin.reportes_notas.index');
+    $trail->push('Estadística Demográfica', route('admin.reportes_notas.demografica'));
+});
