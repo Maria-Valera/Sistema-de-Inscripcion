@@ -4,12 +4,15 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Grado;
+use App\Models\GradoSeccion;
 use App\Models\AreaFormacion;
 use App\Models\Seccion;
 use App\Models\Docente;
 use App\Models\HorarioAsignacion;
 use App\Models\Aula;
+use App\Models\Institucion;
 use App\Support\AnioEscolarSeleccionado;
+use Barryvdh\DomPDF\Facade\Pdf;
 use App\Models\ConfiguracionHorario;
 use App\Models\BloqueReservado;
 use App\Models\CargaAcademica;
@@ -17,6 +20,7 @@ use App\Enums\Dia;
 use App\Services\ValidadorHorarioService;
 use App\Services\ConfiguracionHorarioService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class HorarioController extends Controller
 {
@@ -285,7 +289,33 @@ class HorarioController extends Controller
             ->orderBy('numero_grado', 'asc')
             ->get();
 
+        $pensumVigenteId = \App\Models\Pensum::whereNull('anio_fin')
+            ->where('status', true)
+            ->orderByDesc('anio_inicio')
+            ->value('id');
+
+        $anioEscolarActivo = AnioEscolarSeleccionado::modelo();
+
+        $areasConHorarioIds = $anioEscolarActivo
+            ? CargaAcademica::whereHas('calendarioAcademico', fn ($cal) => $cal->where('anio_escolar_id', $anioEscolarActivo->id))
+                ->whereHas('horarioAsignaciones')
+                ->pluck('area_formacion_id')
+                ->filter()
+                ->unique()
+                ->values()
+            : collect();
+
         $areasFormacion = AreaFormacion::where('status', true)
+            ->when($pensumVigenteId || $areasConHorarioIds->isNotEmpty(), function ($q) use ($pensumVigenteId, $areasConHorarioIds) {
+                $q->where(function ($sub) use ($pensumVigenteId, $areasConHorarioIds) {
+                    if ($pensumVigenteId) {
+                        $sub->whereHas('grados', fn ($g) => $g->where('grado_area_formacions.pensum_id', $pensumVigenteId)->where('grado_area_formacions.status', true));
+                    }
+                    if ($areasConHorarioIds->isNotEmpty()) {
+                        $sub->orWhereIn('id', $areasConHorarioIds);
+                    }
+                });
+            })
             ->orderBy('nombre_area_formacion', 'asc')
             ->get();
 
@@ -293,8 +323,6 @@ class HorarioController extends Controller
             ->orderBy('nombre', 'asc')
             ->get()
             ->unique('nombre');
-
-        $anioEscolarActivo = AnioEscolarSeleccionado::modelo();
 
         $config = $this->configuracionHorarioService->actual();
         $numeroBloques = $config->numero_bloques;
@@ -320,9 +348,13 @@ class HorarioController extends Controller
             // representativo: se filtra por el NOMBRE de la sección para abarcar todos los grados.
             if ($request->filled('seccion_id')) {
                 $nombreSeccion = Seccion::whereKey($request->seccion_id)->value('nombre');
-                $query->whereHas('cargaAcademica.gradoSeccion.seccion', function($q) use ($nombreSeccion) {
-                    $q->where('nombre', $nombreSeccion);
-                });
+                if ($nombreSeccion !== null) {
+                    $query->whereHas('cargaAcademica.gradoSeccion.seccion', function($q) use ($nombreSeccion) {
+                        $q->where('nombre', $nombreSeccion);
+                    });
+                } else {
+                    $query->whereRaw('1 = 0');
+                }
             }
 
             // El filtro de área solo decide QUÉ secciones mostrar; el conteo y las áreas
@@ -338,9 +370,13 @@ class HorarioController extends Controller
                     ->filter()
                     ->unique();
 
-                $query->whereHas('cargaAcademica.gradoSeccion', function($q) use ($seccionesConArea) {
-                    $q->whereIn('seccion_id', $seccionesConArea);
-                });
+                if ($seccionesConArea->isEmpty()) {
+                    $query->whereRaw('1 = 0');
+                } else {
+                    $query->whereHas('cargaAcademica.gradoSeccion', function($q) use ($seccionesConArea) {
+                        $q->whereIn('seccion_id', $seccionesConArea);
+                    });
+                }
             }
 
             $asignaciones = $query->get();
@@ -369,11 +405,12 @@ class HorarioController extends Controller
             })->values();
 
             if ($request->filled('buscar')) {
-                $termino = mb_strtolower(trim($request->buscar));
+                $termino = Str::ascii(mb_strtolower(trim($request->buscar)));
                 $horariosAsignados = $horariosAsignados->filter(function ($item) use ($termino) {
-                    $gradoTexto = mb_strtolower(($item['grado'] ?? '') . '° año');
-                    $seccionTexto = mb_strtolower('sección ' . ($item['seccion'] ?? ''));
-                    $areasTexto = mb_strtolower($item['areas'] ?? '');
+                    $gradoNum = (string) ($item['grado'] ?? '');
+                    $gradoTexto = Str::ascii(mb_strtolower("{$gradoNum} año {$gradoNum}° año"));
+                    $seccionTexto = Str::ascii(mb_strtolower('seccion ' . ($item['seccion'] ?? '')));
+                    $areasTexto = Str::ascii(mb_strtolower($item['areas'] ?? ''));
 
                     return str_contains($gradoTexto, $termino)
                         || str_contains($seccionTexto, $termino)
@@ -416,14 +453,40 @@ class HorarioController extends Controller
             ];
         }
 
+        $horariosExistentes = [];
+        if ($anioEscolarActivo) {
+            $paresExistentes = HorarioAsignacion::where('anio_escolar_id', $anioEscolarActivo->id)
+                ->with('cargaAcademica.gradoSeccion')
+                ->get();
+            foreach ($paresExistentes as $asig) {
+                $gId = $asig->cargaAcademica?->gradoSeccion?->grado_id;
+                $aId = $asig->cargaAcademica?->area_formacion_id;
+                if ($gId) {
+                    $horariosExistentes[$gId] = $horariosExistentes[$gId] ?? [];
+                    if ($aId && !in_array((int) $aId, $horariosExistentes[$gId], true)) {
+                        $horariosExistentes[$gId][] = (int) $aId;
+                    }
+                }
+            }
+        }
+
+        $gradosSecciones = GradoSeccion::with(['grado', 'seccion'])
+            ->whereHas('grado', fn($q) => $q->where('status', true))
+            ->whereHas('seccion', fn($q) => $q->where('status', true))
+            ->get()
+            ->sortBy(fn($gs) => sprintf('%02d-%s', (int) ($gs->grado?->numero_grado ?? 0), $gs->seccion?->nombre ?? ''))
+            ->values();
+
         return view('admin.horario.index', compact(
             'grados',
+            'gradosSecciones',
             'areasFormacion',
             'secciones',
             'bloquesHorarios',
             'horariosPaginados',
             'hayErroresCriticos',
-            'erroresCriticos'
+            'erroresCriticos',
+            'horariosExistentes'
         ));
     }
 
@@ -458,11 +521,21 @@ class HorarioController extends Controller
                 ->with('warning', 'No puedes crear horarios en un año escolar anterior (solo lectura).');
         }
 
-        // Detectar modo de edición y parámetros seleccionados desde el modal
-        $modoEdicion = $request->has('modo_edicion') && $request->modo_edicion === 'true';
+        // Detectar modo de edición y parámetros seleccionados desde el modal o selector de edición
+        $modoEdicion = filter_var($request->input('modo_edicion', false), FILTER_VALIDATE_BOOLEAN);
+        $gradoSeccionId = $request->input('grado_seccion_id');
         $editGradoId = $request->input('grado_id');
         $editSeccionId = $request->input('seccion_id');
-        $nivelId = $request->input('nivel_id', $request->input('grado_id'));
+
+        if ($gradoSeccionId) {
+            $gradoSeccionSeleccionada = GradoSeccion::find($gradoSeccionId);
+            if ($gradoSeccionSeleccionada) {
+                $editGradoId = $editGradoId ?? $gradoSeccionSeleccionada->grado_id;
+                $editSeccionId = $editSeccionId ?? $gradoSeccionSeleccionada->seccion_id;
+            }
+        }
+
+        $nivelId = $request->input('nivel_id', $editGradoId);
         $areaId = $request->input('area_id', $request->input('area_formacion_id'));
         if ($areaId === 'todas' || $areaId === '') {
             $areaId = null;
@@ -479,6 +552,19 @@ class HorarioController extends Controller
         if (!$modoEdicion && !$nivelSeleccionado) {
             return redirect()->route('admin.horario.index')
                 ->with('warning', 'El Nivel Académico seleccionado no es válido.');
+        }
+
+        if (!$modoEdicion && $nivelSeleccionado) {
+            $yaExisteHorario = HorarioAsignacion::where('anio_escolar_id', $anioEscolarActivo->id)
+                ->whereHas('cargaAcademica.gradoSeccion', fn($q) => $q->where('grado_id', $nivelSeleccionado->id))
+                ->when($areaSeleccionada, fn($q) => $q->whereHas('cargaAcademica', fn($cq) => $cq->where('area_formacion_id', $areaSeleccionada->id)))
+                ->exists();
+
+            if ($yaExisteHorario) {
+                $areaTexto = $areaSeleccionada ? $areaSeleccionada->nombre_area_formacion : 'todas las áreas';
+                return redirect()->route('admin.horario.index')
+                    ->with('warning', "Ya existe un horario creado para {$nivelSeleccionado->numero_grado}° año ({$areaTexto}). Si deseas modificarlo, usa la opción Editar.");
+            }
         }
 
         // 1. Verificar si existe configuración de horario institucional
@@ -500,14 +586,26 @@ class HorarioController extends Controller
             ->orderBy('numero_grado', 'asc')
             ->get();
 
+        $areaIdsConCarga = CargaAcademica::where('activa', true)
+            ->whereNotNull('area_formacion_id')
+            ->whereHas('calendarioAcademico', fn($c) => $c->where('anio_escolar_id', $anioEscolarActivo->id))
+            ->when($nivelSeleccionado, fn($q) => $q->whereHas('gradoSeccion', fn($g) => $g->where('grado_id', $nivelSeleccionado->id)))
+            ->distinct()
+            ->pluck('area_formacion_id');
+
         $areasFormacion = AreaFormacion::where('status', true)
+            ->whereIn('id', $areaIdsConCarga)
             ->orderBy('nombre_area_formacion', 'asc')
             ->get();
 
         $secciones = Seccion::where('status', true)
+            ->when($nivelSeleccionado, fn($q) => $q->where('grado_id', $nivelSeleccionado->id))
             ->orderBy('nombre', 'asc')
-            ->get()
-            ->unique('nombre');
+            ->get();
+
+        if (!$nivelSeleccionado) {
+            $secciones = $secciones->unique('nombre');
+        }
 
         $todasLasSecciones = Seccion::where('status', true)
             ->orderBy('nombre', 'asc')
@@ -525,6 +623,7 @@ class HorarioController extends Controller
             ->where('a.status', true)
             ->whereRaw('LOWER(TRIM(a.tipo_aula)) = ?', [mb_strtolower(Aula::TIPO_REGULAR)])
             ->where('s.status', true)
+            ->when($nivelSeleccionado, fn($q) => $q->where('s.grado_id', $nivelSeleccionado->id))
             ->select('a.*', 's.id as seccion_id', 's.nombre as seccion_nombre')
             ->get()
             ->map(function($aula) {
@@ -544,6 +643,7 @@ class HorarioController extends Controller
         $docentesCollection = Docente::with([
                 'persona',
                 'cargasAcademicas' => fn($q) => $q
+                    ->where('activa', true)
                     ->whereHas('calendarioAcademico', fn($cal) => $cal->where('anio_escolar_id', $anioId))
                     ->with(['areaFormacion', 'gradoSeccion.seccion']),
             ])
@@ -606,11 +706,20 @@ class HorarioController extends Controller
                     return $sec ? [
                         'id' => $sec->id,
                         'nombre' => $sec->nombre,
+                        'grado_id' => $sec->grado_id,
                     ] : null;
                 })->filter()->unique('id')->values()->all();
+                $areaIdsDocente = $cargas->pluck('area_formacion_id')->filter()->unique()->values()->all();
+                $cargasPares = $cargas->map(fn($c) => [
+                    'grado_id' => $c->gradoSeccion?->grado_id,
+                    'seccion_id' => $c->gradoSeccion?->seccion_id,
+                    'area_id' => $c->area_formacion_id,
+                ])->values()->all();
             } else {
                 $areas = $areasHistoricasPorDocente->get($docente->id, []);
                 $secciones = $seccionesHistoricasPorDocente->get($docente->id, []);
+                $areaIdsDocente = [];
+                $cargasPares = [];
             }
 
             $rawNombre = preg_replace('/\s+/', ' ', trim($docente->nombre_completo));
@@ -626,6 +735,8 @@ class HorarioController extends Controller
                 'nombre_completo' => $rawNombre,
                 'area' => !empty($areas) ? implode(', ', $areas) : 'Sin área asignada',
                 'areas' => $areas,
+                'area_ids' => $areaIdsDocente,
+                'cargas' => $cargasPares,
                 'secciones' => $secciones,
                 'horas_academicas' => (int) ($docente->horas_academicas ?? 0),
                 'cedula' => $docente->persona?->numero_documento,
@@ -637,6 +748,40 @@ class HorarioController extends Controller
         $diasCases = Dia::cases();
         $bloquesReservados = BloqueReservado::where('anio_escolar_id', $anioEscolarActivo->id)->get(['dia', 'bloque']);
 
+        $indisponibilidadesDocentes = \App\Models\DocenteIndisponibilidad::where('anio_escolar_id', $anioEscolarActivo->id)
+            ->where('estado', 'aprobada')
+            ->get()
+            ->groupBy('docente_id')
+            ->map(function ($items) {
+                $map = [];
+                foreach ($items as $item) {
+                    $diaVal = $item->dia instanceof Dia ? $item->dia->value : (int) $item->dia;
+                    $map[$diaVal . '_' . (int) $item->bloque] = [
+                        'tipo' => $item->tipo,
+                        'motivo' => $item->motivo ?: 'Restricción docente',
+                    ];
+                }
+                return $map;
+            });
+
+        $posicionesAreas = \App\Models\AreaFormacionPosicion::all()
+            ->groupBy('area_formacion_id')
+            ->map(function ($items) {
+                $map = [];
+                foreach ($items as $item) {
+                    $diaVal = $item->dia instanceof Dia ? $item->dia->value : (int) $item->dia;
+                    $key = $diaVal . '_' . (int) $item->bloque;
+                    // Priorizar regla específica de grado si existe, o general
+                    if (!isset($map[$key]) || $item->grado_id !== null) {
+                        $map[$key] = [
+                            'tipo' => $item->tipo,
+                            'grado_id' => $item->grado_id,
+                        ];
+                    }
+                }
+                return $map;
+            });
+
         return view('admin.horario.create', compact(
             'grados', 
             'areasFormacion', 
@@ -645,6 +790,7 @@ class HorarioController extends Controller
             'aulas', 
             'anioEscolarActivo',
             'modoEdicion',
+            'gradoSeccionId',
             'editGradoId',
             'editSeccionId',
             'nivelId',
@@ -653,11 +799,76 @@ class HorarioController extends Controller
             'areaSeleccionada',
             'configuracion',
             'numeroBloques',
+            'indisponibilidadesDocentes',
+            'posicionesAreas',
             'bloquesCalculados',
             'diasCases',
             'bloquesReservados',
             'todasLasSecciones'
         ));
+    }
+
+    // Endpoint AJAX: secciones activas de un grado (deduplicadas por nombre)
+    public function seccionesPorGrado(Request $request)
+    {
+        $gradoId = $request->input('grado_id');
+        if (!$gradoId) {
+            return response()->json([]);
+        }
+
+        $secciones = Seccion::where('grado_id', $gradoId)
+            ->where('status', true)
+            ->orderBy('id', 'asc')
+            ->get()
+            ->unique(fn($s) => mb_strtoupper(trim($s->nombre)))
+            ->sortBy('nombre')
+            ->values()
+            ->map(fn($s) => [
+                'id' => $s->id,
+                'nombre' => $s->nombre,
+            ]);
+
+        return response()->json($secciones);
+    }
+
+    // Endpoint AJAX: áreas con carga activa para una sección específica en el año activo
+    public function areasPorSeccion(Request $request)
+    {
+        $anioId = AnioEscolarSeleccionado::id();
+        $gradoSeccionId = $request->input('grado_seccion_id');
+        $gradoId = $request->input('grado_id');
+        $seccionId = $request->input('seccion_id');
+
+        if (!$anioId) {
+            return response()->json([]);
+        }
+
+        if (!$gradoSeccionId && $gradoId && $seccionId) {
+            $gradoSeccionId = GradoSeccion::where('grado_id', $gradoId)
+                ->where('seccion_id', $seccionId)
+                ->value('id');
+        }
+
+        if (!$gradoSeccionId) {
+            return response()->json([]);
+        }
+
+        $areas = CargaAcademica::with(['areaFormacion', 'docente.persona'])
+            ->where('activa', true)
+            ->where('grado_seccion_id', $gradoSeccionId)
+            ->whereNotNull('area_formacion_id')
+            ->whereHas('calendarioAcademico', fn($q) => $q->where('anio_escolar_id', $anioId))
+            ->get()
+            ->map(fn($c) => [
+                'id' => $c->area_formacion_id,
+                'nombre' => $c->areaFormacion?->nombre_area_formacion ?? 'Área sin nombre',
+                'docente' => $c->docente?->persona?->nombre_completo ?? 'Sin docente asignado',
+            ])
+            ->unique('id')
+            ->sortBy('nombre')
+            ->values();
+
+        return response()->json($areas);
     }
 
     //redirige a la vista de crear con modo edicion activado
@@ -726,5 +937,159 @@ class HorarioController extends Controller
             return redirect()->back()
                 ->with('error', 'Error al eliminar el horario: ' . $e->getMessage());
         }
+    }
+
+    public function pdfPorSeccion(Request $request)
+    {
+        $gradoId = $request->query('grado_id');
+        $seccionId = $request->query('seccion_id');
+        abort_if(!$gradoId || !$seccionId, 422, 'Debe indicar grado_id y seccion_id.');
+
+        $grado = Grado::findOrFail($gradoId);
+        $seccion = Seccion::findOrFail($seccionId);
+
+        $anioId = AnioEscolarSeleccionado::id()
+            ?? \App\Models\AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->value('id');
+        $anio = $anioId ? \App\Models\AnioEscolar::find($anioId) : null;
+        abort_if(!$anio, 404, 'No hay año escolar activo.');
+
+        $datos = $this->matrizEscolar($anio->id, [
+            'grado_id'   => $grado->id,
+            'seccion_id' => $seccion->id,
+        ]);
+
+        $titulo = "Horario Escolar – {$grado->numero_grado}° Año Sección {$seccion->nombre}";
+
+        $pdf = Pdf::loadView('admin.horario.pdf.horario_escolar', [
+            'modo'       => 'seccion',
+            'bloques'    => $datos['bloques'],
+            'dias'       => $datos['dias'],
+            'matriz'     => $datos['matriz'],
+            'encabezado' => [
+                'institucion' => Institucion::first(),
+                'anio'        => $anio,
+                'titulo'      => $titulo,
+                'subtitulo'   => "Año/Grado: {$grado->numero_grado}° | Sección: {$seccion->nombre}",
+            ],
+        ])->setPaper('letter', 'landscape');
+
+        return $pdf->download("horario-seccion-{$grado->numero_grado}-{$seccion->nombre}.pdf");
+    }
+
+    public function pdfPorDocente(Request $request)
+    {
+        $docenteId = $request->query('docente_id');
+        abort_if(!$docenteId, 422, 'Debe indicar docente_id.');
+
+        $docente = Docente::with('persona')->findOrFail($docenteId);
+
+        $anioId = AnioEscolarSeleccionado::id()
+            ?? \App\Models\AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->value('id');
+        $anio = $anioId ? \App\Models\AnioEscolar::find($anioId) : null;
+        abort_if(!$anio, 404, 'No hay año escolar activo.');
+
+        $datos = $this->matrizEscolar($anio->id, [
+            'docente_id' => $docente->id,
+        ]);
+
+        $nombreDocente = trim(($docente->persona?->primer_nombre ?? '') . ' ' . ($docente->persona?->primer_apellido ?? ''));
+        $nombreDocente = $nombreDocente !== '' ? $nombreDocente : "Docente #{$docente->id}";
+
+        $pdf = Pdf::loadView('admin.horario.pdf.horario_escolar', [
+            'modo'       => 'docente',
+            'bloques'    => $datos['bloques'],
+            'dias'       => $datos['dias'],
+            'matriz'     => $datos['matriz'],
+            'encabezado' => [
+                'institucion' => Institucion::first(),
+                'anio'        => $anio,
+                'titulo'      => "Horario Docente – {$nombreDocente}",
+                'subtitulo'   => $docente->persona?->cedula_formateada ? "Cédula: {$docente->persona->cedula_formateada}" : null,
+            ],
+        ])->setPaper('letter', 'landscape');
+
+        return $pdf->download("horario-docente-{$docente->id}.pdf");
+    }
+
+    public function pdfPorAula(Request $request)
+    {
+        $aulaId = $request->query('aula_id');
+        abort_if(!$aulaId, 422, 'Debe indicar aula_id.');
+
+        $aula = Aula::findOrFail($aulaId);
+
+        $anioId = AnioEscolarSeleccionado::id()
+            ?? \App\Models\AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->value('id');
+        $anio = $anioId ? \App\Models\AnioEscolar::find($anioId) : null;
+        abort_if(!$anio, 404, 'No hay año escolar activo.');
+
+        $datos = $this->matrizEscolar($anio->id, [
+            'aula_id' => $aula->id,
+        ]);
+
+        $pdf = Pdf::loadView('admin.horario.pdf.horario_escolar', [
+            'modo'       => 'aula',
+            'bloques'    => $datos['bloques'],
+            'dias'       => $datos['dias'],
+            'matriz'     => $datos['matriz'],
+            'encabezado' => [
+                'institucion' => Institucion::first(),
+                'anio'        => $anio,
+                'titulo'      => "Horario por Espacio Físico – {$aula->nombre_aula}",
+                'subtitulo'   => $aula->tipo ? "Tipo: {$aula->tipo}" : null,
+            ],
+        ])->setPaper('letter', 'landscape');
+
+        return $pdf->download("horario-aula-{$aula->id}.pdf");
+    }
+
+    private function matrizEscolar(int $anioId, array $filtros): array
+    {
+        $config = $this->configuracionHorarioService->actual();
+        $bloques = $config ? $this->configuracionHorarioService->bloques($config) : collect();
+
+        $dias = collect(Dia::cases())
+            ->filter(fn ($d) => $d->value >= 1 && $d->value <= 5)
+            ->values();
+
+        $query = HorarioAsignacion::where('anio_escolar_id', $anioId)
+            ->with([
+                'cargaAcademica.docente.persona.tipoDocumento',
+                'cargaAcademica.areaFormacion',
+                'cargaAcademica.grupoEstable',
+                'cargaAcademica.gradoSeccion.grado',
+                'cargaAcademica.gradoSeccion.seccion',
+                'aula',
+            ]);
+
+        if (!empty($filtros['grado_id']) && !empty($filtros['seccion_id'])) {
+            $query->whereHas('cargaAcademica.gradoSeccion', function ($q) use ($filtros) {
+                $q->where('grado_id', $filtros['grado_id'])
+                    ->where('seccion_id', $filtros['seccion_id']);
+            });
+        }
+
+        if (!empty($filtros['docente_id'])) {
+            $query->whereHas('cargaAcademica', function ($q) use ($filtros) {
+                $q->where('docente_id', $filtros['docente_id']);
+            });
+        }
+
+        if (!empty($filtros['aula_id'])) {
+            $query->where('aula_id', $filtros['aula_id']);
+        }
+
+        $asignaciones = $query->orderBy('dia')->orderBy('bloque')->get();
+
+        $matriz = [];
+        foreach ($asignaciones as $asig) {
+            $matriz[$asig->dia][$asig->bloque] = ($matriz[$asig->dia][$asig->bloque] ?? collect())->push($asig);
+        }
+
+        return [
+            'bloques' => $bloques,
+            'dias'    => $dias,
+            'matriz'  => $matriz,
+        ];
     }
 }

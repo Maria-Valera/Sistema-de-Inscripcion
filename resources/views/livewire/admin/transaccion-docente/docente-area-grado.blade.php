@@ -262,6 +262,13 @@
                                 {{ $message }}
                             </div>
                         @enderror
+
+                        @if ($this->avisoOrientacion)
+                            <div class="mt-2 p-2 rounded-3 small" style="background-color: #EFF6FF; border: 1px solid #BFDBFE; color: #1E40AF;">
+                                <i class="fas fa-info-circle me-1"></i>
+                                Los días de Orientación están configurados en: <strong>{{ $this->avisoOrientacion }}</strong>. El docente debe tener disponibilidad en esos bloques.
+                            </div>
+                        @endif
                     </div>
                     <div class="col-md-3">
                         <label for="grado_area_select" class="form-label-modern">

@@ -89,6 +89,23 @@ class Persona extends Model
         return $this->hasOne(Docente::class, 'persona_id', 'id');
     }
 
+    public function personal()
+    {
+        return $this->hasOne(Personal::class, 'persona_id', 'id');
+    }
+
+    public function horarioLaboral()
+    {
+        return $this->hasManyThrough(
+            HorarioLaboral::class,
+            Personal::class,
+            'persona_id',
+            'personal_id',
+            'id',
+            'id'
+        );
+    }
+
     public function representante()
     {
         return $this->hasOne(Representante::class, 'persona_id');
@@ -113,6 +130,23 @@ class Persona extends Model
     public function getEdadAttribute()
     {
         return $this->fecha_nacimiento ? $this->fecha_nacimiento->age : null;
+    }
+
+    public function getCedulaFormateadaAttribute(): string
+    {
+        $numDoc = trim((string) ($this->numero_documento ?? ''));
+        if ($numDoc === '') {
+            return 'S/D';
+        }
+
+        if (preg_match('/^[VEJPG]-/i', $numDoc)) {
+            return strtoupper(substr($numDoc, 0, 2)) . substr($numDoc, 2);
+        }
+
+        $tipoDoc = trim((string) ($this->tipoDocumento?->nombre ?? 'V'));
+        $prefijo = $tipoDoc !== '' ? strtoupper($tipoDoc) . '-' : '';
+
+        return $prefijo . $numDoc;
     }
 
     public function getTelefonoCompletoAttribute()

@@ -27,8 +27,19 @@ class CalendarioAcademicoController extends Controller
                 // Solo se crea calendario para el año activo, y solo si todavía no tiene uno.
         $anioActivo = $this->anioActivo();
         $puedeCrear = $anioActivo && ! $anioActivo->calendarioAcademico()->exists();
+        $baseFecha = $anioActivo?->inicio_anio_escolar && now()->lt($anioActivo->inicio_anio_escolar)
+            ? $anioActivo->inicio_anio_escolar->copy()
+            : now();
+        $defaultApertura = $baseFecha->format('Y-m-d');
+        $defaultCierre = $baseFecha->copy()->addDays(7)->format('Y-m-d');
 
-        return view('calendario_academico.index', compact('calendarios', 'anioActivo', 'puedeCrear'));
+        return view('calendario_academico.index', compact(
+            'calendarios',
+            'anioActivo',
+            'puedeCrear',
+            'defaultApertura',
+            'defaultCierre'
+        ));
     }
 
     /** El año escolar activo (o extendido): el único para el que se crea calendario. */
@@ -94,9 +105,38 @@ class CalendarioAcademicoController extends Controller
             'colorHex' => $dia->color?->hex(),
             'colorValue'      => $dia->color?->value,
             'aplica_personal'    => $dia->aplica_personal,      // <-- nuevo
-        'aplica_estudiantes' => $dia->aplica_estudiantes,   // <-- nuevo
+            'aplica_estudiantes' => $dia->aplica_estudiantes,   // <-- nuevo
+            'esSistema' => false,
         ])
         ->values();
+
+        // Inyectar hitos de sistema (solo lectura, con color temático por módulo)
+        $hitosSistema = [
+            'hito_apertura_disp' => ['fecha' => $calendarioAcademico->fecha_apertura_disponibilidad, 'titulo' => 'Inicio Disp. Docente', 'colorHex' => '#4A6FC1', 'colorValue' => 'azul'],
+            'hito_cierre_disp' => ['fecha' => $calendarioAcademico->fecha_cierre_disponibilidad, 'titulo' => 'Cierre Disp. Docente', 'colorHex' => '#4A6FC1', 'colorValue' => 'azul'],
+            'hito_apertura_oferta' => ['fecha' => $calendarioAcademico->fecha_apertura_oferta_grupos, 'titulo' => 'Inicio Oferta Grupos Estables', 'colorHex' => '#ffc107', 'colorValue' => 'amarillo'],
+            'hito_cierre_oferta' => ['fecha' => $calendarioAcademico->fecha_cierre_oferta_grupos, 'titulo' => 'Cierre Oferta Grupos Estables', 'colorHex' => '#ffc107', 'colorValue' => 'amarillo'],
+            'hito_apertura_insc' => ['fecha' => $calendarioAcademico->fecha_apertura_inscripcion_grupos, 'titulo' => 'Inicio Inscripción Grupos Estables', 'colorHex' => '#198754', 'colorValue' => 'verde'],
+            'hito_cierre_insc' => ['fecha' => $calendarioAcademico->fecha_cierre_inscripcion_grupos, 'titulo' => 'Cierre Inscripción Grupos Estables', 'colorHex' => '#198754', 'colorValue' => 'verde'],
+        ];
+
+        foreach ($hitosSistema as $hitoId => $hito) {
+            if ($hito['fecha']) {
+                $diasParaCalendario->push([
+                    'id' => $hitoId,
+                    'fecha' => $hito['fecha']->toDateString(),
+                    'texto' => $hito['titulo'],
+                    'categoria' => 'sistema',
+                    'categoriaLabel' => 'Hito del Sistema',
+                    'esEfemeride' => false,
+                    'colorHex' => $hito['colorHex'],
+                    'colorValue' => $hito['colorValue'],
+                    'aplica_personal' => true,
+                    'aplica_estudiantes' => false,
+                    'esSistema' => true,
+                ]);
+            }
+        }
 
                 // Lapsos del año: se pintan como una franja de color en el calendario.
         $lapsos = \App\Models\Lapso::where('anio_escolar_id', $calendarioAcademico->anio_escolar_id)
@@ -110,13 +150,20 @@ class CalendarioAcademicoController extends Controller
             'fin' => $lapso->fecha_fin->toDateString(),
         ])->values();
 
+        $inicioAnio = $calendarioAcademico->anioEscolar->inicio_anio_escolar;
+        $baseFecha = $inicioAnio && now()->lt($inicioAnio) ? $inicioAnio->copy() : now();
+        $defaultApertura = $baseFecha->format('Y-m-d');
+        $defaultCierre = $baseFecha->copy()->addDays(7)->format('Y-m-d');
+
         return view('calendario_academico.show',[
             'calendario' =>$calendarioAcademico,
             'lapsos' => $lapsos,
             'lapsosParaCalendarioJson' => $lapsosParaCalendario->toJson(),
             'diasParaCalendarioJson' => $diasParaCalendario->toJson(),
-            'inicioAnioEscolar' => $calendarioAcademico->anioEscolar->inicio_anio_escolar,
+            'inicioAnioEscolar' => $inicioAnio,
             'cierreAnioEscolar' => $calendarioAcademico->anioEscolar->cierre_anio_escolar,
+            'defaultApertura' => $defaultApertura,
+            'defaultCierre' => $defaultCierre,
         ]);
 
 
@@ -128,7 +175,7 @@ class CalendarioAcademicoController extends Controller
      * calendario nace directamente confirmado: cada evento manual se
      * confirma por su cuenta en el momento en que se registra.
      */
-        public function storeManual(): RedirectResponse
+    public function storeManual(): RedirectResponse
     {
         // El año no lo elige el usuario: siempre es el activo.
         $anio = $this->anioActivo();
@@ -155,7 +202,7 @@ class CalendarioAcademicoController extends Controller
     /** Edita el estado de un calendario. El año escolar no se cambia: cada calendario es de su año. */
     public function update(Request $request, CalendarioAcademico $calendarioAcademico): RedirectResponse
     {
-                $validado = $request->validate([
+        $validado = $request->validate([
             'estado' => ['required', \Illuminate\Validation\Rule::enum(EstadoCalendario::class)],
         ], [
             'estado.required' => 'Debes elegir el estado.',
@@ -175,6 +222,44 @@ class CalendarioAcademicoController extends Controller
         return redirect()
             ->route('admin.calendario_academico.index')
             ->with('exito', 'Calendario actualizado correctamente.');
+    }
+
+    /**
+     * Guarda las 6 fechas de hitos del sistema (Disponibilidad Docente y Grupos Estables).
+     */
+    public function updateHitos(Request $request, CalendarioAcademico $calendarioAcademico): RedirectResponse
+    {
+        $validado = $request->validate([
+            'fecha_apertura_disponibilidad' => ['required', 'date'],
+            'fecha_cierre_disponibilidad' => ['required', 'date', 'after_or_equal:fecha_apertura_disponibilidad'],
+            'fecha_apertura_oferta_grupos' => ['required', 'date'],
+            'fecha_cierre_oferta_grupos' => ['required', 'date', 'after_or_equal:fecha_apertura_oferta_grupos'],
+            'fecha_apertura_inscripcion_grupos' => ['required', 'date'],
+            'fecha_cierre_inscripcion_grupos' => ['required', 'date', 'after_or_equal:fecha_apertura_inscripcion_grupos'],
+        ], [
+            'fecha_apertura_disponibilidad.required' => 'La fecha de apertura de disponibilidad es obligatoria.',
+            'fecha_cierre_disponibilidad.required' => 'La fecha de cierre de disponibilidad es obligatoria.',
+            'fecha_cierre_disponibilidad.after_or_equal' => 'La fecha de cierre de disponibilidad debe ser igual o posterior a la de apertura.',
+            'fecha_apertura_oferta_grupos.required' => 'La fecha de apertura de oferta de grupos es obligatoria.',
+            'fecha_cierre_oferta_grupos.required' => 'La fecha de cierre de oferta de grupos es obligatoria.',
+            'fecha_cierre_oferta_grupos.after_or_equal' => 'La fecha de cierre de oferta de grupos debe ser igual o posterior a la de apertura.',
+            'fecha_apertura_inscripcion_grupos.required' => 'La fecha de apertura de inscripción a grupos es obligatoria.',
+            'fecha_cierre_inscripcion_grupos.required' => 'La fecha de cierre de inscripción a grupos es obligatoria.',
+            'fecha_cierre_inscripcion_grupos.after_or_equal' => 'La fecha de cierre de inscripción a grupos debe ser igual o posterior a la de apertura.',
+        ]);
+
+        $calendarioAcademico->update([
+            'fecha_apertura_disponibilidad' => $validado['fecha_apertura_disponibilidad'],
+            'fecha_cierre_disponibilidad' => $validado['fecha_cierre_disponibilidad'],
+            'fecha_apertura_oferta_grupos' => $validado['fecha_apertura_oferta_grupos'],
+            'fecha_cierre_oferta_grupos' => $validado['fecha_cierre_oferta_grupos'],
+            'fecha_apertura_inscripcion_grupos' => $validado['fecha_apertura_inscripcion_grupos'],
+            'fecha_cierre_inscripcion_grupos' => $validado['fecha_cierre_inscripcion_grupos'],
+        ]);
+
+        return redirect()
+            ->route('admin.calendario_academico.show', $calendarioAcademico)
+            ->with('exito', 'Hitos del sistema actualizados correctamente.');
     }
 
     /**

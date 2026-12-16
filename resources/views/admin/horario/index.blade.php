@@ -7,6 +7,30 @@
     <link rel="stylesheet" href="{{ asset('css/horario-styles.css') }}">
     <link rel="stylesheet" href="{{ asset('css/design-system.css') }}?v={{ @filemtime(public_path('css/design-system.css')) }}">
     <link rel="stylesheet" href="{{ asset('css/horario-pilot.css') }}?v={{ @filemtime(public_path('css/horario-pilot.css')) }}">
+    <style>
+        .offcanvas .select2-container--default .select2-selection--single,
+        .modal .select2-container--default .select2-selection--single {
+            height: 40px !important;
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 10px !important;
+            display: flex !important;
+            align-items: center !important;
+            padding: 0 10px !important;
+            background-color: #ffffff !important;
+        }
+        .offcanvas .select2-container--default .select2-selection--single .select2-selection__rendered,
+        .modal .select2-container--default .select2-selection--single .select2-selection__rendered {
+            padding-left: 0 !important;
+            line-height: 38px !important;
+            color: #1e293b !important;
+            font-size: 0.9rem !important;
+        }
+        .offcanvas .select2-container--default .select2-selection--single .select2-selection__arrow,
+        .modal .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 38px !important;
+            right: 8px !important;
+        }
+    </style>
 @stop
 
 @section('title', 'Gestión de Horarios')
@@ -30,6 +54,12 @@
             </div>
             <div class="d-flex align-items-center flex-wrap gap-2">
                 @if (\App\Support\AnioEscolarSeleccionado::esActual())
+                    @can('horarios.gestionar')
+                        <button type="button" class="btn-hero-white" data-bs-toggle="modal" data-bs-target="#modalEditarHorario">
+                            <i class="fas fa-pen"></i>
+                            <span>Editar Horario</span>
+                        </button>
+                    @endcan
                     @if ($hayErroresCriticos ?? false)
                         <div class="d-inline-flex flex-column align-items-end text-end" style="max-width: 270px;">
                             <div class="d-inline-block" tabindex="0" data-bs-toggle="tooltip" data-bs-placement="bottom" title="No puedes crear un horario porque hay errores en la carga académica. Corrige los errores en el panel inferior para habilitar este botón.">
@@ -53,6 +83,71 @@
                         </button>
                     @endif
                 @endif
+            </div>
+        <!-- Modal Editar Horario -->
+        <div class="modal fade" id="modalEditarHorario" tabindex="-1" aria-labelledby="modalEditarHorarioLabel" aria-hidden="true" data-bs-backdrop="false">
+            <div class="modal-dialog modal-dialog-centered" style="max-width: 660px;">
+                <div class="modal-content">
+                    <form action="{{ route('admin.horario.create') }}" method="GET" id="formEditarHorario">
+                        <input type="hidden" name="modo_edicion" value="1">
+                        <div class="modal-header">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width: 38px; height: 38px; background-color: #EFF6FF; color: #4A6FC1;">
+                                    <i class="fas fa-pen"></i>
+                                </div>
+                                <div>
+                                    <h5 class="modal-title fw-bold mb-0" id="modalEditarHorarioLabel" style="color: #0F172A; font-size: 1.05rem;">
+                                        Editar Horario
+                                    </h5>
+                                    <p class="text-muted mb-0" style="font-size: 0.82rem;">
+                                        Selecciona el año y el área de formación que deseas modificar
+                                    </p>
+                                </div>
+                            </div>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                        </div>
+
+                        <div class="modal-body p-3">
+                            <div class="row g-3">
+                                <!-- Columna Izquierda: Año / Grado -->
+                                <div class="col-md-6">
+                                    <label for="editarGrado" class="form-label fw-bold text-dark mb-2" style="font-size: 0.88rem;">
+                                        <i class="fas fa-layer-group me-2" style="color: #4A6FC1;"></i>Año / Grado
+                                    </label>
+                                    <select name="grado_id" id="editarGrado" class="form-select w-100" required>
+                                        <option value="">Elija año...</option>
+                                        @foreach($grados as $grado)
+                                            <option value="{{ $grado->id }}">{{ $grado->numero_grado }}° Año</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <!-- Columna Derecha: Área de Formación -->
+                                <div class="col-md-6">
+                                    <label for="editarArea" class="form-label fw-bold text-dark mb-2" style="font-size: 0.88rem;">
+                                        <i class="fas fa-book me-2" style="color: #4A6FC1;"></i>Área de Formación
+                                    </label>
+                                    <select name="area_formacion_id" id="editarArea" class="form-select w-100" required disabled>
+                                        <option value="">Primero seleccione grado...</option>
+                                    </select>
+                                    <small id="avisoSinAreasEditar" class="text-danger mt-1 d-none" style="font-size: 0.78rem; font-weight: 600;">
+                                        <i class="fas fa-exclamation-circle me-1"></i>Este año no tiene áreas asignadas en el año activo.
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="modal-footer border-0 pt-2">
+                            <button type="button" class="btn btn-modal-cancel" data-bs-dismiss="modal">
+                                Cancelar
+                            </button>
+                            <button type="submit" class="btn btn-modal-continue" id="btnEditarHorario" disabled>
+                                <span>Editar</span>
+                                <i class="fas fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
     </div>
@@ -292,7 +387,7 @@
                 }
             }
             if (request()->filled('seccion_id')) {
-                $seccionSel = $secciones->firstWhere('id', request('seccion_id'));
+                $seccionSel = $secciones->firstWhere('id', request('seccion_id')) ?? \App\Models\Seccion::find(request('seccion_id'));
                 if ($seccionSel) {
                     $activeChips[] = ['name' => 'seccion_id', 'label' => 'Sección: ' . $seccionSel->nombre];
                 }
@@ -386,15 +481,29 @@
                                 <line x1="70" y1="61" x2="70" y2="75" stroke="#4A6FC1" stroke-width="2.5" stroke-linecap="round"/>
                                 <line x1="63" y1="68" x2="77" y2="68" stroke="#4A6FC1" stroke-width="2.5" stroke-linecap="round"/>
                             </svg>
-                            <h4 class="empty-state-saas-title">Aún no hay horarios para este año</h4>
-                            <p class="empty-state-saas-text">
-                                Organiza los bloques semanales de cada sección manualmente o mediante el generador automático.
-                            </p>
-                            @if (\App\Support\AnioEscolarSeleccionado::esActual() && !($hayErroresCriticos ?? false))
-                                <button type="button" class="btn-saas-primary" data-bs-toggle="modal" data-bs-target="#modalNuevoHorario">
-                                    <i class="fas fa-plus"></i>
-                                    <span>Crear mi primer horario</span>
+                            @if ($activeFiltersCount > 0 || request()->filled('buscar'))
+                                <h4 class="empty-state-saas-title">No se encontraron horarios</h4>
+                                <p class="empty-state-saas-text">
+                                    No hay resultados que coincidan con los filtros o búsqueda seleccionados.
+                                </p>
+                                <button type="button"
+                                    class="btn-saas-primary"
+                                    data-panel-id="horarioFilterPanel"
+                                    data-quick-remove-filter="__all__">
+                                    <i class="fas fa-undo"></i>
+                                    <span>Limpiar filtros</span>
                                 </button>
+                            @else
+                                <h4 class="empty-state-saas-title">Aún no hay horarios para este año</h4>
+                                <p class="empty-state-saas-text">
+                                    Organiza los bloques semanales de cada sección manualmente o mediante el generador automático.
+                                </p>
+                                @if (\App\Support\AnioEscolarSeleccionado::esActual() && !($hayErroresCriticos ?? false))
+                                    <button type="button" class="btn-saas-primary" data-bs-toggle="modal" data-bs-target="#modalNuevoHorario">
+                                        <i class="fas fa-plus"></i>
+                                        <span>Crear mi primer horario</span>
+                                    </button>
+                                @endif
                             @endif
                         </div>
                     </td>
@@ -453,21 +562,13 @@
                                             Ver Horario
                                         </button>
                                     </li>
-                                    @if (\App\Support\AnioEscolarSeleccionado::esActual())
-                                        <li>
-                                            <a href="{{ route('admin.horario.edit', ['grado_id' => $horario['grado_id'], 'seccion_id' => $horario['seccion_id']]) }}"
-                                                class="dropdown-item d-flex align-items-center">
-                                                <i class="fas fa-pen me-2 text-warning"></i>
-                                                Editar
-                                            </a>
-                                        </li>
-                                    @endif
                                     <li>
-                                        <button class="dropdown-item d-flex align-items-center"
-                                            onclick="generarPDF({{ $horario['grado_id'] }}, {{ $horario['seccion_id'] }})">
+                                        <a href="{{ route('admin.horario.pdf.seccion', ['grado_id' => $horario['grado_id'], 'seccion_id' => $horario['seccion_id']]) }}"
+                                            target="_blank"
+                                            class="dropdown-item d-flex align-items-center">
                                             <i class="fas fa-file-pdf me-2 text-danger"></i>
-                                            PDF Horario
-                                        </button>
+                                            Descargar PDF
+                                        </a>
                                     </li>
                                     @if (\App\Support\AnioEscolarSeleccionado::esActual())
                                         <li>
@@ -500,7 +601,7 @@
 
         <!-- Modal Generar Nuevo Horario -->
         <div class="modal fade" id="modalNuevoHorario" tabindex="-1" aria-labelledby="modalNuevoHorarioLabel" aria-hidden="true" data-bs-backdrop="false">
-            <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-dialog modal-dialog-centered" style="max-width: 660px;">
                 <div class="modal-content">
                     <form action="{{ route('admin.horario.create') }}" method="GET" id="formNuevoHorario">
                         <div class="modal-header">
@@ -543,6 +644,9 @@
                                     <select name="area_id" id="area_id" class="form-select w-100" disabled>
                                         <option value="">Todas las áreas (Horario completo)</option>
                                     </select>
+                                    <small id="alertaHorarioExistente" class="text-danger mt-1 d-none" style="font-size: 0.78rem; font-weight: 600;">
+                                        <i class="fas fa-exclamation-circle me-1"></i>Ya existe un horario creado para esta área. Usa Editar.
+                                    </small>
                                 </div>
                             </div>
                         </div>
@@ -553,6 +657,71 @@
                             </button>
                             <button type="submit" class="btn btn-modal-continue" id="btnContinuarModal">
                                 <span>Continuar</span>
+                                <i class="fas fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        <!-- Modal Editar Horario -->
+        <div class="modal fade" id="modalEditarHorario" tabindex="-1" aria-labelledby="modalEditarHorarioLabel" aria-hidden="true" data-bs-backdrop="false">
+            <div class="modal-dialog modal-dialog-centered" style="max-width: 660px;">
+                <div class="modal-content">
+                    <form action="{{ route('admin.horario.create') }}" method="GET" id="formEditarHorario">
+                        <input type="hidden" name="modo_edicion" value="1">
+                        <div class="modal-header">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0" style="width: 38px; height: 38px; background-color: #EFF6FF; color: #4A6FC1;">
+                                    <i class="fas fa-pen"></i>
+                                </div>
+                                <div>
+                                    <h5 class="modal-title fw-bold mb-0" id="modalEditarHorarioLabel" style="color: #0F172A; font-size: 1.05rem;">
+                                        Editar Horario
+                                    </h5>
+                                    <p class="text-muted mb-0" style="font-size: 0.82rem;">
+                                        Selecciona el año y el área de formación que deseas modificar
+                                    </p>
+                                </div>
+                            </div>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                        </div>
+
+                        <div class="modal-body p-3">
+                            <div class="row g-3">
+                                <!-- Columna Izquierda: Año / Grado -->
+                                <div class="col-md-6">
+                                    <label for="editarGrado" class="form-label fw-bold text-dark mb-2" style="font-size: 0.88rem;">
+                                        <i class="fas fa-layer-group me-2" style="color: #4A6FC1;"></i>Año / Grado
+                                    </label>
+                                    <select name="grado_id" id="editarGrado" class="form-select w-100" required>
+                                        <option value="">Elija año...</option>
+                                        @foreach($grados as $grado)
+                                            <option value="{{ $grado->id }}">{{ $grado->numero_grado }}° Año</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <!-- Columna Derecha: Área de Formación -->
+                                <div class="col-md-6">
+                                    <label for="editarArea" class="form-label fw-bold text-dark mb-2" style="font-size: 0.88rem;">
+                                        <i class="fas fa-book me-2" style="color: #4A6FC1;"></i>Área de Formación
+                                    </label>
+                                    <select name="area_formacion_id" id="editarArea" class="form-select w-100" required disabled>
+                                        <option value="">Primero seleccione grado...</option>
+                                    </select>
+                                    <small id="avisoSinAreasEditar" class="text-danger mt-1 d-none" style="font-size: 0.78rem; font-weight: 600;">
+                                        <i class="fas fa-exclamation-circle me-1"></i>Este año no tiene áreas asignadas en el año activo.
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="modal-footer border-0 pt-2">
+                            <button type="button" class="btn btn-modal-cancel" data-bs-dismiss="modal">
+                                Cancelar
+                            </button>
+                            <button type="submit" class="btn btn-modal-continue" id="btnEditarHorario" disabled>
+                                <span>Editar</span>
                                 <i class="fas fa-arrow-right"></i>
                             </button>
                         </div>
@@ -756,6 +925,105 @@
                 });
             }
 
+            // Modal Editar Horario: selects dependientes (Año/Grado -> Área)
+            const modalEditarHorarioEl = document.getElementById('modalEditarHorario');
+            const editarGradoSelect = document.getElementById('editarGrado');
+            const editarAreaSelect = document.getElementById('editarArea');
+            const avisoSinAreasEditar = document.getElementById('avisoSinAreasEditar');
+            const btnEditarHorario = document.getElementById('btnEditarHorario');
+
+            function syncSelect2Editar(el) {
+                if (window.jQuery && jQuery.fn.select2 && el) {
+                    jQuery(el).trigger('change.select2');
+                }
+            }
+
+            function actualizarEstadoBotonEditar() {
+                if (!btnEditarHorario) return;
+                btnEditarHorario.disabled = !(
+                    editarGradoSelect?.value &&
+                    editarAreaSelect?.value
+                );
+            }
+
+            if (editarGradoSelect && editarAreaSelect) {
+                editarGradoSelect.addEventListener('change', async function () {
+                    const gradoId = this.value;
+                    if (avisoSinAreasEditar) {
+                        avisoSinAreasEditar.classList.add('d-none');
+                        avisoSinAreasEditar.classList.remove('d-block');
+                    }
+
+                    if (!gradoId) {
+                        editarAreaSelect.disabled = true;
+                        editarAreaSelect.innerHTML = '<option value="">Primero seleccione grado...</option>';
+                        syncSelect2Editar(editarAreaSelect);
+                        actualizarEstadoBotonEditar();
+                        return;
+                    }
+
+                    editarAreaSelect.disabled = true;
+                    editarAreaSelect.innerHTML = '<option value="">Cargando áreas...</option>';
+                    syncSelect2Editar(editarAreaSelect);
+                    actualizarEstadoBotonEditar();
+
+                    try {
+                        const response = await fetch(`/api/areas-formacion/grado?grado_id=${encodeURIComponent(gradoId)}`);
+                        const areas = await response.json();
+
+                        if (!Array.isArray(areas) || areas.length === 0) {
+                            editarAreaSelect.innerHTML = '<option value="">Sin áreas asignadas</option>';
+                            editarAreaSelect.disabled = true;
+                            if (avisoSinAreasEditar) {
+                                avisoSinAreasEditar.classList.remove('d-none');
+                                avisoSinAreasEditar.classList.add('d-block');
+                            }
+                        } else {
+                            editarAreaSelect.innerHTML = '<option value="">Seleccione un área...</option>';
+                            areas.forEach(area => {
+                                const option = document.createElement('option');
+                                option.value = area.id;
+                                option.textContent = area.nombre;
+                                editarAreaSelect.appendChild(option);
+                            });
+                            editarAreaSelect.disabled = false;
+                        }
+                    } catch (error) {
+                        console.error('Error al cargar áreas del grado:', error);
+                        editarAreaSelect.innerHTML = '<option value="">Error al cargar áreas</option>';
+                    }
+                    syncSelect2Editar(editarAreaSelect);
+                    actualizarEstadoBotonEditar();
+                });
+
+                editarAreaSelect.addEventListener('change', actualizarEstadoBotonEditar);
+            }
+
+            if (modalEditarHorarioEl) {
+                modalEditarHorarioEl.addEventListener('hidden.bs.modal', function () {
+                    if (editarGradoSelect) {
+                        editarGradoSelect.value = '';
+                        syncSelect2Editar(editarGradoSelect);
+                    }
+                    if (editarAreaSelect) {
+                        editarAreaSelect.disabled = true;
+                        editarAreaSelect.innerHTML = '<option value="">Primero seleccione grado...</option>';
+                        syncSelect2Editar(editarAreaSelect);
+                    }
+                    if (avisoSinAreasEditar) {
+                        avisoSinAreasEditar.classList.add('d-none');
+                        avisoSinAreasEditar.classList.remove('d-block');
+                    }
+                    actualizarEstadoBotonEditar();
+                });
+
+                modalEditarHorarioEl.addEventListener('click', function (e) {
+                    if (e.target === modalEditarHorarioEl && typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                        bootstrap.Modal.getOrCreateInstance(modalEditarHorarioEl).hide();
+                    }
+                });
+            }
+
             // Click en fila de horario para abrir vista previa (ignorando botones/enlaces/dropdown)
             document.addEventListener('click', function (e) {
                 const row = e.target.closest('tr[data-horario-row]');
@@ -786,6 +1054,71 @@
                     btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i><span>Eliminando...</span>';
                 }
             });
+        });
+    </script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const horariosExistentes = @json($horariosExistentes ?? []);
+
+            function validarHorarioExistenteModal() {
+                const nivelEl = document.getElementById('nivel_id');
+                const areaEl = document.getElementById('area_id');
+                const alertaEl = document.getElementById('alertaHorarioExistente');
+                const btnContinuar = document.getElementById('btnContinuarModal');
+                if (!nivelEl || !areaEl || !alertaEl || !btnContinuar) return;
+
+                const nivelId = nivelEl.value;
+                const areaId = areaEl.value;
+                const areasDeNivel = nivelId ? (horariosExistentes[nivelId] || []) : [];
+
+                const existe = Boolean(nivelId && areaId && areasDeNivel.includes(parseInt(areaId, 10)));
+
+                const select2Box = areaEl.nextElementSibling?.querySelector('.select2-selection--single');
+
+                if (existe) {
+                    alertaEl.classList.remove('d-none');
+                    alertaEl.classList.add('d-block');
+                    areaEl.classList.add('is-invalid');
+                    areaEl.style.setProperty('border-color', '#EF4444', 'important');
+                    if (select2Box) {
+                        select2Box.style.setProperty('border-color', '#EF4444', 'important');
+                        select2Box.style.setProperty('box-shadow', '0 0 0 3px rgba(239, 68, 68, 0.12)', 'important');
+                    }
+                    btnContinuar.disabled = true;
+                } else {
+                    alertaEl.classList.add('d-none');
+                    alertaEl.classList.remove('d-block');
+                    areaEl.classList.remove('is-invalid');
+                    areaEl.style.removeProperty('border-color');
+                    if (select2Box) {
+                        select2Box.style.removeProperty('border-color');
+                        select2Box.style.removeProperty('box-shadow');
+                    }
+                    btnContinuar.disabled = false;
+                }
+            }
+
+            document.getElementById('nivel_id')?.addEventListener('change', validarHorarioExistenteModal);
+            document.getElementById('area_id')?.addEventListener('change', validarHorarioExistenteModal);
+
+            if (window.jQuery && jQuery.fn.select2) {
+                jQuery('.offcanvas .form-select, .modal .form-select').each(function() {
+                    const $el = jQuery(this);
+                    if ($el.hasClass('select2-hidden-accessible')) return;
+                    const $parent = $el.closest('.modal, .offcanvas');
+                    $el.select2({
+                        width: '100%',
+                        dropdownParent: $parent.length ? $parent : jQuery(document.body),
+                        minimumResultsForSearch: 8,
+                        language: { noResults: () => 'Sin resultados' }
+                    }).on('select2:select select2:unselect', function() {
+                        this.dispatchEvent(new Event('change', { bubbles: true }));
+                    });
+                    this.addEventListener('change', function() {
+                        $el.trigger('change.select2');
+                    });
+                });
+            }
         });
     </script>
 @endsection

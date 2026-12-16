@@ -107,6 +107,8 @@ class GeneradorHorarioController extends Controller
         $validado = $request->validate([
             'anio_escolar_id' => 'nullable|integer',
             'grado_id' => 'nullable|integer',
+            'seccion_id' => 'nullable|integer',
+            'grado_seccion_id' => 'nullable|integer',
             'area_formacion_id' => 'nullable|integer',
         ]);
 
@@ -127,10 +129,24 @@ class GeneradorHorarioController extends Controller
         ->where('anio_escolar_id', $anioEscolarId)
         ->where('conflicto_manual', false);
 
+        // Filtrar por grado_seccion_id si se proporciona
+        if (!empty($validado['grado_seccion_id'])) {
+            $query->whereHas('cargaAcademica', function($q) use ($validado) {
+                $q->where('grado_seccion_id', $validado['grado_seccion_id']);
+            });
+        }
+
         // Filtrar por grado_id si se proporciona
         if (isset($validado['grado_id']) && $validado['grado_id']) {
             $query->whereHas('cargaAcademica.gradoSeccion', function($q) use ($validado) {
                 $q->where('grado_id', $validado['grado_id']);
+            });
+        }
+
+        // Filtrar por seccion_id si se proporciona
+        if (!empty($validado['seccion_id'])) {
+            $query->whereHas('cargaAcademica.gradoSeccion', function($q) use ($validado) {
+                $q->where('seccion_id', $validado['seccion_id']);
             });
         }
 
@@ -717,11 +733,21 @@ class GeneradorHorarioController extends Controller
             'grado_id' => 'required|integer',
         ]);
 
+        $anioEscolarId = AnioEscolarSeleccionado::id()
+            ?: \App\Models\AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->orderByDesc('id')->value('id');
+
+        $areaIdsConCarga = $anioEscolarId
+            ? CargaAcademica::where('activa', true)
+                ->whereNotNull('area_formacion_id')
+                ->whereHas('calendarioAcademico', fn($c) => $c->where('anio_escolar_id', $anioEscolarId))
+                ->whereHas('gradoSeccion', fn($g) => $g->where('grado_id', $validado['grado_id']))
+                ->distinct()
+                ->pluck('area_formacion_id')
+            : collect();
+
         $areas = AreaFormacion::where('status', true)
-            ->whereHas('grados', function($query) use ($validado) {
-                $query->where('grado_id', $validado['grado_id'])
-                    ->where('grado_area_formacions.status', true);
-            })
+            ->whereIn('id', $areaIdsConCarga)
+            ->orderBy('nombre_area_formacion', 'asc')
             ->get()
             ->map(function($area) {
                 return [

@@ -249,6 +249,38 @@
             </div>
         </div>
 
+        @if (!empty($faltanHitos))
+            <div class="alert alert-warning d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4 shadow-sm" role="alert" style="border-radius: 12px;">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="fas fa-exclamation-triangle fa-lg"></i>
+                    <div>
+                        <strong>Atención:</strong> Faltan por configurar los hitos del año escolar (Disponibilidad Docente y Grupos Estables).
+                    </div>
+                </div>
+                <a href="{{ !empty($calendarioActivo) ? route('admin.calendario_academico.show', ['calendarioAcademico' => $calendarioActivo->id, 'config_hitos' => 1]) : route('admin.calendario_academico.index', ['config_hitos' => 1]) }}"
+                   class="btn btn-sm btn-warning fw-semibold text-dark border border-warning-subtle"
+                   style="border-radius: 8px;">
+                    <i class="fas fa-calendar-check me-1"></i> Configurar Hitos
+                </a>
+            </div>
+        @endif
+
+        @if (!empty($personalSinHorario) && $personalSinHorario > 0)
+            <div class="alert alert-info d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4 shadow-sm" role="alert" style="border-radius: 12px;">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="fas fa-user-clock fa-lg"></i>
+                    <div>
+                        <strong>Horario Laboral:</strong> Hay {{ $personalSinHorario }} {{ $personalSinHorario === 1 ? 'integrante del personal sin bloques asignados' : 'integrantes del personal sin bloques asignados' }} en el año activo.
+                    </div>
+                </div>
+                <a href="{{ route('admin.horario-laboral.index') }}"
+                   class="btn btn-sm btn-primary fw-semibold"
+                   style="border-radius: 8px; background-color: #4A6FC1; border-color: #4A6FC1;">
+                    <i class="fas fa-user-clock me-1"></i> Ir a Horario Laboral
+                </a>
+            </div>
+        @endif
+
         {{-- TAREA 2: Grid de 5 Tarjetas KPI en una sola hilera horizontal --}}
         <div class="kpi-grid-5" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-bottom: 24px;">
             {{-- Tarjeta 1: Nuevos Ingresos --}}
