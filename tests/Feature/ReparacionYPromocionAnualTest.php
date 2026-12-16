@@ -310,4 +310,42 @@ class ReparacionYPromocionAnualTest extends TestCase
         $this->assertFalse(PromocionAnual::where('inscripcion_id', $inscSinNotas->id)->exists());
     }
 
+    public function test_convocatoria_reparacion_rechaza_seccion_sin_notas_de_lapsos_cerrados(): void
+    {
+        $seccionSinNotas = Seccion::create([
+            'nombre' => 'D',
+            'cantidad_actual' => 1,
+            'grado_id' => $this->grado->id,
+            'status' => true,
+        ]);
+
+        $docV = TipoDocumento::first();
+        $gen = Genero::first();
+        $loc = Localidad::first();
+
+        $p = Persona::create([
+            'primer_nombre' => 'Sofía', 'primer_apellido' => 'Méndez', 'numero_documento' => '34018888',
+            'fecha_nacimiento' => '2011-05-01', 'tipo_documento_id' => $docV->id, 'genero_id' => $gen->id,
+            'localidad_id' => $loc->id, 'email' => 'sinlapso@prom.test', 'status' => true,
+        ]);
+        $a = Alumno::create(['persona_id' => $p->id, 'talla_zapato' => '37', 'peso' => 44, 'estatura' => 1.54, 'status' => 'Activo']);
+        Inscripcion::create([
+            'anio_escolar_id' => $this->anio->id, 'alumno_id' => $a->id, 'grado_id' => $this->grado->id,
+            'seccion_id' => $seccionSinNotas->id, 'tipo_inscripcion' => 'nuevo_ingreso', 'status' => 'Activo',
+        ]);
+
+        // 1. Sección sin notas oficiales en lapsos cerrados -> error
+        $this->actingAs($this->admin)
+            ->post(route('admin.reparaciones.convocar'), ['seccion_id' => $seccionSinNotas->id])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        // 2. Si el único lapso del año todavía está abierto -> también rechaza con error
+        $this->lapso3->update(['estado' => EstadoLapso::Abierto]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.reparaciones.convocar'), ['seccion_id' => $this->seccion->id])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+    }
 }

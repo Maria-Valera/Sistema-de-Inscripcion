@@ -2,6 +2,7 @@
 
 namespace App\Services\Notas;
 
+use App\Enums\EstadoLapso;
 use App\Enums\TipoAsignacionNota;
 use App\Models\AnioEscolar;
 use App\Models\Calificacion;
@@ -59,7 +60,17 @@ class ReparacionService
             throw new DomainException('No hay estudiantes activos en esta sección.');
         }
 
-        $lapsoIds = Lapso::where('anio_escolar_id', $anio->id)->pluck('id')->all();
+        $lapsoIds = Lapso::where('anio_escolar_id', $anio->id)
+            ->where('estado', EstadoLapso::Cerrado->value)
+            ->pluck('id')
+            ->all();
+
+        if ($lapsoIds === []) {
+            throw new DomainException(
+                'No se puede convocar a reparación porque todavía no hay lapsos cerrados en este año escolar.'
+            );
+        }
+
         $escalas = EscalaLiteral::delAnio($anio->id)->orderBy('letra')->get();
         $reporteSvc = new ReporteNotasService($this->redondeo, $this->materiaPendienteService);
 
@@ -85,6 +96,12 @@ class ReparacionService
             ->get()
             ->filter(fn ($c) => $c->cargaAcademica?->area_formacion_id !== null && $c->cargaAcademica?->tipo === TipoAsignacionNota::Area)
             ->groupBy(fn ($c) => "{$c->inscripcion_id}_{$c->cargaAcademica->area_formacion_id}");
+
+        if ($notas->isEmpty() && $califsCual->isEmpty()) {
+            throw new DomainException(
+                'No se puede convocar a reparación para esta sección porque todavía no tiene notas oficiales de lapsos cerrados.'
+            );
+        }
 
         return DB::transaction(function () use (
             $anio,

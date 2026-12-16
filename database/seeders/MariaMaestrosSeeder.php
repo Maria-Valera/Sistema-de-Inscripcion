@@ -26,15 +26,19 @@ use App\Models\Corte;
 use App\Models\CorteNota;
 use App\Models\Docente;
 use App\Models\EscalaLiteral;
+use App\Models\Genero;
 use App\Models\Grado;
 use App\Models\GradoSeccion;
 use App\Models\GrupoEstable;
 use App\Models\Inscripcion;
 use App\Models\Lapso;
+use App\Models\Localidad;
 use App\Models\NotaLapso;
 use App\Models\NotaLapsoHistorial;
 use App\Models\NotaMateriaPendiente;
+use App\Models\Persona;
 use App\Models\Seccion;
+use App\Models\TipoDocumento;
 use App\Models\User;
 use App\Services\Notas\AlertaRendimientoService;
 use App\Services\Notas\PromocionAnualService;
@@ -1011,6 +1015,83 @@ class MariaMaestrosSeeder extends Seeder
                         'status' => 'Activo',
                     ]
                 ));
+            }
+        }
+
+        // Si ya todos los alumnos base estaban inscritos en otras secciones del año,
+        // crear/reutilizar alumnos demo propios para esta sección (ej. 2do Año A con materia pendiente de 1er Año).
+        if ($inscripciones->count() < $minimo) {
+            $tipoDocId = TipoDocumento::value('id');
+            $localidadId = Localidad::value('id');
+            $genFemId = Genero::where('genero', 'like', '%Fem%')->value('id') ?? Genero::value('id');
+            $genMascId = Genero::where('genero', 'like', '%Masc%')->value('id') ?? Genero::value('id');
+
+            if ($tipoDocId && $localidadId && $genFemId) {
+                $nombres = [
+                    ['Sofía', 'Valentina', 'Gómez', 'Medina', '2012-04-15', $genFemId],
+                    ['Mateo', 'Alejandro', 'Torres', 'Silva', '2012-08-22', $genMascId ?? $genFemId],
+                    ['Camila', 'Andrea', 'Navarro', 'Rojas', '2012-06-10', $genFemId],
+                    ['Diego', 'Andrés', 'Salazar', 'Peña', '2012-09-18', $genMascId ?? $genFemId],
+                    ['Valeria', 'Isabel', 'Mendoza', 'Cruz', '2012-11-05', $genFemId],
+                ];
+
+                $yaInscritos = Inscripcion::where('anio_escolar_id', $anioEscolarId)->pluck('alumno_id')->all();
+                $faltantes = $minimo - $inscripciones->count();
+
+                foreach ($nombres as $idx => [$pNom, $sNom, $pApe, $sApe, $fNac, $genId]) {
+                    if ($faltantes <= 0) {
+                        break;
+                    }
+
+                    $ced = sprintf('35%02d%02d%02d', $gradoId % 100, $seccionId % 100, $idx + 1);
+
+                    $persona = Persona::firstOrCreate(
+                        ['numero_documento' => $ced],
+                        [
+                            'primer_nombre' => $pNom,
+                            'segundo_nombre' => $sNom,
+                            'primer_apellido' => $pApe,
+                            'segundo_apellido' => $sApe,
+                            'fecha_nacimiento' => $fNac,
+                            'direccion' => 'Sector Banco Obrero, Araure',
+                            'email' => "alumno.{$ced}@maria.demo.test",
+                            'telefono' => '1234567',
+                            'tipo_documento_id' => $tipoDocId,
+                            'genero_id' => $genId,
+                            'localidad_id' => $localidadId,
+                            'status' => true,
+                        ]
+                    );
+
+                    $alumno = Alumno::firstOrCreate(
+                        ['persona_id' => $persona->id],
+                        [
+                            'talla_zapato' => '38',
+                            'peso' => 48,
+                            'estatura' => 1.58,
+                            'status' => 'Activo',
+                        ]
+                    );
+
+                    if (in_array($alumno->id, $yaInscritos, true)) {
+                        continue;
+                    }
+
+                    $inscripciones->push(Inscripcion::firstOrCreate(
+                        ['anio_escolar_id' => $anioEscolarId, 'alumno_id' => $alumno->id],
+                        [
+                            'grado_id' => $gradoId,
+                            'seccion_id' => $seccionId,
+                            'tipo_inscripcion' => 'nuevo_ingreso',
+                            'estado_documentos' => 'Completo',
+                            'acepta_normas_contrato' => true,
+                            'status' => 'Activo',
+                        ]
+                    ));
+
+                    $yaInscritos[] = $alumno->id;
+                    $faltantes--;
+                }
             }
         }
 
