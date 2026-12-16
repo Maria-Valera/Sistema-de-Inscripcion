@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Grado;
 use App\Models\ConfiguracionEvaluacion;
 use App\Models\Inscripcion;
 use App\Models\NotaMateriaPendiente;
@@ -48,7 +49,7 @@ class NotaMateriaPendienteRequest extends FormRequest
             }
 
             $anioId = AnioEscolarSeleccionado::id();
-            $inscripcion = Inscripcion::find($this->input('inscripcion_id'));
+            $inscripcion = Inscripcion::with('grado')->find($this->input('inscripcion_id'));
             if (! $inscripcion || ($anioId && (int) $inscripcion->anio_escolar_id !== $anioId)) {
                 $validator->errors()->add('inscripcion_id', 'El estudiante no pertenece al año escolar seleccionado.');
                 return;
@@ -57,6 +58,28 @@ class NotaMateriaPendienteRequest extends FormRequest
             if (! in_array((string) $inscripcion->status, ['Activo', '1'], true)) {
                 $validator->errors()->add('inscripcion_id', 'El estudiante no está activo en este año escolar.');
                 return;
+            }
+
+            $numGradoActual = (int) preg_replace('/\D+/', '', (string) ($inscripcion->grado?->numero_grado ?? '0'));
+            if ($numGradoActual <= 1) {
+                $validator->errors()->add(
+                    'inscripcion_id',
+                    'Un estudiante de 1er Año no puede cursar materias pendientes de años anteriores (solo aplica de 2do a 5to Año).'
+                );
+                return;
+            }
+
+            $gradoOrigenId = $this->input('grado_origen_id');
+            if ($gradoOrigenId !== null && $gradoOrigenId !== '') {
+                $gradoOrigen = Grado::find((int) $gradoOrigenId);
+                $numGradoOrigen = (int) preg_replace('/\D+/', '', (string) ($gradoOrigen?->numero_grado ?? '0'));
+                if ($numGradoOrigen >= $numGradoActual) {
+                    $validator->errors()->add(
+                        'grado_origen_id',
+                        'El año de origen de la materia pendiente debe ser estrictamente anterior al año que cursa el estudiante.'
+                    );
+                    return;
+                }
             }
 
             $momentos = collect($this->input('momentos', []))->filter(fn ($v) => $v !== null && trim((string) $v) !== '');

@@ -452,15 +452,23 @@ class MariaMaestrosSeeder extends Seeder
         User $usuario
     ): void {
         // Buscar un estudiante de 2do o 3er Año si existe para mostrar "Pendiente de 1er/2do Año"; si no, usar los de 1er Año
-        $inscSuperior = Inscripcion::with('grado')
-            ->where('anio_escolar_id', $anio->id)
-            ->whereIn('status', ['Activo', '1', 1])
-            ->where('grado_id', '!=', $grado1->id)
-            ->take(2)
-            ->get();
+        // Limpiar cualquier materia pendiente inconsistente asignada previamente a estudiantes de 1er Año
+        NotaMateriaPendiente::whereHas('inscripcion', fn ($q) => $q->where('anio_escolar_id', $anio->id)->where('grado_id', $grado1->id))
+            ->delete();
 
-        $estAprobado = $inscSuperior->get(0) ?? $inscripciones1erAnio->get(0);
-        $estReprobado = $inscSuperior->get(1) ?? $inscripciones1erAnio->get(1) ?? $inscripciones1erAnio->get(0);
+        $grado2 = Grado::where('numero_grado', 'like', '%2%')->first()
+            ?? Grado::where('id', '!=', $grado1->id)->orderBy('numero_grado')->first();
+        $seccion2A = $grado2
+            ? (Seccion::where('grado_id', $grado2->id)->orderBy('nombre')->first()
+                ?? Seccion::create(['nombre' => 'A', 'cantidad_actual' => 2, 'grado_id' => $grado2->id, 'status' => true]))
+            : null;
+
+        $inscSuperior = ($grado2 && $seccion2A)
+            ? $this->asegurarEstudiantesEnSeccion($anio->id, $grado2->id, $seccion2A->id, 2)
+            : collect();
+
+        $estAprobado = $inscSuperior->get(0);
+        $estReprobado = $inscSuperior->get(1) ?? $inscSuperior->get(0);
 
         $areaGeo = AreaFormacion::where('nombre_area_formacion', 'Geografía, Historia y Ciudadanía')->first();
         $areaCast = AreaFormacion::where('nombre_area_formacion', 'Castellano')->first();
@@ -856,8 +864,20 @@ class MariaMaestrosSeeder extends Seeder
             }
         }
 
-        // Sembrar Materia Pendiente en el primer estudiante de 2025-2026 para probar el Boletín completo (3 lapsos + materia pendiente)
-        $estBoletinMp = $inscripciones->first();
+        // Limpiar materias pendientes inconsistentes de 1er Año en 2025-2026 y asignar a un estudiante de 2do Año (arrastre de 1er Año)
+        NotaMateriaPendiente::whereHas('inscripcion', fn ($q) => $q->where('anio_escolar_id', $anioAnterior->id)->where('grado_id', $grado1->id))
+            ->delete();
+
+        $grado2Ant = Grado::where('numero_grado', 'like', '%2%')->first()
+            ?? Grado::where('id', '!=', $grado1->id)->orderBy('numero_grado')->first();
+        $sec2Ant = $grado2Ant
+            ? (Seccion::where('grado_id', $grado2Ant->id)->orderBy('nombre')->first()
+                ?? Seccion::create(['nombre' => 'A', 'cantidad_actual' => 1, 'grado_id' => $grado2Ant->id, 'status' => true]))
+            : null;
+        $estBoletinMp = ($grado2Ant && $sec2Ant)
+            ? $this->asegurarEstudiantesEnSeccion($anioAnterior->id, $grado2Ant->id, $sec2Ant->id, 1)->first()
+            : null;
+
         $areaCast = AreaFormacion::where('nombre_area_formacion', 'Castellano')->first();
         $areaGeo = AreaFormacion::where('nombre_area_formacion', 'Geografía, Historia y Ciudadanía')->first();
 

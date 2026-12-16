@@ -49,6 +49,7 @@ class NotaMateriaPendienteController extends Controller
                 ->where('anio_escolar_id', $anio->id)
                 ->whereIn('status', ['Activo', '1', 1])
                 ->get()
+                ->filter(fn (Inscripcion $i) => (int) preg_replace('/\D+/', '', (string) ($i->grado?->numero_grado ?? '0')) > 1)
                 ->sortBy(function (Inscripcion $i) {
                     $p = $i->alumno?->persona;
 
