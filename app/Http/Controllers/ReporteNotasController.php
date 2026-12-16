@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\EstadoLapso;
 use App\Models\CargaAcademica;
 use App\Models\Inscripcion;
 use App\Models\Lapso;
@@ -41,14 +42,24 @@ class ReporteNotasController extends Controller
         $seccionSeleccionada = $secciones->firstWhere('id', (int) $request->query('seccion_id'))
             ?? $secciones->first();
 
+        $esSoloDocente = $user->esSoloDocente();
+
         $lapsos = $anio
             ? Lapso::where('anio_escolar_id', $anio->id)->orderBy('numero')->get()
             : collect();
 
-        $hastaLapso = (int) $request->query('lapso', $lapsos->max('numero') ?? 3);
-        $hastaLapso = max(1, min(3, $hastaLapso));
+        // Para boletines solo se muestran los lapsos que ya fueron cerrados oficialmente
+        $lapsosCerrados = $lapsos
+            ->filter(fn (Lapso $l) => $l->estado === EstadoLapso::Cerrado)
+            ->values();
 
-        $estudiantes = ($anio && $seccionSeleccionada)
+        $numerosCerrados = $lapsosCerrados->pluck('numero')->map(fn ($n) => (int) $n)->all();
+        $lapsoSolicitado = (int) $request->query('lapso', 0);
+        $hastaLapso = in_array($lapsoSolicitado, $numerosCerrados, true)
+            ? $lapsoSolicitado
+            : ($numerosCerrados !== [] ? max($numerosCerrados) : null);
+
+        $estudiantes = (! $esSoloDocente && $anio && $seccionSeleccionada)
             ? Inscripcion::with(['alumno.persona', 'grado', 'seccion'])
                 ->where('anio_escolar_id', $anio->id)
                 ->where('seccion_id', $seccionSeleccionada->id)
@@ -75,7 +86,7 @@ class ReporteNotasController extends Controller
                                 ->whereNull('grado_seccion_id');
                         });
                 })
-                ->when($user->esSoloDocente(), fn ($q) => $q->where('docente_id', $user->docente?->id ?? -1))
+                ->when($esSoloDocente, fn ($q) => $q->where('docente_id', $user->docente?->id ?? -1))
                 ->orderBy('tipo')
                 ->orderBy('id')
                 ->get()
@@ -87,9 +98,11 @@ class ReporteNotasController extends Controller
 
         return view('admin.notas.reportes.index', compact(
             'anio',
+            'esSoloDocente',
             'secciones',
             'seccionSeleccionada',
             'lapsos',
+            'lapsosCerrados',
             'hastaLapso',
             'estudiantes',
             'cargasDocente',
@@ -97,16 +110,18 @@ class ReporteNotasController extends Controller
         ));
     }
 
-    /** Boletín de Calificaciones PDF para un estudiante individual. */
+    /** Boletín de Calificaciones PDF para un estudiante individual (solo lapsos cerrados; prohibido a rol Docente). */
     public function boletinIndividual(Request $request, Inscripcion $inscripcion, ReporteNotasService $service): Response
     {
+        abort_if(auth()->user()->esSoloDocente(), 403, 'Los docentes no tienen acceso a los boletines de calificaciones.');
+
         $inscripcion->loadMissing(['anioEscolar', 'seccion.grado', 'alumno.persona']);
         $anio = $inscripcion->anioEscolar;
         $seccion = $inscripcion->seccion;
 
         abort_if(! $anio || ! $seccion, 404, 'No se encontró la sección o año escolar del estudiante.');
 
-        $hastaLapso = max(1, min(3, (int) $request->query('lapso', 3)));
+        $hastaLapso = $this->validarLapsoCerrado($anio->id, (int) $request->query('lapso', 0));
         $datos = $service->datosBoletinSeccion($anio, $seccion, $hastaLapso, $inscripcion->id);
 
         $cedula = $inscripcion->alumno?->persona?->numero_documento ?? $inscripcion->id;
@@ -117,13 +132,15 @@ class ReporteNotasController extends Controller
             ->stream($nombreArchivo);
     }
 
-    /** Boletines de Calificaciones PDF por tanda (todos los estudiantes de la sección, 1 página por estudiante). */
+    /** Boletines de Calificaciones PDF por tanda (solo lapsos cerrados; prohibido a rol Docente). */
     public function boletinSeccion(Request $request, Seccion $seccion, ReporteNotasService $service): Response
     {
+        abort_if(auth()->user()->esSoloDocente(), 403, 'Los docentes no tienen acceso a los boletines de calificaciones.');
+
         $anio = AnioEscolarSeleccionado::modelo();
         abort_if(! $anio, 404, 'No hay un año escolar seleccionado.');
 
-        $hastaLapso = max(1, min(3, (int) $request->query('lapso', 3)));
+        $hastaLapso = $this->validarLapsoCerrado($anio->id, (int) $request->query('lapso', 0));
         $datos = $service->datosBoletinSeccion($anio, $seccion, $hastaLapso, null);
 
         $gradoSlug = preg_replace('/\W+/', '', $seccion->grado?->nombre_grado ?? 'grado');
@@ -132,6 +149,33 @@ class ReporteNotasController extends Controller
         return Pdf::loadView('admin.notas.reportes.pdf.boletin', $datos)
             ->setPaper('letter', 'landscape')
             ->stream($nombreArchivo);
+    }
+
+    /** Verifica que el lapso solicitado exista y se encuentre cerrado antes de emitir el boletín. */
+    private function validarLapsoCerrado(int $anioEscolarId, int $numeroLapso): int
+    {
+        $cerrados = Lapso::where('anio_escolar_id', $anioEscolarId)
+            ->where('estado', EstadoLapso::Cerrado->value)
+            ->orderBy('numero')
+            ->pluck('numero')
+            ->map(fn ($n) => (int) $n)
+            ->all();
+
+        abort_if(
+            $cerrados === [],
+            422,
+            'No se puede emitir el boletín porque todavía no existe ningún lapso cerrado en este año escolar.'
+        );
+
+        $objetivo = $numeroLapso > 0 ? $numeroLapso : max($cerrados);
+
+        abort_unless(
+            in_array($objetivo, $cerrados, true),
+            422,
+            "No se puede emitir el boletín hasta el Lapso {$objetivo} porque ese lapso todavía no está cerrado."
+        );
+
+        return $objetivo;
     }
 
     /** Sábana de Notas PDF horizontal por Año y Sección. */
@@ -175,6 +219,8 @@ class ReporteNotasController extends Controller
     /** Pantalla interactiva de Estadística de Promedios Académicos por Sección y Área. */
     public function estadistica(Request $request, ReporteNotasService $service): View
     {
+        abort_if(auth()->user()->esSoloDocente(), 403, 'Los docentes no tienen acceso a los reportes estadísticos.');
+
         $anio = AnioEscolarSeleccionado::modelo();
         $hastaLapso = max(1, min(3, (int) $request->query('lapso', 3)));
         $seccionId = $request->query('seccion_id') ? (int) $request->query('seccion_id') : null;
@@ -204,9 +250,10 @@ class ReporteNotasController extends Controller
         ));
     }
 
-    /** Exportación PDF del Reporte Estadístico de Promedios Académicos. */
     public function estadisticaPdf(Request $request, ReporteNotasService $service): Response
     {
+        abort_if(auth()->user()->esSoloDocente(), 403, 'Los docentes no tienen acceso a los reportes estadísticos.');
+
         $anio = AnioEscolarSeleccionado::modelo();
         abort_if(! $anio, 404, 'No hay un año escolar seleccionado.');
 

@@ -17,6 +17,7 @@ class ReporteAplazadosController extends Controller
 {
     public function index(Request $request, ReporteAplazadosService $service): View
     {
+        abort_if(auth()->user()->esSoloDocente(), 403, 'Los docentes no tienen acceso a los reportes estadísticos.');
         $anio = AnioEscolarSeleccionado::modelo();
 
         $lapsoId = $request->query('lapso_id') ? (int) $request->query('lapso_id') : null;
@@ -63,6 +64,7 @@ class ReporteAplazadosController extends Controller
 
     public function pdf(Request $request, ReporteAplazadosService $service): Response
     {
+        abort_if(auth()->user()->esSoloDocente(), 403, 'Los docentes no tienen acceso a los reportes estadísticos.');
         $anio = AnioEscolarSeleccionado::modelo();
         abort_if(! $anio, 404, 'No hay un año escolar seleccionado.');
 

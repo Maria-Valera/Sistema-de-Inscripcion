@@ -158,9 +158,14 @@ Route::middleware(['permission:reportes_notas.ver'])->prefix('reportes_notas')->
     Route::get('estadistica/pdf', [ReporteNotasController::class, 'estadisticaPdf'])->name('estadistica_pdf');
     Route::get('aplazados', [ReporteAplazadosController::class, 'index'])->name('aplazados');
     Route::get('aplazados/pdf', [ReporteAplazadosController::class, 'pdf'])->name('aplazados_pdf');
-    Route::get('constancia-estudio/{inscripcion}', [ReporteInstitucionalController::class, 'constanciaEstudio'])->name('constancia_estudio');
     Route::get('demografica', [ReporteInstitucionalController::class, 'demografica'])->name('demografica');
     Route::get('demografica/pdf', [ReporteInstitucionalController::class, 'demograficaPdf'])->name('demografica_pdf');
+});
+
+// Constancia de Estudios: accesible para Admin, Subdirectora y Representante (solo sus representados); bloqueada para Docente.
+Route::prefix('reportes_notas')->name('reportes_notas.')->group(function () {
+    Route::get('mis-constancias', [ReporteInstitucionalController::class, 'misConstancias'])->name('mis_constancias');
+    Route::get('constancia-estudio/{inscripcion}', [ReporteInstitucionalController::class, 'constanciaEstudio'])->name('constancia_estudio');
 });
 
 // ===== Reparaciones y Listado Oficial de Reparación y Áreas Pendientes =====

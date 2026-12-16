@@ -481,4 +481,80 @@ class ReportesNotasPdfTest extends TestCase
         $respCronoPdf->assertOk();
         $this->assertStringStartsWith('%PDF-', $respCronoPdf->getContent());
     }
+
+        public function test_boletin_exige_lapso_cerrado_y_docente_solo_ve_planilla_y_sabana(): void
+    {
+        // 1. Si el Lapso 3 vuelve a Planificado, no se puede emitir boletín hasta Lapso 3 (422)
+        Lapso::where('anio_escolar_id', $this->anio->id)->where('numero', 3)->update(['estado' => EstadoLapso::Planificado]);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.reportes_notas.boletin_individual', ['inscripcion' => $this->insc1->id, 'lapso' => 3]))
+            ->assertStatus(422);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.reportes_notas.boletin_seccion', ['seccion' => $this->seccion->id, 'lapso' => 3]))
+            ->assertStatus(422);
+
+        // Pero Lapso 2 (Cerrado) sí se emite
+        $this->actingAs($this->admin)
+            ->get(route('admin.reportes_notas.boletin_individual', ['inscripcion' => $this->insc1->id, 'lapso' => 2]))
+            ->assertOk();
+
+        // 2. Docente: bloqueado en Boletines, Estadísticas, Aplazados, Demográfica y Constancia; permitido en Sábana y pantalla
+        $docenteUser = User::factory()->create([
+            'persona_id' => Docente::first()->persona_id,
+            'email_verified_at' => now(),
+            'debe_cambiar_password' => false,
+            'password' => Hash::make('Password123'),
+            'activo' => true,
+            'rol_principal' => 'Docente',
+        ]);
+        $docenteUser->assignRole('Docente');
+
+        $this->actingAs($docenteUser)->get(route('admin.reportes_notas.index'))
+            ->assertOk()
+            ->assertSee('Planilla del Docente y Sábana de Notas')
+            ->assertDontSee('Boletines de toda la sección');
+
+        $this->actingAs($docenteUser)->get(route('admin.reportes_notas.sabana', $this->seccion))->assertOk();
+        $this->actingAs($docenteUser)->get(route('admin.reportes_notas.boletin_individual', ['inscripcion' => $this->insc1->id, 'lapso' => 2]))->assertForbidden();
+        $this->actingAs($docenteUser)->get(route('admin.reportes_notas.boletin_seccion', ['seccion' => $this->seccion->id, 'lapso' => 2]))->assertForbidden();
+        $this->actingAs($docenteUser)->get(route('admin.reportes_notas.estadistica'))->assertForbidden();
+        $this->actingAs($docenteUser)->get(route('admin.reportes_notas.aplazados'))->assertForbidden();
+        $this->actingAs($docenteUser)->get(route('admin.reportes_notas.demografica'))->assertForbidden();
+        $this->actingAs($docenteUser)->get(route('admin.reportes_notas.constancia_estudio', $this->insc1))->assertForbidden();
+
+        // 3. Representante: puede descargar Constancia solo de su propio representado
+        $repPersona = Persona::create([
+            'primer_nombre' => 'Rosa', 'primer_apellido' => 'Valera', 'numero_documento' => '11223344',
+            'fecha_nacimiento' => '1980-03-01', 'tipo_documento_id' => \App\Models\TipoDocumento::first()->id,
+            'genero_id' => \App\Models\Genero::first()->id, 'localidad_id' => \App\Models\Localidad::first()->id,
+            'email' => 'rep.const@test.com', 'status' => true,
+        ]);
+                $ocup = \App\Models\Ocupacion::firstOrCreate(['nombre_ocupacion' => 'Comerciante'], ['status' => true]);
+        $rep = \App\Models\Representante::create([
+            'persona_id' => $repPersona->id,
+            'pais_id' => \App\Models\Pais::first()->id,
+            'estado_id' => \App\Models\Estado::first()->id,
+            'municipio_id' => \App\Models\Municipio::first()->id,
+            'parroquia_id' => \App\Models\Localidad::first()->id,
+            'ocupacion_representante' => $ocup->id,
+            'convivenciaestudiante_representante' => 'Si',
+            'status' => 1,
+        ]);
+        $this->insc1->update(['madre_id' => $rep->id]);
+
+        $repUser = User::factory()->create([
+            'persona_id' => $repPersona->id,
+            'email_verified_at' => now(),
+            'debe_cambiar_password' => false,
+            'password' => Hash::make('Password123'),
+            'activo' => true,
+            'rol_principal' => 'Representante',
+        ]);
+        $repUser->assignRole('Representante');
+
+        $this->actingAs($repUser)->get(route('admin.reportes_notas.constancia_estudio', $this->insc1))->assertOk();
+        $this->actingAs($repUser)->get(route('admin.reportes_notas.constancia_estudio', $this->insc2))->assertForbidden();
+    }
 }
