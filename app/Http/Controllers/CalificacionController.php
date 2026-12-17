@@ -15,12 +15,14 @@ use App\Models\CorteNota;
 use App\Models\EscalaLiteral;
 use App\Models\Lapso;
 use App\Services\Notas\CargaNotasService;
+use App\Services\Notas\ImportadorNotasService;
 use App\Services\Notas\ReporteNotasService;
 use App\Services\Notas\SincronizacionCronogramaService;
 use App\Support\AnioEscolarSeleccionado;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 // TM3 redefinido: carga directa de notas enteras por corte (numéricas) o letras por lapso (cualitativas).
@@ -234,6 +236,128 @@ class CalificacionController extends Controller
                 );
         } catch (DomainException $e) {
             return back()->withInput()->with('error', $e->getMessage());
+        }
+    }
+
+        /** Descarga la plantilla Excel (.xlsx) precargada con los estudiantes activos de la carga. */
+    public function descargarPlantillaExcel(
+        Request $request,
+        CargaAcademica $cargaAcademica,
+        ImportadorNotasService $importador
+    ): Response|RedirectResponse {
+        $corte = $request->query('corte_id') ? Corte::with('lapso')->find($request->query('corte_id')) : null;
+        $lapso = $corte?->lapso
+            ?? ($request->query('lapso_id') ? Lapso::find($request->query('lapso_id')) : null);
+
+        if (! $lapso) {
+            return back()->with('error', 'Selecciona un lapso o corte válido para descargar la plantilla.');
+        }
+
+        try {
+            $res = $importador->generarPlantilla($cargaAcademica, $lapso, $corte, auth()->user());
+
+            return response($res['contenido'], 200, [
+                'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                'Content-Disposition' => 'attachment; filename="' . $res['archivo'] . '"',
+            ]);
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    /** Importa notas numéricas (1-20), Art. 112 e inasistencias de un corte desde Excel/CSV. */
+    public function importarExcelCorte(
+        Request $request,
+        CargaAcademica $cargaAcademica,
+        Corte $corte,
+        ImportadorNotasService $importador
+    ): RedirectResponse {
+        $datos = $request->validate([
+            'archivo_excel' => ['required', 'file', 'mimes:xlsx,csv,txt', 'max:10240'],
+            'clases_impartidas' => ['nullable', 'integer', 'min:1', 'max:200'],
+        ], [
+            'archivo_excel.required' => 'Debes seleccionar un archivo Excel (.xlsx) o CSV (.csv).',
+            'archivo_excel.mimes' => 'Solo se admiten archivos Excel (.xlsx) o CSV (.csv).',
+            'archivo_excel.max' => 'El archivo no puede superar 10 MB.',
+        ]);
+
+        $archivo = $request->file('archivo_excel');
+        $clases = isset($datos['clases_impartidas']) && $datos['clases_impartidas'] !== ''
+            ? (int) $datos['clases_impartidas']
+            : null;
+
+        try {
+            $res = $importador->importarCorteNumerico(
+                $archivo->getRealPath(),
+                (string) $archivo->getClientOriginalExtension(),
+                $cargaAcademica,
+                $corte,
+                auth()->user(),
+                $request->ip(),
+                $clases
+            );
+
+            $msg = "Importación Excel completada ({$res['creadas']} nuevas, {$res['modificadas']} modificadas, {$res['sin_cambios']} sin cambios"
+                . ($res['omitidas'] > 0 ? ", {$res['omitidas']} fila(s) omitidas" : '') . ').';
+            if ($res['advertencias'] !== []) {
+                $msg .= ' Avisos: ' . implode(' | ', $res['advertencias']);
+            }
+
+            return redirect()
+                ->route('admin.calificaciones.index', [
+                    'carga_id' => $cargaAcademica->id,
+                    'corte_id' => $corte->id,
+                ])
+                ->with('success', $msg);
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+    }
+
+    /** Importa literales (A-E) e inasistencias de un lapso desde Excel/CSV. */
+    public function importarExcelLiteral(
+        Request $request,
+        CargaAcademica $cargaAcademica,
+        Lapso $lapso,
+        ImportadorNotasService $importador
+    ): RedirectResponse {
+        $datos = $request->validate([
+            'archivo_excel' => ['required', 'file', 'mimes:xlsx,csv,txt', 'max:10240'],
+            'clases_impartidas' => ['nullable', 'integer', 'min:1', 'max:200'],
+        ], [
+            'archivo_excel.required' => 'Debes seleccionar un archivo Excel (.xlsx) o CSV (.csv).',
+            'archivo_excel.mimes' => 'Solo se admiten archivos Excel (.xlsx) o CSV (.csv).',
+        ]);
+
+        $archivo = $request->file('archivo_excel');
+        $clases = isset($datos['clases_impartidas']) && $datos['clases_impartidas'] !== ''
+            ? (int) $datos['clases_impartidas']
+            : null;
+
+        try {
+            $res = $importador->importarLapsoCualitativo(
+                $archivo->getRealPath(),
+                (string) $archivo->getClientOriginalExtension(),
+                $cargaAcademica,
+                $lapso,
+                auth()->user(),
+                $request->ip(),
+                $clases
+            );
+
+            $msg = "Importación Excel cualitativa completada ({$res['creadas']} nuevas, {$res['modificadas']} modificadas, {$res['sin_cambios']} sin cambios).";
+            if ($res['advertencias'] !== []) {
+                $msg .= ' Avisos: ' . implode(' | ', $res['advertencias']);
+            }
+
+            return redirect()
+                ->route('admin.calificaciones.index', [
+                    'carga_id' => $cargaAcademica->id,
+                    'lapso_id' => $lapso->id,
+                ])
+                ->with('success', $msg);
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
         }
     }
 }

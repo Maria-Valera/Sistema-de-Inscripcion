@@ -133,6 +133,20 @@
                                 Fecha límite del lapso: <strong>{{ $lapsoSeleccionado->fecha_limite_carga->format('d/m/Y') }}</strong>
                             @endif
                         </small>
+                        @can('calificaciones.gestionar')
+                            @if ($cargaSeleccionada && $puedeEditar)
+                                <a href="{{ route('admin.calificaciones.plantilla_excel', array_filter([
+                                    'cargaAcademica' => $cargaSeleccionada->id,
+                                    'lapso_id' => $lapsoSeleccionado->id,
+                                    'corte_id' => $esCualitativa ? null : $corteSeleccionado?->id,
+                                ])) }}" class="btn btn-sm btn-outline-success">
+                                    <i class="fas fa-file-excel me-1"></i> Plantilla Excel
+                                </a>
+                                <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#modalImportarExcel">
+                                    <i class="fas fa-file-upload me-1"></i> Importar Excel
+                                </button>
+                            @endif
+                        @endcan
                         @can('reportes_notas.ver')
                             @if ($cargaSeleccionada)
                                 @if ($estadoPlanilla['habilitada'] ?? false)
@@ -401,6 +415,65 @@
                     @include('admin.notas.calificaciones.modales.historialModal')
                 @endforeach
             @endif
+
+            @can('calificaciones.gestionar')
+                @if ($cargaSeleccionada && $lapsoSeleccionado && $puedeEditar && ($esCualitativa || $corteSeleccionado))
+                    <div class="modal fade" id="modalImportarExcel" tabindex="-1" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered">
+                            <div class="modal-content modal-modern">
+                                <div class="modal-header-edit">
+                                    <div class="modal-icon-edit"><i class="fas fa-file-excel"></i></div>
+                                    <h5 class="modal-title-edit">Importar Notas desde Excel</h5>
+                                    <button type="button" class="btn-close-modal" data-bs-dismiss="modal" aria-label="Cerrar">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </div>
+                                <form method="POST"
+                                    action="{{ $esCualitativa
+                                        ? route('admin.calificaciones.importar_literal', [$cargaSeleccionada, $lapsoSeleccionado])
+                                        : route('admin.calificaciones.importar_corte', [$cargaSeleccionada, $corteSeleccionado]) }}"
+                                    enctype="multipart/form-data">
+                                    @csrf
+                                    <div class="modal-body-edit">
+                                        <div class="alert alert-info mb-3" style="display: block;">
+                                            <strong>Formatos compatibles (.xlsx o .csv):</strong>
+                                            <ul class="mb-0 mt-1 ps-3 small">
+                                                <li>La <strong>Plantilla Excel</strong> descargada aquí (con las cédulas ya precargadas).</li>
+                                                <li>El formato oficial <strong>Registro Informativo de los Procesos de Aprendizaje</strong> (incluso multi-hoja: detecta automáticamente las cédulas de esta sección y el <strong>{{ $esCualitativa ? "Lapso {$lapsoSeleccionado->numero}" : "Corte {$corteSeleccionado->numero}" }}</strong>).</li>
+                                            </ul>
+                                        </div>
+
+                                        <div class="mb-3">
+                                            <label for="archivo_excel" class="form-label-modern">
+                                                Archivo Excel (.xlsx) o CSV (.csv) <span class="required-badge">*</span>
+                                            </label>
+                                            <input type="file" id="archivo_excel" name="archivo_excel"
+                                                accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                                                class="form-control" required>
+                                        </div>
+
+                                        <div class="mb-0">
+                                            <label for="imp_clases" class="form-label-modern">Clases impartidas en el lapso (opcional)</label>
+                                            <input type="number" id="imp_clases" name="clases_impartidas"
+                                                class="form-control-modern" min="1" max="200"
+                                                value="{{ $clasesImpartidas }}" placeholder="Ej: 10">
+                                            <small class="text-muted">Se usa con las inasistencias del archivo para el % Ina. del boletín.</small>
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer-edit">
+                                        <div class="footer-buttons">
+                                            <button type="button" class="btn-modal-cancel" data-bs-dismiss="modal">Cancelar</button>
+                                            <button type="submit" class="btn btn-success fw-bold px-4">
+                                                <i class="fas fa-upload me-1"></i> Importar Notas
+                                            </button>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                @endif
+            @endcan
         @endif
     </div>
 @stop

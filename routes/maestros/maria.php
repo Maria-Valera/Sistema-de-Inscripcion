@@ -115,6 +115,12 @@ Route::middleware(['permission:calificaciones.gestionar'])->group(function () {
         ->name('calificaciones.guardar_corte');
     Route::post('calificaciones/{cargaAcademica}/lapso/{lapso}/literal', [CalificacionController::class, 'guardarLiteral'])
         ->name('calificaciones.guardar_literal');
+    Route::get('calificaciones/{cargaAcademica}/plantilla-excel', [CalificacionController::class, 'descargarPlantillaExcel'])
+        ->name('calificaciones.plantilla_excel');
+    Route::post('calificaciones/{cargaAcademica}/corte/{corte}/importar-excel', [CalificacionController::class, 'importarExcelCorte'])
+        ->name('calificaciones.importar_corte');
+    Route::post('calificaciones/{cargaAcademica}/lapso/{lapso}/importar-excel', [CalificacionController::class, 'importarExcelLiteral'])
+        ->name('calificaciones.importar_literal');
 });
 // ===== TM4: Cierre de lapso por tanda (Grado/Sección) y notas oficiales =====
 Route::get('lapsos/{lapso}/cierre', [CierreLapsoController::class, 'index'])
