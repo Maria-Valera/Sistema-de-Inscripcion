@@ -61,10 +61,10 @@
                 $puedeProcesar = auth()->user()->can('promocion_anual.gestionar') && \App\Support\AnioEscolarSeleccionado::esActual();
             @endphp
 
-            {{-- Selector por tanda (Año y Sección) + botón Procesar --}}
-            <div class="card-modern mb-4">
+            {{-- Selector por tanda + Promoción automática de todo el año --}}
+            <div class="card-modern mb-3">
                 <div class="card-body-modern p-3 d-flex flex-wrap align-items-end justify-content-between gap-3">
-                    <form method="GET" action="{{ route('admin.promocion_anual.index') }}" style="min-width: 280px;">
+                    <form method="GET" action="{{ route('admin.promocion_anual.index') }}" style="min-width: 260px;">
                         <label for="prom_sec" class="form-label-modern">Año y Sección (por tanda):</label>
                         <select id="prom_sec" name="seccion_id" class="form-control-modern w-100" onchange="this.form.submit()">
                             @foreach ($secciones as $sec)
@@ -76,17 +76,64 @@
                     </form>
 
                     @if ($puedeProcesar && $seccionSeleccionada)
-                        <form method="POST" action="{{ route('admin.promocion_anual.procesar') }}">
-                            @csrf
-                            <input type="hidden" name="seccion_id" value="{{ $seccionSeleccionada->id }}">
-                            <button type="submit" class="btn-primary-modern">
-                                <i class="fas fa-cogs me-1"></i>
-                                Procesar Promoción · {{ $seccionSeleccionada->grado?->nombre_grado }} {{ $seccionSeleccionada->nombre }}
-                            </button>
-                        </form>
+                        <div class="d-flex flex-wrap gap-2">
+                            <form method="POST" action="{{ route('admin.promocion_anual.procesar') }}">
+                                @csrf
+                                <input type="hidden" name="seccion_id" value="{{ $seccionSeleccionada->id }}">
+                                <button type="submit" class="btn-primary-modern">
+                                    <i class="fas fa-cogs me-1"></i>
+                                    Procesar {{ $seccionSeleccionada->grado?->nombre_grado }} {{ $seccionSeleccionada->nombre }}
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ route('admin.promocion_anual.procesar_todo') }}"
+                                onsubmit="return confirm('¿Ejecutar la promoción automática para TODAS las secciones con notas cerradas del año escolar?');">
+                                @csrf
+                                <button type="submit" class="btn btn-success fw-bold px-3" style="border-radius: 10px;">
+                                    <i class="fas fa-bolt me-1"></i> Procesar todo el año (Automático)
+                                </button>
+                            </form>
+                        </div>
                     @endif
                 </div>
             </div>
+
+            {{-- Paso automático de promovidos al nuevo año escolar (conservando intacto el historial anterior) --}}
+            @can('promocion_anual.gestionar')
+                @if ($aniosDestino->isNotEmpty() && $promociones->isNotEmpty())
+                    <div class="card-modern mb-4" style="border-left: 4px solid #059669;">
+                        <div class="card-body-modern p-3 d-flex flex-wrap align-items-end justify-content-between gap-3">
+                            <div>
+                                <div class="fw-bold text-success">
+                                    <i class="fas fa-forward me-1"></i> Inscribir promovidos en el nuevo año escolar (con historial)
+                                </div>
+                                <small class="text-muted">
+                                    Crea las inscripciones en el año destino según el dictamen (1°→2°, 2°→3°, etc.), conservando intactos todos los registros y notas del año anterior.
+                                </small>
+                            </div>
+                            <form method="POST" action="{{ route('admin.promocion_anual.promover_siguiente_anio') }}" class="d-flex flex-wrap align-items-end gap-2">
+                                @csrf
+                                <div>
+                                    <label for="anio_dest_sel" class="form-label-modern mb-1 small">Año escolar destino:</label>
+                                    <select id="anio_dest_sel" name="anio_destino_id" class="form-control-modern" style="min-width: 170px;" required>
+                                        @foreach ($aniosDestino as $aDest)
+                                            <option value="{{ $aDest->id }}">
+                                                {{ $aDest->inicio_anio_escolar->format('Y') }} - {{ $aDest->cierre_anio_escolar->format('Y') }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <button type="submit" name="seccion_id" value="{{ $seccionSeleccionada?->id }}" class="btn btn-outline-success fw-bold">
+                                    <i class="fas fa-user-check me-1"></i> Pasar esta sección
+                                </button>
+                                <button type="submit" name="seccion_id" value="" class="btn btn-success fw-bold"
+                                    onclick="return confirm('¿Inscribir automáticamente a todos los promovidos dictaminados de TODAS las secciones en el año escolar destino?');">
+                                    <i class="fas fa-users me-1"></i> Pasar todo el año (Automático)
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                @endif
+            @endcan
 
             {{-- KPIs --}}
             <div class="kpi-grid">
@@ -184,6 +231,13 @@
                                             <span class="destino-pill {{ $clsDest }}">
                                                 <i class="fas {{ $icoDest }}"></i> {{ $destinoLbl }}
                                             </span>
+                                            @if ($prom->inscripcion_destino_id && $prom->anioDestino)
+                                                <small class="d-block text-success mt-1 fw-semibold">
+                                                    <i class="fas fa-check-circle"></i>
+                                                    En {{ $prom->anioDestino->inicio_anio_escolar->format('Y') }}-{{ $prom->anioDestino->cierre_anio_escolar->format('Y') }}
+                                                    ({{ $prom->seccionDestino?->grado?->nombre_grado }} {{ $prom->seccionDestino?->nombre }})
+                                                </small>
+                                            @endif
                                         </td>
                                         <td class="celda-nowrap" style="text-align: center">
                                             <button type="button" class="btn btn-sm btn-outline-primary btn-det-prom"
@@ -196,7 +250,8 @@
                                                 data-prom="{{ number_format((float) $prom->promedio_final, 2, ',', '.') }}"
                                                 data-obs="{{ $prom->observacion ?? '—' }}"
                                                 data-fecha="{{ $prom->procesado_at?->copy()->timezone('America/Caracas')->format('d/m/Y H:i') ?? '—' }}"
-                                                data-areas='@json($prom->detalle_areas_reprobadas ?? [])'>
+                                                data-areas='@json($prom->detalle_areas_reprobadas ?? [])'
+                                                data-trayectoria='@json($trayectorias[$prom->inscripcion?->alumno_id] ?? [])'>
                                                 <i class="fas fa-eye me-1"></i> Detalle
                                             </button>
                                         </td>
@@ -242,9 +297,13 @@
                         <div class="small fw-bold text-muted mb-1">Dictamen automático</div>
                         <p class="mb-0" id="detPromObs">—</p>
                     </div>
-                    <div id="detPromAreasWrap" class="d-none">
+                    <div id="detPromAreasWrap" class="d-none mb-3">
                         <div class="small fw-bold text-danger mb-1">Áreas con observaciones / reprobadas:</div>
                         <ul id="detPromAreasLista" class="small mb-0 ps-3"></ul>
+                    </div>
+                    <div id="detPromTrayWrap" class="d-none">
+                        <div class="small fw-bold text-primary mb-1"><i class="fas fa-history me-1"></i> Trayectoria Escolar Histórica:</div>
+                        <ul id="detPromTrayLista" class="small mb-0 ps-3"></ul>
                     </div>
                 </div>
                 <div class="modal-footer-view">
@@ -295,6 +354,23 @@
                         wrap.classList.remove('d-none');
                     } else {
                         wrap.classList.add('d-none');
+                    }
+
+                    const tray = JSON.parse(btn.dataset.trayectoria || '[]');
+                    const trayWrap = document.getElementById('detPromTrayWrap');
+                    const trayLista = document.getElementById('detPromTrayLista');
+                    trayLista.innerHTML = '';
+
+                    if (tray.length > 0) {
+                        tray.forEach((t) => {
+                            const li = document.createElement('li');
+                            const promTxt = t.promedio ? ` · Prom: ${t.promedio}` : '';
+                            li.textContent = `${t.anio}: ${t.grado_seccion} — ${t.estatus} (${t.destino})${promTxt}`;
+                            trayLista.appendChild(li);
+                        });
+                        trayWrap.classList.remove('d-none');
+                    } else {
+                        trayWrap.classList.add('d-none');
                     }
                 });
             });

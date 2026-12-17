@@ -518,6 +518,250 @@ class PromocionAnualService
             ->mapWithKeys(fn ($id) => [(int) $id => true])
             ->all();
     }
+        /**
+     * Procesa automáticamente la promoción anual de TODAS las secciones del año escolar
+     * que cuenten con notas oficiales de lapsos cerrados (rápido en lote para 500+ estudiantes).
+     *
+     * @return array{secciones_procesadas: int, secciones_omitidas: int, procesados: int, promovidos: int, en_reparacion: int, promovidos_pendiente: int, reprobados: int}
+     */
+    public function procesarAnioCompleto(AnioEscolar $anio, User $usuario): array
+    {
+        $lapsoIds = Lapso::where('anio_escolar_id', $anio->id)->pluck('id')->all();
+        if ($lapsoIds === []) {
+            throw new DomainException('No existen lapsos registrados para este año escolar.');
+        }
+
+        // Detectar en 1 sola consulta las secciones que ya tienen notas oficiales de lapso
+        $inscripcionesConNota = NotaLapso::whereIn('lapso_id', $lapsoIds)
+            ->distinct()
+            ->pluck('inscripcion_id');
+
+        $seccionIdsConNotas = Inscripcion::where('anio_escolar_id', $anio->id)
+            ->whereIn('id', $inscripcionesConNota)
+            ->whereIn('status', ['Activo', '1', 1])
+            ->distinct()
+            ->pluck('seccion_id')
+            ->all();
+
+        if ($seccionIdsConNotas === []) {
+            throw new DomainException(
+                'Ninguna sección tiene notas oficiales de lapsos cerrados todavía. Cierra primero los lapsos antes de ejecutar la promoción automática.'
+            );
+        }
+
+        $secciones = Seccion::with('grado')
+            ->whereIn('id', $seccionIdsConNotas)
+            ->get()
+            ->sortBy(fn (Seccion $s) => sprintf('%02d_%s', (int) preg_replace('/\D+/', '', (string) ($s->grado?->numero_grado ?? '99')), mb_strtolower($s->nombre ?? '')))
+            ->values();
+
+        $totales = [
+            'secciones_procesadas' => 0,
+            'secciones_omitidas' => 0,
+            'procesados' => 0,
+            'promovidos' => 0,
+            'en_reparacion' => 0,
+            'promovidos_pendiente' => 0,
+            'reprobados' => 0,
+        ];
+
+        foreach ($secciones as $sec) {
+            try {
+                $res = $this->procesarSeccion($anio, $sec, $usuario);
+                $totales['secciones_procesadas']++;
+                $totales['procesados'] += $res['procesados'];
+                $totales['promovidos'] += $res['promovidos'];
+                $totales['en_reparacion'] += $res['en_reparacion'];
+                $totales['promovidos_pendiente'] += $res['promovidos_pendiente'];
+                $totales['reprobados'] += $res['reprobados'];
+            } catch (DomainException) {
+                $totales['secciones_omitidas']++;
+            }
+        }
+
+        if ($totales['secciones_procesadas'] === 0) {
+            throw new DomainException('No se pudo procesar ninguna sección porque faltan notas oficiales de estudiantes.');
+        }
+
+        return $totales;
+    }
+
+    /**
+     * Inscribe en lote en el año escolar siguiente a los estudiantes con dictamen definitivo
+     * (Promovido, Promovido con Materia Pendiente o Reprobado que repite su año),
+     * conservando intactos todos sus registros y notas del año anterior.
+     *
+     * Si $seccionOrigen es null, promueve automáticamente TODAS las secciones procesadas del año.
+     *
+     * @return array{inscritos_nuevos: int, ya_inscritos: int, egresados: int, en_espera_reparacion: int}
+     */
+    public function promoverAlSiguienteAnio(
+        AnioEscolar $anioOrigen,
+        AnioEscolar $anioDestino,
+        ?Seccion $seccionOrigen,
+        User $usuario
+    ): array {
+        if ($anioDestino->id === $anioOrigen->id) {
+            throw new DomainException('El año escolar destino debe ser diferente al año escolar origen.');
+        }
+
+        $promociones = PromocionAnual::with(['inscripcion', 'grado', 'gradoDestino', 'seccion'])
+            ->where('anio_escolar_id', $anioOrigen->id)
+            ->when($seccionOrigen, fn ($q) => $q->where('seccion_id', $seccionOrigen->id))
+            ->get();
+
+        if ($promociones->isEmpty()) {
+            throw new DomainException(
+                'Primero debes procesar la Promoción Anual antes de inscribir a los estudiantes en el nuevo año escolar.'
+            );
+        }
+
+        // Precargar en 2 consultas todas las inscripciones ya existentes en el año destino y las secciones por grado
+        $existentesDestino = Inscripcion::where('anio_escolar_id', $anioDestino->id)
+            ->get()
+            ->keyBy('alumno_id');
+
+        $seccionesPorGrado = Seccion::where('status', true)
+            ->orderBy('nombre')
+            ->get()
+            ->groupBy('grado_id');
+
+        return DB::transaction(function () use (
+            $promociones,
+            $anioDestino,
+            $existentesDestino,
+            $seccionesPorGrado
+        ): array {
+            $ahora = now('America/Caracas');
+            $inscritosNuevos = 0;
+            $yaInscritos = 0;
+            $egresados = 0;
+            $enReparacion = 0;
+
+            foreach ($promociones as $prom) {
+                if ($prom->estatus === PromocionAnual::ESTATUS_EN_REPARACION) {
+                    $enReparacion++;
+                    continue;
+                }
+
+                // Egresados de 5to Año no se reinscriben
+                if (! $prom->grado_destino_id) {
+                    $egresados++;
+                    continue;
+                }
+
+                $inscAnterior = $prom->inscripcion;
+                if (! $inscAnterior) {
+                    continue;
+                }
+
+                $yaExiste = $existentesDestino->get($inscAnterior->alumno_id);
+                if ($yaExiste) {
+                    // Enlazar trazabilidad si aún no estaba enlazada
+                    if (! $prom->inscripcion_destino_id) {
+                        $prom->update([
+                            'anio_destino_id' => $anioDestino->id,
+                            'seccion_destino_id' => $yaExiste->seccion_id,
+                            'inscripcion_destino_id' => $yaExiste->id,
+                            'promovido_al_siguiente_anio_at' => $prom->promovido_al_siguiente_anio_at ?? $ahora,
+                        ]);
+                    }
+                    $yaInscritos++;
+                    continue;
+                }
+
+                // Mantener misma letra de sección en el grado destino (ej. 1er Año A -> 2do Año A) o primera disponible
+                $letraOrigen = strtoupper(trim((string) ($prom->seccion?->nombre ?? 'A')));
+                $cands = $seccionesPorGrado->get($prom->grado_destino_id) ?? collect();
+                $secDestino = $cands->first(fn (Seccion $s) => strtoupper(trim((string) $s->nombre)) === $letraOrigen)
+                    ?? $cands->first();
+
+                if (! $secDestino) {
+                    $secDestino = Seccion::create([
+                        'nombre' => $letraOrigen !== '' ? $letraOrigen : 'A',
+                        'cantidad_actual' => 0,
+                        'grado_id' => $prom->grado_destino_id,
+                        'status' => true,
+                    ]);
+                    $seccionesPorGrado->put($prom->grado_destino_id, $cands->push($secDestino));
+                }
+
+                $nuevaInsc = Inscripcion::create([
+                    'anio_escolar_id' => $anioDestino->id,
+                    'alumno_id' => $inscAnterior->alumno_id,
+                    'grado_id' => $prom->grado_destino_id,
+                    'seccion_id' => $secDestino->id,
+                    'padre_id' => $inscAnterior->padre_id,
+                    'madre_id' => $inscAnterior->madre_id,
+                    'representante_legal_id' => $inscAnterior->representante_legal_id,
+                    'tipo_inscripcion' => 'nuevo_ingreso',
+                    'estado_documentos' => 'Completo',
+                    'acepta_normas_contrato' => true,
+                    'status' => 'Activo',
+                ]);
+
+                $existentesDestino->put($inscAnterior->alumno_id, $nuevaInsc);
+
+                $prom->update([
+                    'anio_destino_id' => $anioDestino->id,
+                    'seccion_destino_id' => $secDestino->id,
+                    'inscripcion_destino_id' => $nuevaInsc->id,
+                    'promovido_al_siguiente_anio_at' => $ahora,
+                ]);
+
+                $inscritosNuevos++;
+            }
+
+            return [
+                'inscritos_nuevos' => $inscritosNuevos,
+                'ya_inscritos' => $yaInscritos,
+                'egresados' => $egresados,
+                'en_espera_reparacion' => $enReparacion,
+            ];
+        });
+    }
+
+    /**
+     * Precarga en lote la trayectoria escolar histórica (año por año) de un conjunto de alumnos.
+     *
+     * @param  array<int, int>  $alumnoIds
+     * @return array<int, array<int, array{anio: string, grado_seccion: string, estatus: string, destino: string, promedio: ?string}>>
+     */
+    public function trayectoriasPorAlumnos(array $alumnoIds): array
+    {
+        if ($alumnoIds === []) {
+            return [];
+        }
+
+        $inscripciones = Inscripcion::with(['anioEscolar', 'grado', 'seccion'])
+            ->whereIn('alumno_id', $alumnoIds)
+            ->get()
+            ->sortBy(fn (Inscripcion $i) => $i->anioEscolar?->inicio_anio_escolar?->format('Y-m-d') ?? '9999-12-31');
+
+        $promsPorInsc = PromocionAnual::with(['grado', 'gradoDestino'])
+            ->whereIn('inscripcion_id', $inscripciones->pluck('id')->all())
+            ->get()
+            ->keyBy('inscripcion_id');
+
+        $mapa = [];
+        foreach ($inscripciones as $insc) {
+            $anioLbl = $insc->anioEscolar
+                ? $insc->anioEscolar->inicio_anio_escolar->format('Y') . ' - ' . $insc->anioEscolar->cierre_anio_escolar->format('Y')
+                : '—';
+            $gsLbl = trim(($insc->grado?->nombre_grado ?? '') . ' ' . ($insc->seccion?->nombre ?? ''));
+            $prom = $promsPorInsc->get($insc->id);
+
+            $mapa[$insc->alumno_id][] = [
+                'anio' => $anioLbl,
+                'grado_seccion' => $gsLbl ?: '—',
+                'estatus' => $prom ? $prom->etiquetaEstatus() : 'Cursando / Sin dictamen',
+                'destino' => $prom ? $prom->etiquetaDestino() : 'En curso',
+                'promedio' => $prom ? number_format((float) $prom->promedio_final, 2, ',', '.') : null,
+            ];
+        }
+
+        return $mapa;
+    }
 
     private function resolverLogoPath(?Institucion $institucion): ?string
     {

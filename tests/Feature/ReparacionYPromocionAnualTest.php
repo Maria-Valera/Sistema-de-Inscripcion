@@ -362,4 +362,51 @@ class ReparacionYPromocionAnualTest extends TestCase
             ->assertRedirect()
             ->assertSessionHas('error');
     }
+
+        public function test_promocion_automatica_todo_el_anio_y_paso_al_nuevo_anio_conserva_historial(): void
+    {
+        // 1. Ejecutar promoción automática de todo el año escolar en 1 clic
+        $this->actingAs($this->admin)
+            ->post(route('admin.promocion_anual.procesar_todo'))
+            ->assertRedirect(route('admin.promocion_anual.index'))
+            ->assertSessionHas('success');
+
+        $this->assertSame(4, PromocionAnual::where('anio_escolar_id', $this->anio->id)->count());
+
+        // 2. Crear año escolar siguiente (2027-2028) y promover automáticamente en lote
+        $anioSiguiente = AnioEscolar::create([
+            'inicio_anio_escolar' => now()->addMonths(4)->toDateString(),
+            'cierre_anio_escolar' => now()->addMonths(14)->toDateString(),
+            'status' => 'Inactivo',
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.promocion_anual.promover_siguiente_anio'), [
+                'anio_destino_id' => $anioSiguiente->id,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        // Ana (promovida de 2do Año) ahora está inscrita en 3er Año del nuevo año escolar...
+        $grado3 = Grado::where('numero_grado', '3')->firstOrFail();
+        $inscAnaNueva = Inscripcion::where('anio_escolar_id', $anioSiguiente->id)
+            ->where('alumno_id', $this->estPromovido->alumno_id)
+            ->first();
+        $this->assertNotNull($inscAnaNueva);
+        $this->assertSame($grado3->id, $inscAnaNueva->grado_id);
+
+        // ...y conserva 100% intactos su inscripción, notas y dictamen de 2do Año del año anterior
+        $this->assertSame(3, NotaLapso::where('inscripcion_id', $this->estPromovido->id)->count());
+        $promAna = PromocionAnual::where('inscripcion_id', $this->estPromovido->id)->firstOrFail();
+        $this->assertSame($inscAnaNueva->id, $promAna->inscripcion_destino_id);
+        $this->assertSame($anioSiguiente->id, $promAna->anio_destino_id);
+
+        // Luis (En Reparación) todavía NO pasa al siguiente año hasta concluir su reparación
+        $this->assertFalse(
+            Inscripcion::where('anio_escolar_id', $anioSiguiente->id)
+                ->where('alumno_id', $this->estReparaYAprueba->alumno_id)
+                ->exists()
+        );
+    }
+
 }

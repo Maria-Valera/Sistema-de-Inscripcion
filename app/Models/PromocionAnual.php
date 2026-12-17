@@ -19,6 +19,9 @@ class PromocionAnual extends Model
         'inscripcion_id',
         'grado_id',
         'grado_destino_id',
+        'anio_destino_id',
+        'seccion_destino_id',
+        'inscripcion_destino_id',
         'seccion_id',
         'estatus',
         'promedio_final',
@@ -31,6 +34,7 @@ class PromocionAnual extends Model
         'observacion',
         'procesado_por_id',
         'procesado_at',
+        'promovido_al_siguiente_anio_at',
     ];
 
     protected $casts = [
@@ -42,6 +46,7 @@ class PromocionAnual extends Model
         'areas_pendientes_reprobadas' => 'integer',
         'detalle_areas_reprobadas' => 'array',
         'procesado_at' => 'datetime',
+        'promovido_al_siguiente_anio_at' => 'datetime',
     ];
 
     public function anioEscolar(): BelongsTo
@@ -62,6 +67,21 @@ class PromocionAnual extends Model
     public function gradoDestino(): BelongsTo
     {
         return $this->belongsTo(Grado::class, 'grado_destino_id');
+    }
+
+    public function anioDestino(): BelongsTo
+    {
+        return $this->belongsTo(AnioEscolar::class, 'anio_destino_id');
+    }
+
+    public function seccionDestino(): BelongsTo
+    {
+        return $this->belongsTo(Seccion::class, 'seccion_destino_id');
+    }
+
+    public function inscripcionDestino(): BelongsTo
+    {
+        return $this->belongsTo(Inscripcion::class, 'inscripcion_destino_id');
     }
 
     public function seccion(): BelongsTo

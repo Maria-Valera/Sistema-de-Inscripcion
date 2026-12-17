@@ -186,9 +186,15 @@ Route::middleware(['permission:reparaciones.gestionar'])->prefix('reparaciones')
     Route::delete('{reparacion}', [ReparacionController::class, 'destroy'])->name('destroy');
 });
 
-// ===== Promoción Anual automática por tanda (Año y Sección) =====
+// ===== Promoción Anual automática (por tanda y año completo) + paso al nuevo año escolar =====
 Route::get('promocion_anual', [PromocionAnualController::class, 'index'])
     ->middleware('permission:promocion_anual.ver')->name('promocion_anual.index');
 
-Route::post('promocion_anual/procesar', [PromocionAnualController::class, 'procesar'])
-    ->middleware('permission:promocion_anual.gestionar')->name('promocion_anual.procesar');
+Route::middleware(['permission:promocion_anual.gestionar'])->group(function () {
+    Route::post('promocion_anual/procesar', [PromocionAnualController::class, 'procesar'])
+        ->name('promocion_anual.procesar');
+    Route::post('promocion_anual/procesar-todo', [PromocionAnualController::class, 'procesarTodo'])
+        ->name('promocion_anual.procesar_todo');
+    Route::post('promocion_anual/promover-siguiente-anio', [PromocionAnualController::class, 'promoverSiguienteAnio'])
+        ->name('promocion_anual.promover_siguiente_anio');
+});

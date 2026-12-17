@@ -922,6 +922,70 @@ class MariaMaestrosSeeder extends Seeder
             );
         }
 
+        // Caso real de trazabilidad histórica entre años escolares (antes de calcular Reparaciones y Promoción):
+        // Valeria Alejandra Contreras Ríos cursa y aprueba 1er Año A en 2025-2026 (sus notas/boletín quedan intactos)
+        // y es promovida automáticamente a 2do Año A en el año activo 2026-2027.
+        $tipoDocId = TipoDocumento::value('id');
+        $localidadId = Localidad::value('id');
+        $genFemId = Genero::where('genero', 'like', '%Fem%')->value('id') ?? Genero::value('id');
+        if ($tipoDocId && $localidadId && $genFemId) {
+            $pValeria = Persona::firstOrCreate(
+                ['numero_documento' => '35202501'],
+                [
+                    'primer_nombre' => 'Valeria',
+                    'segundo_nombre' => 'Alejandra',
+                    'primer_apellido' => 'Contreras',
+                    'segundo_apellido' => 'Ríos',
+                    'fecha_nacimiento' => '2012-03-19',
+                    'direccion' => 'Sector Banco Obrero, Araure',
+                    'email' => 'valeria.contreras.35202501@maria.demo.test',
+                    'telefono' => '1234567',
+                    'tipo_documento_id' => $tipoDocId,
+                    'genero_id' => $genFemId,
+                    'localidad_id' => $localidadId,
+                    'status' => true,
+                ]
+            );
+            $aValeria = Alumno::firstOrCreate(
+                ['persona_id' => $pValeria->id],
+                ['talla_zapato' => '38', 'peso' => 47, 'estatura' => 1.57, 'status' => 'Activo']
+            );
+            $inscValeria2025 = Inscripcion::firstOrCreate(
+                ['anio_escolar_id' => $anioAnterior->id, 'alumno_id' => $aValeria->id],
+                [
+                    'grado_id' => $grado1->id,
+                    'seccion_id' => $seccionA->id,
+                    'tipo_inscripcion' => 'nuevo_ingreso',
+                    'estado_documentos' => 'Completo',
+                    'acepta_normas_contrato' => true,
+                    'status' => 'Activo',
+                ]
+            );
+
+            foreach ($cargasNumericas as $cargaNum) {
+                foreach ($lapsos as $lap) {
+                    NotaLapso::updateOrCreate(
+                        [
+                            'inscripcion_id' => $inscValeria2025->id,
+                            'area_formacion_id' => $cargaNum->area_formacion_id,
+                            'lapso_id' => $lap->id,
+                        ],
+                        [
+                            'inasistencias' => 0,
+                            'porcentaje_inasistencias' => null,
+                            'nota_lapso' => 17,
+                            'nota_definitiva' => 17,
+                            'aprobada' => true,
+                            'origen' => OrigenNotaLapso::Docente,
+                            'estado' => EstadoNotaLapso::Definitiva,
+                            'cargado_por_id' => $usuario->id,
+                            'registrada_at' => $lap->cerrado_at,
+                        ]
+                    );
+                }
+            }
+        }
+
         // Sembrar Reparaciones históricas y Promoción Anual ya procesada en 2025-2026 (modo solo consulta)
         $reparacionSvc = app(ReparacionService::class);
         $promocionSvc = app(PromocionAnualService::class);
@@ -944,6 +1008,14 @@ class MariaMaestrosSeeder extends Seeder
         }
 
         $promocionSvc->procesarSeccion($anioAnterior, $seccionA, $usuario);
+
+        $anioSiguiente = AnioEscolar::where('id', '!=', $anioAnterior->id)
+            ->where('inicio_anio_escolar', '>', $anioAnterior->inicio_anio_escolar)
+            ->orderBy('inicio_anio_escolar')
+            ->first();
+        if ($anioSiguiente) {
+            $promocionSvc->promoverAlSiguienteAnio($anioAnterior, $anioSiguiente, $seccionA, $usuario);
+        }
     }
 
     private function asegurarEscalaLiteral(int $anioEscolarId): void
