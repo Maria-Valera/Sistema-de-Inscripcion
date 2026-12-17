@@ -121,6 +121,7 @@
             margin: 26px auto 3px auto;
         }
     </style>
+    @include('admin.notas.reportes.pdf._estilo_dinamico')
 </head>
 <body>
     @php
@@ -147,7 +148,7 @@
             </td>
             <td style="width: 80%;" class="encabezado-oficial">
                 <div class="encabezado-mppe">República Bolivariana de Venezuela · Ministerio del Poder Popular para la Educación</div>
-                <div class="titulo-planilla">REGISTRO INFORMATIVO DE LOS PROCESOS DE APRENDIZAJE</div>
+                <div class="titulo-planilla">{{ (isset($cfgReporte) && trim((string) $cfgReporte->titulo) !== '') ? $cfgReporte->titulo : 'REGISTRO INFORMATIVO DE LOS PROCESOS DE APRENDIZAJE' }}</div>
                 <div class="plantel-sub">
                     {{ $institucion?->nombre ?? 'LICEO GENERAL JUAN GUILLERMO IRIBARREN' }}
                     @if ($institucion?->direccion)
@@ -302,5 +303,6 @@
             </td>
         </tr>
     </table>
+    @include('admin.notas.reportes.pdf._extras_pie')
 </body>
 </html>

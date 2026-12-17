@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Notas\ConfiguracionReporteService;
 use App\Http\Requests\ReparacionRequest;
 use App\Models\AreaFormacion;
 use App\Models\ConfiguracionEvaluacion;
@@ -144,7 +145,7 @@ class ReparacionController extends Controller
     }
 
     /** Descarga PDF oficial del Listado de Estudiantes en Reparación y Áreas de Formación Pendientes. */
-    public function listadoPdf(Request $request, PromocionAnualService $promService): Response
+    public function listadoPdf(Request $request, PromocionAnualService $promService,ConfiguracionReporteService $cfgService): Response
     {
         $anio = AnioEscolarSeleccionado::modelo();
         abort_if(! $anio, 404, 'No hay un año escolar seleccionado.');
@@ -154,8 +155,11 @@ class ReparacionController extends Controller
 
         $datos = $promService->datosListadoReparacionYPendientes($anio, $seccionId, $areaId);
 
-        return Pdf::loadView('admin.notas.reparaciones.pdf.listado', $datos)
-            ->setPaper('letter', 'landscape')
-            ->stream('listado_reparacion_y_areas_pendientes.pdf');
+        $datos = $cfgService->enriquecerDatos('reparaciones_listado', $promService->datosListadoReparacionYPendientes($anio, $seccionId, $areaId));
+
+        return $cfgService->aplicarPapel(
+            Pdf::loadView('admin.notas.reparaciones.pdf.listado', $datos),
+            $datos['cfgReporte']
+        )->stream('listado_reparacion_y_areas_pendientes.pdf');
     }
 }

@@ -45,6 +45,7 @@
             color: #4b5563;
         }
     </style>
+     @include('admin.notas.reportes.pdf._estilo_dinamico')
 </head>
 <body>
     <table class="sin-borde header-top">
@@ -127,5 +128,6 @@
     <div class="pie">
         Población estudiantil activa consolidada por Grado/Año, Plan de Estudio, Nacionalidad, Sexo y Rango de Edad. Emitido el {{ $fecha_emision }}.
     </div>
+    @include('admin.notas.reportes.pdf._extras_pie')
 </body>
 </html>

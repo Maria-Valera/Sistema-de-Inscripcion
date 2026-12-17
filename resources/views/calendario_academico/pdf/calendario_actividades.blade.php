@@ -149,6 +149,7 @@
             color: #64748b;
         }
     </style>
+    @include('admin.notas.reportes.pdf._estilo_dinamico')
 </head>
 <body>
     {{-- PORTADA --}}
@@ -335,5 +336,6 @@
             </div>
         </div>
     @endforeach
+     @include('admin.notas.reportes.pdf._extras_pie')
 </body>
 </html>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Notas\ConfiguracionReporteService;
 use App\Enums\EstadoCalendario;
 use App\Models\AnioEscolar;
 use App\Support\AnioEscolarSeleccionado;
@@ -423,28 +424,36 @@ class CalendarioAcademicoController extends Controller
     }
 
     /** Reporte PDF del Calendario Escolar con sus Actividades, Feriados y Efemérides mes por mes. */
-    public function reporteCalendarioPdf(CalendarioAcademico $calendarioAcademico, ReporteCalendarioService $service): Response
+    public function reporteCalendarioPdf(CalendarioAcademico $calendarioAcademico, ReporteCalendarioService $service,ConfiguracionReporteService $cfgService): Response
     {
         $datos = $service->datosCalendarioPdf($calendarioAcademico);
         $anioTxt = $datos['anio']->inicio_anio_escolar->format('Y') . '_' . $datos['anio']->cierre_anio_escolar->format('Y');
 
-        return Pdf::loadView('calendario_academico.pdf.calendario_actividades', $datos)
-            ->setPaper('letter', 'portrait')
-            ->stream("calendario_academico_{$anioTxt}.pdf");
+              $datos = $cfgService->enriquecerDatos('calendario_escolar', $service->datosCalendarioPdf($calendarioAcademico));
+      $anioTxt = $datos['anio']->inicio_anio_escolar->format('Y') . '_' . $datos['anio']->cierre_anio_escolar->format('Y');
+
+      return $cfgService->aplicarPapel(
+          Pdf::loadView('calendario_academico.pdf.calendario_actividades', $datos),
+          $datos['cfgReporte']
+      )->stream("calendario_academico_{$anioTxt}.pdf");
     }
 
     /** Reporte PDF del Cronograma de Actividades semanal por Momento Pedagógico (Lapso). */
     public function reporteCronogramaPdf(
         CalendarioAcademico $calendarioAcademico,
         Lapso $lapso,
-        ReporteCalendarioService $service
+        ReporteCalendarioService $service,
+        ConfiguracionReporteService $cfgService
     ): Response {
         abort_if((int) $lapso->anio_escolar_id !== (int) $calendarioAcademico->anio_escolar_id, 404);
 
         $datos = $service->datosCronogramaPdf($calendarioAcademico, $lapso);
 
-        return Pdf::loadView('calendario_academico.pdf.cronograma_actividades', $datos)
-            ->setPaper('letter', 'portrait')
-            ->stream("cronograma_actividades_lapso{$lapso->numero}.pdf");
+      $datos = $cfgService->enriquecerDatos('cronograma_actividades', $service->datosCronogramaPdf($calendarioAcademico, $lapso));
+
+      return $cfgService->aplicarPapel(
+          Pdf::loadView('calendario_academico.pdf.cronograma_actividades', $datos),
+          $datos['cfgReporte']
+      )->stream("cronograma_actividades_lapso{$lapso->numero}.pdf");
     }
 }

@@ -67,6 +67,7 @@
         .barra-blue { background: #3b82f6; height: 8px; }
         .pie { margin-top: 16px; font-size: 8px; color: #64748b; border-top: 1px solid #cbd5e1; padding-top: 5px; }
     </style>
+    @include('admin.notas.reportes.pdf._estilo_dinamico')
 </head>
 <body>
     <table class="sin-borde banner-top">
@@ -197,5 +198,6 @@
     <div class="pie">
         Nota: Los promedios estadísticos consideran exclusivamente las áreas de formación numéricas (excluye Orientación y Convivencia y Grupos Estables). Escala de aprobación: &ge; {{ $nota_aprobatoria }} puntos.
     </div>
+    @include('admin.notas.reportes.pdf._extras_pie')
 </body>
 </html>

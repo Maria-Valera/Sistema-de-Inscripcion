@@ -11,6 +11,7 @@ use App\Http\Controllers\CalendarioAcademicoController;
 use App\Http\Controllers\CalificacionController;
 use App\Http\Controllers\CierreLapsoController;
 use App\Http\Controllers\ConfiguracionEvaluacionController;
+use App\Http\Controllers\ConfiguracionReporteController;
 use App\Http\Controllers\CorteController;
 use App\Http\Controllers\LapsoController;
 use App\Http\Controllers\NotaMateriaPendienteController;
@@ -166,6 +167,11 @@ Route::middleware(['permission:reportes_notas.ver'])->prefix('reportes_notas')->
     Route::get('aplazados/pdf', [ReporteAplazadosController::class, 'pdf'])->name('aplazados_pdf');
     Route::get('demografica', [ReporteInstitucionalController::class, 'demografica'])->name('demografica');
     Route::get('demografica/pdf', [ReporteInstitucionalController::class, 'demograficaPdf'])->name('demografica_pdf');
+
+    // Configuración personalizable de diseño, hoja, logo, textos y campos de todos los reportes PDF
+    Route::get('configuracion', [ConfiguracionReporteController::class, 'index'])->name('configuracion.index');
+    Route::put('configuracion/{clave}', [ConfiguracionReporteController::class, 'update'])->name('configuracion.update');
+    Route::post('configuracion/{clave}/restaurar', [ConfiguracionReporteController::class, 'restaurar'])->name('configuracion.restaurar');
 });
 
 // Constancia de Estudios: accesible para Admin, Subdirectora y Representante (solo sus representados); bloqueada para Docente.

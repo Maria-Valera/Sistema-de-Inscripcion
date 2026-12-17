@@ -127,6 +127,7 @@
             font-size: 9px;
         }
     </style>
+    @include('admin.notas.reportes.pdf._estilo_dinamico')
 </head>
 <body>
 @foreach ($boletines as $idx => $b)
@@ -165,7 +166,7 @@
             </tr>
         </table>
 
-        <div class="titulo-boletin">BOLETÍN DE CALIFICACIONES</div>
+        <div class="titulo-boletin">{{ (isset($cfgReporte) && trim((string) $cfgReporte->titulo) !== '') ? $cfgReporte->titulo : 'BOLETÍN DE CALIFICACIONES' }}</div>
 
         {{-- Datos del estudiante --}}
         <table class="sin-borde datos-estudiante">
@@ -381,5 +382,6 @@
         </table>
     </div>
 @endforeach
+@include('admin.notas.reportes.pdf._extras_pie')
 </body>
 </html>

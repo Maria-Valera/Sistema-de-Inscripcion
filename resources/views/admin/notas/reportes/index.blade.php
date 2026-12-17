@@ -42,6 +42,9 @@
                             <i class="fas fa-redo-alt me-1"></i> Listado Reparación y Pendientes (PDF)
                         </a>
                     @endcan
+                    <a href="{{ route('admin.reportes_notas.configuracion.index') }}" class="btn btn-dark" title="Personalizar diseño, hoja, logo, textos y campos de todos los reportes PDF">
+                        <i class="fas fa-sliders-h me-1"></i> Configurar Reportes PDF
+                    </a>
                     @can('institucion.ver')
                         <a href="{{ route('admin.institucion.index') }}" class="btn btn-outline-secondary" title="Configurar nombre, dirección y teléfono del plantel para los boletines">
                             <i class="fas fa-phone-alt me-1"></i> Teléfono / Datos del Plantel

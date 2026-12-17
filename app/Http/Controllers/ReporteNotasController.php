@@ -8,6 +8,7 @@ use App\Models\Inscripcion;
 use App\Models\Lapso;
 use App\Models\Seccion;
 use App\Services\Notas\CargaNotasService;
+use App\Services\Notas\ConfiguracionReporteService;
 use App\Services\Notas\ReporteNotasService;
 use App\Support\AnioEscolarSeleccionado;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -111,7 +112,7 @@ class ReporteNotasController extends Controller
     }
 
     /** Boletín de Calificaciones PDF para un estudiante individual (solo lapsos cerrados; prohibido a rol Docente). */
-    public function boletinIndividual(Request $request, Inscripcion $inscripcion, ReporteNotasService $service): Response
+    public function boletinIndividual(Request $request, Inscripcion $inscripcion, ReporteNotasService $service,ConfiguracionReporteService $cfgService): Response
     {
         abort_if(auth()->user()->esSoloDocente(), 403, 'Los docentes no tienen acceso a los boletines de calificaciones.');
 
@@ -127,13 +128,16 @@ class ReporteNotasController extends Controller
         $cedula = $inscripcion->alumno?->persona?->numero_documento ?? $inscripcion->id;
         $nombreArchivo = "boletin_{$cedula}_lapso{$hastaLapso}.pdf";
 
-        return Pdf::loadView('admin.notas.reportes.pdf.boletin', $datos)
-            ->setPaper('letter', 'landscape')
-            ->stream($nombreArchivo);
+              $datos = $cfgService->enriquecerDatos('boletin', $datos);
+
+      return $cfgService->aplicarPapel(
+          Pdf::loadView('admin.notas.reportes.pdf.boletin', $datos),
+          $datos['cfgReporte']
+      )->stream($nombreArchivo);
     }
 
     /** Boletines de Calificaciones PDF por tanda (solo lapsos cerrados; prohibido a rol Docente). */
-    public function boletinSeccion(Request $request, Seccion $seccion, ReporteNotasService $service): Response
+    public function boletinSeccion(Request $request, Seccion $seccion, ReporteNotasService $service,ConfiguracionReporteService $cfgService): Response
     {
         abort_if(auth()->user()->esSoloDocente(), 403, 'Los docentes no tienen acceso a los boletines de calificaciones.');
 
@@ -146,9 +150,12 @@ class ReporteNotasController extends Controller
         $gradoSlug = preg_replace('/\W+/', '', $seccion->grado?->nombre_grado ?? 'grado');
         $nombreArchivo = "boletines_{$gradoSlug}_{$seccion->nombre}_lapso{$hastaLapso}.pdf";
 
-        return Pdf::loadView('admin.notas.reportes.pdf.boletin', $datos)
-            ->setPaper('letter', 'landscape')
-            ->stream($nombreArchivo);
+              $datos = $cfgService->enriquecerDatos('boletin', $datos);
+
+      return $cfgService->aplicarPapel(
+          Pdf::loadView('admin.notas.reportes.pdf.boletin', $datos),
+          $datos['cfgReporte']
+      )->stream($nombreArchivo);
     }
 
     /** Verifica que el lapso solicitado exista y se encuentre cerrado antes de emitir el boletín. */
@@ -179,7 +186,7 @@ class ReporteNotasController extends Controller
     }
 
     /** Sábana de Notas PDF horizontal por Año y Sección. */
-    public function sabana(Seccion $seccion, ReporteNotasService $service): Response
+    public function sabana(Seccion $seccion, ReporteNotasService $service,ConfiguracionReporteService $cfgService): Response
     {
         $anio = AnioEscolarSeleccionado::modelo();
         abort_if(! $anio, 404, 'No hay un año escolar seleccionado.');
@@ -189,9 +196,12 @@ class ReporteNotasController extends Controller
         $gradoSlug = preg_replace('/\W+/', '', $seccion->grado?->nombre_grado ?? 'grado');
         $nombreArchivo = "sabana_notas_{$gradoSlug}_{$seccion->nombre}.pdf";
 
-        return Pdf::loadView('admin.notas.reportes.pdf.sabana', $datos)
-            ->setPaper('legal', 'landscape')
-            ->stream($nombreArchivo);
+      $datos = $cfgService->enriquecerDatos('sabana', $datos);
+
+      return $cfgService->aplicarPapel(
+          Pdf::loadView('admin.notas.reportes.pdf.sabana', $datos),
+          $datos['cfgReporte']
+      )->stream($nombreArchivo);
     }
 
     /** Planilla del Docente ("Registro Informativo de los Procesos de Aprendizaje") en PDF. */
@@ -199,7 +209,8 @@ class ReporteNotasController extends Controller
         CargaAcademica $cargaAcademica,
         Lapso $lapso,
         ReporteNotasService $service,
-        CargaNotasService $cargaService
+        CargaNotasService $cargaService,
+        ConfiguracionReporteService $cfgService
     ): Response {
         abort_unless($cargaService->puedeAcceder($cargaAcademica, auth()->user()), 403, 'Solo puedes descargar la planilla de tus propias cargas académicas.');
 
@@ -211,9 +222,12 @@ class ReporteNotasController extends Controller
         $areaSlug = preg_replace('/\W+/', '', $cargaAcademica->areaFormacion?->siglas ?? $cargaAcademica->grupoEstable?->nombre_grupo_estable ?? 'carga');
         $nombreArchivo = "planilla_docente_{$areaSlug}_lapso{$lapso->numero}.pdf";
 
-        return Pdf::loadView('admin.notas.reportes.pdf.planilla_docente', $datos)
-            ->setPaper('legal', 'landscape')
-            ->stream($nombreArchivo);
+              $datos = $cfgService->enriquecerDatos('planilla_docente', $datos);
+
+      return $cfgService->aplicarPapel(
+          Pdf::loadView('admin.notas.reportes.pdf.planilla_docente', $datos),
+          $datos['cfgReporte']
+      )->stream($nombreArchivo);
     }
 
     /** Pantalla interactiva de Estadística de Promedios Académicos por Sección y Área. */
@@ -250,7 +264,7 @@ class ReporteNotasController extends Controller
         ));
     }
 
-    public function estadisticaPdf(Request $request, ReporteNotasService $service): Response
+    public function estadisticaPdf(Request $request, ReporteNotasService $service,ConfiguracionReporteService $cfgService): Response
     {
         abort_if(auth()->user()->esSoloDocente(), 403, 'Los docentes no tienen acceso a los reportes estadísticos.');
 
@@ -262,8 +276,11 @@ class ReporteNotasController extends Controller
 
         $datos = $service->datosEstadisticaPromedios($anio, $hastaLapso, $seccionId);
 
-        return Pdf::loadView('admin.notas.reportes.pdf.estadistica', $datos)
-            ->setPaper('letter', 'portrait')
-            ->stream("estadistica_promedios_lapso{$hastaLapso}.pdf");
+      $datos = $cfgService->enriquecerDatos('estadistica_promedios', $datos);
+
+      return $cfgService->aplicarPapel(
+          Pdf::loadView('admin.notas.reportes.pdf.estadistica', $datos),
+          $datos['cfgReporte']
+      )->stream("estadistica_promedios_lapso{$hastaLapso}.pdf");
     }
 }

@@ -66,6 +66,7 @@
             color: #374151;
         }
     </style>
+    @include('admin.notas.reportes.pdf._estilo_dinamico')
 </head>
 <body>
     {{-- Encabezado oficial fiel a la sábana escaneada --}}
@@ -76,7 +77,7 @@
                 <div class="plantel">{{ $institucion?->nombre ?? 'LICEO GRAL JUAN GUILLERMO IRIBARREN' }}</div>
             </td>
             <td style="width: 44%; text-align: center;">
-                <div class="titulo">Notas de Lapso y Definitiva</div>
+                <div class="titulo">{{ (isset($cfgReporte) && trim((string) $cfgReporte->titulo) !== '') ? $cfgReporte->titulo : 'Notas de Lapso y Definitiva' }}</div>
                 <div style="font-size: 8.5px; margin-top: 2px;">
                     Grado/Año: <strong>{{ $seccion->grado?->nombre_grado }}</strong>
                     &nbsp;&nbsp;·&nbsp;&nbsp;
@@ -143,5 +144,6 @@
             {{ $columnas->map(fn ($c) => "{$c['abrev']}: {$c['nombre']}")->implode(' · ') }}
         </div>
     @endif
+    @include('admin.notas.reportes.pdf._extras_pie')
 </body>
 </html>

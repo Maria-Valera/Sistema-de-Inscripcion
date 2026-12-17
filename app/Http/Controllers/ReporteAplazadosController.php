@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Notas\ConfiguracionReporteService;
 use App\Models\AreaFormacion;
 use App\Models\Inscripcion;
 use App\Models\Seccion;
@@ -62,7 +63,7 @@ class ReporteAplazadosController extends Controller
         ));
     }
 
-    public function pdf(Request $request, ReporteAplazadosService $service): Response
+    public function pdf(Request $request, ReporteAplazadosService $service,ConfiguracionReporteService $cfgService): Response
     {
         abort_if(auth()->user()->esSoloDocente(), 403, 'Los docentes no tienen acceso a los reportes estadísticos.');
         $anio = AnioEscolarSeleccionado::modelo();
@@ -75,8 +76,11 @@ class ReporteAplazadosController extends Controller
 
         $datos = $service->datosAplazados($anio, auth()->user(), $lapsoId, $corteId, $seccionId, $areaId);
 
-        return Pdf::loadView('admin.notas.reportes.pdf.aplazados', $datos)
-            ->setPaper('letter', 'landscape')
-            ->stream('reporte_estudiantes_aplazados.pdf');
+        $datos = $cfgService->enriquecerDatos('aplazados', $service->datosAplazados($anio, auth()->user(), $lapsoId, $corteId, $seccionId, $areaId));
+
+        return $cfgService->aplicarPapel(
+            Pdf::loadView('admin.notas.reportes.pdf.aplazados', $datos),
+            $datos['cfgReporte']
+        )->stream('reporte_estudiantes_aplazados.pdf');
     }
 }

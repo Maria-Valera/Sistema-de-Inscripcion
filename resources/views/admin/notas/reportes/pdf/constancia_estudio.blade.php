@@ -70,8 +70,27 @@
             line-height: 1.4;
         }
     </style>
+    @include('admin.notas.reportes.pdf._estilo_dinamico')
 </head>
 <body>
+    @php
+        $cfg = $cfgReporte ?? null;
+        $varsConst = [
+            'estudiante' => $estudiante_nombre,
+            'cedula' => "{$estudiante_prefijo}.- {$estudiante_cedula}",
+            'grado' => mb_strtolower($grado_nombre),
+            'seccion' => $seccion_nombre,
+            'anio_escolar' => $periodo_escolar,
+            'director' => "Prof. {$director_nombre}",
+            'cedula_director' => "{$director_prefijo}.- {$director_cedula}",
+            'plantel' => $institucion?->nombre ?? 'Liceo General "Juan Guillermo Iribarren"',
+            'ubicacion' => "{$ciudad}, Municipio {$municipio}, Estado {$estado}",
+            'fecha' => "{$dia_expedicion} de {$mes_expedicion} de {$anio_expedicion}",
+        ];
+        $usaRedaccionCustom = $cfg && $cfg->exists && trim((string) $cfg->cuerpo_texto) !== '';
+        $usaPieCustom = $cfg && $cfg->exists && trim((string) $cfg->pie_pagina) !== '';
+    @endphp
+
     {{-- Encabezado institucional --}}
     <table class="encabezado">
         <tr>
@@ -81,14 +100,20 @@
                 @endif
             </td>
             <td style="width: 62%; vertical-align: middle;">
-                <div class="mppe-izq">
-                    <strong>República Bolivariana de Venezuela</strong><br>
-                    Ministerio del Poder Popular para la Educación<br>
-                    {{ $institucion?->nombre ?? 'Liceo General "Juan Guillermo Iribarren"' }}
-                </div>
+                @if (! $cfg || $cfg->campoActivo('membrete_oficial'))
+                    <div class="mppe-izq">
+                        @if ($cfg && trim((string) $cfg->encabezado_superior) !== '')
+                            {!! nl2br(e($cfg->encabezado_superior)) !!}<br>
+                        @else
+                            <strong>República Bolivariana de Venezuela</strong><br>
+                            Ministerio del Poder Popular para la Educación<br>
+                        @endif
+                        {{ $institucion?->nombre ?? 'Liceo General "Juan Guillermo Iribarren"' }}
+                    </div>
+                @endif
             </td>
             <td style="width: 24%; text-align: right; vertical-align: middle; font-size: 8.5px; color: #4b5563;">
-                @if ($institucion?->codigo_plantel)
+                @if ((! $cfg || $cfg->campoActivo('codigo_dea')) && $institucion?->codigo_plantel)
                     <div><strong>Cód. Plantel:</strong></div>
                     <div>{{ $institucion->codigo_plantel }}</div>
                 @endif
@@ -96,41 +121,52 @@
         </tr>
     </table>
 
-    <div class="titulo">CONSTANCIA DE ESTUDIOS</div>
+    <div class="titulo">{{ ($cfg && trim((string) $cfg->titulo) !== '') ? $cfg->titulo : 'CONSTANCIA DE ESTUDIOS' }}</div>
 
-    <p class="parrafo">
-        Quien suscribe, <strong>Prof. {{ $director_nombre }}</strong>, titular de la Cédula de Identidad N°
-        <strong>{{ $director_prefijo }}.- {{ $director_cedula }}</strong>,
-        <strong>{{ $director_cargo }} del {{ $institucion?->nombre ?? 'Liceo General "Juan Guillermo Iribarren"' }}</strong>,
-        ubicada en el Municipio {{ $municipio }}, Estado {{ $estado }}; por medio de la presente, hace constar que
-        el (la) estudiante (a): <span class="subrayado">{{ $estudiante_nombre }}</span>, titular de la Cédula de
-        Identidad N° <span class="subrayado">{{ $estudiante_prefijo }}.- {{ $estudiante_cedula }}</span>, es estudiante
-        regular de esta institución, cursando el <span class="subrayado">{{ mb_strtolower($grado_nombre) }}</span>,
-        sección: <span class="subrayado">"{{ $seccion_nombre }}"</span> período escolar
-        <strong>{{ $periodo_escolar }}</strong>.
-    </p>
+    @if ($usaRedaccionCustom && isset($cfgService))
+        <p class="parrafo">{!! nl2br(e($cfgService->interpolar($cfg->cuerpo_texto, $varsConst))) !!}</p>
+    @else
+        <p class="parrafo">
+            Quien suscribe, <strong>Prof. {{ $director_nombre }}</strong>, titular de la Cédula de Identidad N°
+            <strong>{{ $director_prefijo }}.- {{ $director_cedula }}</strong>,
+            <strong>{{ $director_cargo }} del {{ $institucion?->nombre ?? 'Liceo General "Juan Guillermo Iribarren"' }}</strong>,
+            ubicada en el Municipio {{ $municipio }}, Estado {{ $estado }}; por medio de la presente, hace constar que
+            el (la) estudiante (a): <span class="subrayado">{{ $estudiante_nombre }}</span>, titular de la Cédula de
+            Identidad N° <span class="subrayado">{{ $estudiante_prefijo }}.- {{ $estudiante_cedula }}</span>, es estudiante
+            regular de esta institución, cursando el <span class="subrayado">{{ mb_strtolower($grado_nombre) }}</span>,
+            sección: <span class="subrayado">"{{ $seccion_nombre }}"</span> período escolar
+            <strong>{{ $periodo_escolar }}</strong>.
+        </p>
+    @endif
 
-    <p class="parrafo">
-        Constancia que se expide a solicitud de la parte interesada, en la Ciudad {{ $ciudad }} a los
-        <span class="subrayado">{{ $dia_expedicion }}</span> días del mes de
-        <span class="subrayado">{{ $mes_expedicion }}</span> de <strong>{{ $anio_expedicion }}</strong>.
-    </p>
+    @if ($usaPieCustom && isset($cfgService))
+        <p class="parrafo">{!! nl2br(e($cfgService->interpolar($cfg->pie_pagina, $varsConst))) !!}</p>
+    @else
+        <p class="parrafo">
+            Constancia que se expide a solicitud de la parte interesada, en la Ciudad {{ $ciudad }} a los
+            <span class="subrayado">{{ $dia_expedicion }}</span> días del mes de
+            <span class="subrayado">{{ $mes_expedicion }}</span> de <strong>{{ $anio_expedicion }}</strong>.
+        </p>
+    @endif
 
     <div class="firma-bloque">
         <div class="linea-firma"></div>
         <div><strong>Prof. {{ $director_nombre }}</strong></div>
         <div><strong>{{ $director_prefijo }}. - {{ $director_cedula }}</strong></div>
-        <div><strong>{{ $director_cargo }}</strong></div>
+        <div><strong>{{ ($cfg && trim((string) $cfg->firma_1) !== '') ? $cfg->firma_1 : $director_cargo }}</strong></div>
     </div>
 
-    <div class="pie-fijo">
-        <strong>{{ $institucion?->nombre ?? 'Liceo General "Juan Guillermo Iribarren"' }}</strong>
-        @if ($institucion?->direccion)
-            · Dirección: {{ $institucion->direccion }}
-        @endif
-        @if ($institucion?->telefono)
-            <br>Telf.: {{ $institucion->telefono }}
-        @endif
-    </div>
+    @if (! $cfg || $cfg->campoActivo('codigo_dea'))
+        <div class="pie-fijo">
+            <strong>{{ $institucion?->nombre ?? 'Liceo General "Juan Guillermo Iribarren"' }}</strong>
+            @if ($institucion?->direccion)
+                · Dirección: {{ $institucion->direccion }}
+            @endif
+            @if ($institucion?->telefono)
+                <br>Telf.: {{ $institucion->telefono }}
+            @endif
+        </div>
+    @endif
+    @include('admin.notas.reportes.pdf._extras_pie')
 </body>
 </html>

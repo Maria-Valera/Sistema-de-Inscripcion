@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Notas\ConfiguracionReporteService;
 use App\Models\Grado;
 use App\Models\Inscripcion;
 use App\Services\Notas\ReporteInstitucionalService;
@@ -44,7 +45,7 @@ class ReporteInstitucionalController extends Controller
         return view('admin.notas.reportes.mis_constancias', compact('anio', 'inscripciones'));
     }
 
-    public function constanciaEstudio(Inscripcion $inscripcion, ReporteInstitucionalService $service): Response
+    public function constanciaEstudio(Inscripcion $inscripcion, ReporteInstitucionalService $service,ConfiguracionReporteService $cfgService): Response
     {
         $user = auth()->user();
         abort_if($user->esSoloDocente(), 403, 'Los docentes no tienen acceso a la constancia de estudios.');
@@ -70,9 +71,14 @@ class ReporteInstitucionalController extends Controller
         $datos = $service->datosConstanciaEstudio($inscripcion);
         $cedula = preg_replace('/\W+/', '', (string) ($inscripcion->alumno?->persona?->numero_documento ?? $inscripcion->id));
 
-        return Pdf::loadView('admin.notas.reportes.pdf.constancia_estudio', $datos)
-            ->setPaper('letter', 'portrait')
-            ->stream("constancia_estudios_{$cedula}.pdf");
+              $datos = $cfgService->enriquecerDatos('constancia_estudio', $service->datosConstanciaEstudio($inscripcion));
+      $datos['cfgService'] = $cfgService;
+      $cedula = preg_replace('/\W+/', '', (string) ($inscripcion->alumno?->persona?->numero_documento ?? $inscripcion->id));
+
+      return $cfgService->aplicarPapel(
+          Pdf::loadView('admin.notas.reportes.pdf.constancia_estudio', $datos),
+          $datos['cfgReporte']
+      )->stream("constancia_estudios_{$cedula}.pdf");
     }
 
     public function demografica(Request $request, ReporteInstitucionalService $service): View
@@ -88,7 +94,7 @@ class ReporteInstitucionalController extends Controller
         return view('admin.notas.reportes.demografica', compact('anio', 'grados', 'gradoId', 'datos'));
     }
 
-    public function demograficaPdf(Request $request, ReporteInstitucionalService $service): Response
+    public function demograficaPdf(Request $request, ReporteInstitucionalService $service,ConfiguracionReporteService $cfgService): Response
     {
         abort_if(auth()->user()->esSoloDocente(), 403, 'Los docentes no tienen acceso a la estadística demográfica.');
 
@@ -98,8 +104,11 @@ class ReporteInstitucionalController extends Controller
         $gradoId = $request->query('grado_id') ? (int) $request->query('grado_id') : null;
         $datos = $service->datosEstadisticaDemografica($anio, $gradoId);
 
-        return Pdf::loadView('admin.notas.reportes.pdf.demografica', $datos)
-            ->setPaper('legal', 'landscape')
-            ->stream('estadistica_demografica_edad_sexo_nacionalidad.pdf');
+      $datos = $cfgService->enriquecerDatos('demografica', $service->datosEstadisticaDemografica($anio, $gradoId));
+
+      return $cfgService->aplicarPapel(
+          Pdf::loadView('admin.notas.reportes.pdf.demografica', $datos),
+          $datos['cfgReporte']
+      )->stream('estadistica_demografica_edad_sexo_nacionalidad.pdf');
     }
 }

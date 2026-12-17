@@ -66,6 +66,7 @@
             margin: 0 auto 3px auto;
         }
     </style>
+    @include('admin.notas.reportes.pdf._estilo_dinamico')
 </head>
 <body>
     @php
@@ -169,5 +170,6 @@
             </td>
         </tr>
     </table>
+    @include('admin.notas.reportes.pdf._extras_pie')
 </body>
 </html>

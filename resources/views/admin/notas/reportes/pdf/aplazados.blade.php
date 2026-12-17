@@ -28,6 +28,7 @@
         .barra-warn { background: #f59e0b; height: 7px; }
         .pie { margin-top: 10px; font-size: 7.5px; color: #64748b; border-top: 1px solid #cbd5e1; padding-top: 4px; }
     </style>
+    @include('admin.notas.reportes.pdf._estilo_dinamico')
 </head>
 <body>
     <table class="sin-borde banner">
@@ -157,5 +158,6 @@
     <div class="pie">
         Indicador analítico de rendimiento por corte evaluativo (considera nota de Art. 112 cuando aplica). Emitido el {{ $fecha_emision }}.
     </div>
+    @include('admin.notas.reportes.pdf._extras_pie')
 </body>
 </html>

@@ -23,6 +23,7 @@
         .bad { color: #991b1b; font-weight: bold; }
         .pie { margin-top: 12px; font-size: 7.5px; color: #64748b; border-top: 1px solid #cbd5e1; padding-top: 4px; }
     </style>
+    @include('admin.notas.reportes.pdf._estilo_dinamico')
 </head>
 <body>
     <table class="sin-borde banner">
@@ -133,5 +134,6 @@
     <div class="pie">
         Nota: En áreas pendientes, el asterisco (*) indica que el estudiante aprobó en una oportunidad anterior. Emitido el {{ $fecha_emision }}.
     </div>
+    @include('admin.notas.reportes.pdf._extras_pie')
 </body>
 </html>
