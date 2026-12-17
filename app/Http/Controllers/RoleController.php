@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Auditoria;
 use Illuminate\Http\Request;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Models\Permission;
@@ -61,6 +62,14 @@ class RoleController extends Controller
                 $role->syncPermissions($permisos);
             }
 
+            Auditoria::registrar(
+                'crear_rol',
+                $role,
+                null,
+                ['name' => $role->name, 'permissions' => array_values($permisos)],
+                "Rol {$role->name} creado"
+            );
+
             return redirect()
                 ->route('admin.roles.index')
                 ->with('success', 'Rol creado correctamente con sus permisos.');
@@ -84,6 +93,9 @@ class RoleController extends Controller
 
         try {
             $role = Role::findOrFail($id);
+            $nombreAnterior = $role->name;
+            $permisosAnteriores = $role->permissions()->pluck('name')->sort()->values()->all();
+
             $role->name = $validated['name'];
             $role->save();
 
@@ -94,6 +106,27 @@ class RoleController extends Controller
                 }
             }
             $role->syncPermissions($permisos);
+            $permisosNuevos = collect($permisos)->sort()->values()->all();
+
+            if ($nombreAnterior !== $role->name) {
+                Auditoria::registrar(
+                    'actualizar_rol',
+                    $role,
+                    ['name' => $nombreAnterior],
+                    ['name' => $role->name],
+                    "Rol {$nombreAnterior} actualizado a {$role->name}"
+                );
+            }
+
+            if ($permisosAnteriores !== $permisosNuevos) {
+                Auditoria::registrar(
+                    'sincronizar_permisos_rol',
+                    $role,
+                    ['permissions' => $permisosAnteriores],
+                    ['permissions' => $permisosNuevos],
+                    "Permisos sincronizados para rol {$role->name}"
+                );
+            }
 
             return redirect()
                 ->route('admin.roles.index')
@@ -120,7 +153,21 @@ class RoleController extends Controller
                     ->with('error', 'El rol principal Admin no puede ser eliminado.');
             }
 
+            $estadoAnterior = [
+                'name'        => $role->name,
+                'permissions' => $role->permissions()->pluck('name')->values()->all(),
+            ];
+            $nombreRol = $role->name;
+
             $role->delete();
+
+            Auditoria::registrar(
+                'eliminar_rol',
+                $role,
+                $estadoAnterior,
+                null,
+                "Rol {$nombreRol} eliminado"
+            );
 
             return redirect()
                 ->route('admin.roles.index')

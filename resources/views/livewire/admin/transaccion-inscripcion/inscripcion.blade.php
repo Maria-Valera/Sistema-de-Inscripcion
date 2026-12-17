@@ -504,6 +504,25 @@
                     @enderror
                 </div>
 
+                <!-- Campo Pensum -->
+                <div class="floating-group">
+                    <label for="pensum_id">
+                        Plan de Estudio (Pensum) <span class="text-danger">*</span>
+                    </label>
+                    <select wire:model.live="pensumId" id="pensum_id"
+                        class="form-select @error('pensumId') is-invalid @enderror">
+                        <option value="">Seleccione un pensum vigente</option>
+                        @foreach (\App\Models\Pensum::vigentes()->orderByDesc('anio_inicio')->get() as $pensum)
+                            <option value="{{ $pensum->id }}">#{{ $pensum->codigo }} - {{ $pensum->nombre }}</option>
+                        @endforeach
+                    </select>
+                    @error('pensumId')
+                        <div class="invalid-feedback-modern">
+                            <i class="fas fa-exclamation-circle"></i> {{ $message }}
+                        </div>
+                    @enderror
+                </div>
+
                 @if (!$esPrimerGrado)
                     <!-- Campo Sección -->
                     <div class="floating-group">

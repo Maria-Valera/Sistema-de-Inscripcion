@@ -364,6 +364,23 @@ class ValidadorHorarioService
                     $celdasBloqueadas[$d . '_' . $b] = true;
                 }
             }
+
+            $corteManana = $config->bloqueFinMananaEfectivo();
+            $tipoJornada = $dData['docente']->tipo_jornada ?? 'completo';
+            if ($tipoJornada === 'parcial_manana') {
+                for ($d = 1; $d <= $totalDias; $d++) {
+                    for ($b = $corteManana + 1; $b <= $numeroBloques; $b++) {
+                        $celdasBloqueadas[$d . '_' . $b] = true;
+                    }
+                }
+            } elseif ($tipoJornada === 'parcial_tarde') {
+                for ($d = 1; $d <= $totalDias; $d++) {
+                    for ($b = 1; $b <= min($corteManana, $numeroBloques); $b++) {
+                        $celdasBloqueadas[$d . '_' . $b] = true;
+                    }
+                }
+            }
+
             $espaciosLibres = max(0, $totalBloquesSemana - count($celdasBloqueadas));
 
             if ($bloquesReq > $espaciosLibres) {
@@ -427,6 +444,36 @@ class ValidadorHorarioService
                     'mensaje' => "La demanda del tipo de aula '{$tipoAula}' ({$demanda} bloques) supera la oferta disponible ({$oferta} bloques).",
                     'detalle' => "Hay {$aulasActivas} aula(s) activa(s) de tipo '{$tipoAula}' que ofrecen {$bloquesDisponibles} bloques útiles cada una (total {$oferta} bloques).",
                 ];
+            }
+        }
+
+        // 7b. Validar sesiones dobles consecutivas en asignaciones ya guardadas (sin cruzar receso)
+        $recesosBloques = $config->relationLoaded('recesos')
+            ? $config->recesos->pluck('despues_de_bloque')->map(fn ($b) => (int) $b)->all()
+            : $config->recesos()->pluck('despues_de_bloque')->map(fn ($b) => (int) $b)->all();
+
+        $asignacionesExistentes = \App\Models\HorarioAsignacion::where('anio_escolar_id', $anio)
+            ->with('cargaAcademica.areaFormacion')
+            ->get()
+            ->groupBy(fn ($a) => $a->carga_academica_id . '_' . ($a->dia instanceof Dia ? $a->dia->value : (int) $a->dia));
+
+        foreach ($asignacionesExistentes as $grupo) {
+            if ($grupo->count() < 2) {
+                continue;
+            }
+            $bloquesOrdenados = $grupo->pluck('bloque')->map(fn ($b) => (int) $b)->sort()->values()->all();
+            for ($i = 0; $i < count($bloquesOrdenados) - 1; $i++) {
+                $b1 = $bloquesOrdenados[$i];
+                $b2 = $bloquesOrdenados[$i + 1];
+                if ($b2 !== $b1 + 1 || in_array($b1, $recesosBloques, true)) {
+                    $areaNom = $grupo->first()->cargaAcademica?->areaFormacion?->nombre_area_formacion ?? 'Área';
+                    $errores[] = [
+                        'codigo' => 'sesion_doble_no_consecutiva',
+                        'mensaje' => "La sesión doble de {$areaNom} (bloques {$b1} y {$b2}) no es consecutiva o cruza un receso.",
+                        'detalle' => 'Las sesiones de 90 min deben ocupar 2 bloques consecutivos del mismo día sin cruzar un receso.',
+                    ];
+                    break;
+                }
             }
         }
 

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Inscripcion;
 use App\Models\Grado;
+use App\Models\Seccion;
 use App\Models\Alumno;
 use App\Models\Persona;
 use App\DTOs\InscripcionData;
@@ -12,6 +13,7 @@ use App\Models\InscripcionProsecucion;
 use App\Support\AnioEscolarSeleccionado;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Carbon\Carbon;
 
 class InscripcionService
@@ -46,8 +48,9 @@ class InscripcionService
             ->where(function ($q) use ($grado, $anioEscolarActivo) {
                 if ((int) $grado->numero_grado === 1) {
                     $q->where(function ($qq) use ($anioEscolarActivo) {
-                        $qq->whereHas('nuevoIngreso', function ($n) use ($anioEscolarActivo) {
-                            $n->where('inscripcion_nuevo_ingresos.anio_escolar_id', $anioEscolarActivo->id);
+                        $qq->where(function ($sub) use ($anioEscolarActivo) {
+                            $sub->where('inscripcions.anio_escolar_id', $anioEscolarActivo->id)
+                                ->whereHas('nuevoIngreso');
                         })
                             ->orWhereHas('prosecucion', function ($p) use ($anioEscolarActivo) {
                                 $p->where('inscripcion_prosecucions.anio_escolar_id', $anioEscolarActivo->id)
@@ -105,6 +108,16 @@ class InscripcionService
         DB::beginTransaction();
 
         try {
+            // Validar que la sección no esté cerrada
+            if ($data->seccion_id) {
+                $seccion = Seccion::find($data->seccion_id);
+                if ($seccion && $seccion->estado === 'cerrada') {
+                    throw ValidationException::withMessages([
+                        'seccion_id' => 'La sección seleccionada ya está cerrada y no acepta más estudiantes.',
+                    ]);
+                }
+            }
+
             // Validar cupos disponibles
             if (!$this->verificarCuposDisponibles($data->grado_id)) {
                 throw new \Exception('El grado ha alcanzado el límite de cupos disponibles.');

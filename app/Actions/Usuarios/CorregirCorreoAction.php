@@ -5,6 +5,7 @@ namespace App\Actions\Usuarios;
 use App\Models\Auditoria;
 use App\Models\Persona;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class CorregirCorreoAction
@@ -56,12 +57,21 @@ class CorregirCorreoAction
             'email' => $nuevoCorreo,
         ]);
 
-        // Si la Persona tiene un User asociado, actualizar también en users e invalidar verificación
+        // Si la Persona tiene un User asociado, actualizar también en users, invalidar verificación y notificar
         if ($userAsociado) {
             $userAsociado->forceFill([
                 'email'             => $nuevoCorreo,
                 'email_verified_at' => null,
             ])->save();
+
+            try {
+                $userAsociado->sendEmailVerificationNotification();
+            } catch (\Throwable $e) {
+                Log::error('Error al enviar correo de verificación tras corregir correo: ' . $e->getMessage(), [
+                    'user_id' => $userAsociado->id,
+                    'email'   => $nuevoCorreo,
+                ]);
+            }
         }
 
         // Auditar acción como 'correo_corregido'

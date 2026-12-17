@@ -269,7 +269,11 @@ class GestionarUsuarios extends Component
         $this->passwordTemporalGenerada = $tempPass;
         $this->usuarioPasswordTemporal = $user->email;
 
-        session()->flash('success', "Se generó una nueva contraseña temporal y se envió a {$user->email}.");
+        if ($action->ultimoCorreoEnviado) {
+            session()->flash('success', "Se generó una nueva contraseña temporal y se envió a {$user->email}.");
+        } else {
+            session()->flash('warning', "Se generó una nueva contraseña temporal, pero no se pudo enviar el correo a {$user->email}. Entrégala manualmente.");
+        }
     }
 
 
@@ -444,7 +448,13 @@ class GestionarUsuarios extends Component
                 return redirect()->route('representante.editar', ['id' => $representante->id]);
             }
 
-            session()->flash('success', "Usuario creado exitosamente con contraseña temporal para {$user->email}.");
+            $correoEnviado = $resultado['correo_enviado'] ?? true;
+
+            if ($correoEnviado === false) {
+                session()->flash('warning', "Usuario creado, pero no se pudo enviar el correo a {$user->email}. Entrega la contraseña temporal manualmente.");
+            } else {
+                session()->flash('success', "Usuario creado exitosamente con contraseña temporal para {$user->email}.");
+            }
             $this->cerrarModalCrear();
 
         } catch (\Illuminate\Validation\ValidationException $e) {

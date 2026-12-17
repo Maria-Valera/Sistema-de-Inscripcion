@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Auditoria;
 use Illuminate\Foundation\Auth\SendsPasswordResetEmails;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 
 class ForgotPasswordController extends Controller
@@ -35,7 +36,13 @@ class ForgotPasswordController extends Controller
 
         // We will send the password reset link to this user's e-mail address.
         // But first, we'll check if the email exists in the database.
-        $status = Password::sendResetLink($request->only('email'));
+        try {
+            Password::sendResetLink($request->only('email'));
+        } catch (\Throwable $e) {
+            Log::error('Error al enviar enlace de restablecimiento de contraseña: ' . $e->getMessage(), [
+                'email' => $request->input('email'),
+            ]);
+        }
 
         // Registrar en auditoría (sin revelar si el usuario existe)
         Auditoria::registrar(

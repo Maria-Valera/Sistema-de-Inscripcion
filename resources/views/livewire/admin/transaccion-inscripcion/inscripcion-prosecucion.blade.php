@@ -647,6 +647,26 @@
                         @endif
                     </div>
 
+                    <!-- Campo Pensum -->
+                    <div class="mb-3">
+                        <label for="pensum_id" class="form-label fw-semibold mb-2" style="color: #334155;">
+                            <i class="fas fa-book-open me-1" style="color: #4A6FC1;"></i>
+                            Plan de Estudio (Pensum) <span class="text-danger">*</span>
+                        </label>
+                        <select wire:model.live="pensumId" id="pensum_id"
+                            class="form-select @error('pensumId') is-invalid @enderror">
+                            <option value="">Seleccione un pensum vigente</option>
+                            @foreach (\App\Models\Pensum::vigentes()->orderByDesc('anio_inicio')->get() as $pensum)
+                                <option value="{{ $pensum->id }}">#{{ $pensum->codigo }} - {{ $pensum->nombre }}</option>
+                            @endforeach
+                        </select>
+                        @error('pensumId')
+                            <div class="invalid-feedback-modern" style="display: block;">
+                                <i class="fas fa-exclamation-circle"></i> {{ $message }}
+                            </div>
+                        @enderror
+                    </div>
+
                     @if (!$esPrimerGrado && $gradoPromocionId)
                         <!-- Campo Sección -->
                         <div>

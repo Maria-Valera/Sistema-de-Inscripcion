@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Auth;
 use App\Http\Controllers\AnioEscolarController;
+use App\Http\Controllers\AuditoriaReporteController;
 use App\Http\Controllers\RepresentanteController;
 use App\Http\Controllers\BancoController;
 use App\Http\Controllers\EtniaIndigenaController;
@@ -315,6 +316,12 @@ Route::middleware(['auth', 'verified', 'forzar.cambio.password'])->prefix('admin
         return view('admin.auditoria.index');
     })->middleware('permission:auditoria.ver')
       ->name('auditoria.index');
+    Route::get('auditoria/pdf', [AuditoriaReporteController::class, 'exportarPdf'])
+        ->middleware('permission:auditoria.ver')
+        ->name('auditoria.export.pdf');
+    Route::get('auditoria/csv', [AuditoriaReporteController::class, 'exportarCsv'])
+        ->middleware('permission:auditoria.ver')
+        ->name('auditoria.export.csv');
 
     Route::middleware(['verificar.anio.escolar', 'permission:usuarios_accesos.gestionar'])->group(function () {
         Route::post('roles/modales/store', [RoleController::class, 'store'])->name('roles.modales.store');
@@ -467,6 +474,11 @@ Route::middleware(['auth', 'verified', 'forzar.cambio.password'])->prefix('admin
     // ================== HORARIO ==================
     Route::get('horario', [HorarioController::class, 'index'])->middleware('permission:horarios.ver')->name('horario.index');
     Route::get('horario/{grado_id}/{seccion_id}/show-api', [HorarioController::class, 'showApi'])->middleware('permission:horarios.ver')->name('horario.show-api');
+    Route::middleware(['permission:horarios.ver'])->group(function () {
+        Route::get('horario/pdf/seccion', [HorarioController::class, 'pdfPorSeccion'])->name('horario.pdf.seccion');
+        Route::get('horario/pdf/docente', [HorarioController::class, 'pdfPorDocente'])->name('horario.pdf.docente');
+        Route::get('horario/pdf/aula', [HorarioController::class, 'pdfPorAula'])->name('horario.pdf.aula');
+    });
 
     Route::middleware(['permission:horarios.gestionar'])->group(function () {
         Route::get('horario/configuracion', [ConfiguracionHorarioController::class, 'index'])->name('horario.configuracion');
@@ -475,6 +487,8 @@ Route::middleware(['auth', 'verified', 'forzar.cambio.password'])->prefix('admin
         Route::post('horario/posiciones', [PosicionMateriaController::class, 'guardar'])->name('horario.posiciones.guardar');
         Route::get('horario/posiciones/consultar', [PosicionMateriaController::class, 'consultar'])->name('horario.posiciones.consultar');
         Route::get('horario/create', [HorarioController::class, 'create'])->name('horario.create');
+        Route::get('horario/secciones-por-grado', [HorarioController::class, 'seccionesPorGrado'])->name('horario.secciones-por-grado');
+        Route::get('horario/areas-por-seccion', [HorarioController::class, 'areasPorSeccion'])->name('horario.areas-por-seccion');
         Route::get('horario/{grado_id}/{seccion_id}/edit', [HorarioController::class, 'edit'])->name('horario.edit');
         Route::put('horario/{grado_id}/{seccion_id}', [HorarioController::class, 'update'])->name('horario.update');
         Route::delete('horario/{grado_id}/{seccion_id}', [HorarioController::class, 'destroy'])->name('horario.destroy');
@@ -493,6 +507,15 @@ Route::middleware(['auth', 'verified', 'forzar.cambio.password'])->prefix('admin
 Route::middleware(['auth', 'verified', 'forzar.cambio.password', 'role:Representante'])->prefix('portal-representante')->name('portal-representante.')->group(function () {
     Route::get('/', [\App\Http\Controllers\PortalRepresentanteController::class, 'index'])->name('index');
 
+    Route::prefix('mis-representados')->name('representados.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\PortalRepresentanteController::class, 'representadosIndex'])
+            ->name('index');
+        Route::get('/{alumno}/ficha-pdf', [\App\Http\Controllers\PortalRepresentanteController::class, 'representadoFichaPdf'])
+            ->name('ficha-pdf');
+        Route::get('/{alumno}/horario-pdf', [\App\Http\Controllers\PortalRepresentanteController::class, 'representadoHorarioPdf'])
+            ->name('horario-pdf');
+    });
+
     Route::prefix('prosecucion')->name('prosecucion.')->group(function () {
         Route::get('/', [\App\Http\Controllers\PortalRepresentanteController::class, 'prosecucionIndex'])
             ->middleware('permission:portal_prosecucion.ver_planilla')
@@ -509,6 +532,15 @@ Route::middleware(['auth', 'verified', 'forzar.cambio.password', 'role:Represent
         Route::get('/imprimir', [\App\Http\Controllers\PortalRepresentanteController::class, 'carnetImprimir'])
             ->middleware('permission:portal_carnets.generar_estudiante')
             ->name('imprimir');
+    });
+
+    Route::prefix('grupos-estables')->name('grupos-estables.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\RepresentanteGrupoEstableController::class, 'index'])
+            ->name('index');
+        Route::get('/{inscripcion}/inscribir', [\App\Http\Controllers\RepresentanteGrupoEstableController::class, 'create'])
+            ->name('create');
+        Route::post('/{inscripcion}/inscribir', [\App\Http\Controllers\RepresentanteGrupoEstableController::class, 'store'])
+            ->name('store');
     });
 });
 

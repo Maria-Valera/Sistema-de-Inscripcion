@@ -10,6 +10,7 @@ use App\Models\Persona;
 use App\Models\Representante;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -79,6 +80,8 @@ class CrearUsuarioParaPersonaAction
                         'genero_id'         => $generoDefecto->id,
                         'status'            => 1,
                     ]);
+                } elseif (!empty($datos['email']) && $persona->email !== $datos['email']) {
+                    $persona->update(['email' => $datos['email']]);
                 }
             }
 
@@ -178,11 +181,17 @@ class CrearUsuarioParaPersonaAction
             $user->syncRoles($rolesAAsignar);
 
             // G) Enviar correo con credenciales temporales si fue generado administrativamente
+            $correoEnviado = null;
             if ($passwordTemporal && !$esAutoRegistro) {
                 try {
                     Mail::to($user->email)->send(new AccesoUsuarioMailable($user, $passwordTemporal));
+                    $correoEnviado = true;
                 } catch (\Throwable $e) {
-                    // Prevenir caída si hay problemas de red/smtp
+                    $correoEnviado = false;
+                    Log::error('Error al enviar correo de acceso al crear usuario: ' . $e->getMessage(), [
+                        'user_id' => $user->id,
+                        'email'   => $user->email,
+                    ]);
                 }
             }
 
@@ -203,6 +212,7 @@ class CrearUsuarioParaPersonaAction
             return [
                 'user'                      => $user,
                 'password_temporal'         => $passwordTemporal,
+                'correo_enviado'            => $correoEnviado,
                 'persona'                   => $persona,
                 'redirigir_a_docente'       => $redirigirDocente,
                 'redirigir_a_representante' => $redirigirRepresentante,

@@ -5,25 +5,82 @@
 @section('css')
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
     <link rel="stylesheet" href="{{ asset('css/modal-styles.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/design-system.css') }}?v={{ @filemtime(public_path('css/design-system.css')) }}">
     <style>
+        .hero-header-modern {
+            background: linear-gradient(135deg, #4A6FC1 0%, #3B5BA5 100%) !important;
+            border: none !important;
+            border-radius: 14px !important;
+            box-shadow: 0 4px 14px rgba(74, 111, 193, 0.25) !important;
+            padding: 1.25rem 1.5rem !important;
+            margin-bottom: 0.75rem !important;
+            color: #FFFFFF !important;
+        }
+        .hero-header-modern .icon-wrapper {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.2) !important;
+            color: #FFFFFF !important;
+            border: 1px solid rgba(255, 255, 255, 0.25) !important;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            flex-shrink: 0;
+            box-shadow: none !important;
+        }
+        .hero-header-modern .icon-wrapper i { color: #FFFFFF !important; }
+        .hero-header-modern .title-main {
+            color: #FFFFFF !important;
+            font-size: 1.45rem !important;
+            font-weight: 700 !important;
+            margin: 0 !important;
+        }
+        .hero-header-modern .title-subtitle {
+            color: rgba(255, 255, 255, 0.85) !important;
+            font-size: 0.88rem !important;
+            margin: 0.25rem 0 0 0 !important;
+        }
+        .btn-hero-white {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 0.5rem !important;
+            background-color: #FFFFFF !important;
+            color: #4A6FC1 !important;
+            border: 1px solid #FFFFFF !important;
+            padding: 0.55rem 1.15rem !important;
+            border-radius: 8px !important;
+            font-size: 0.9rem !important;
+            font-weight: 600 !important;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12) !important;
+            cursor: pointer !important;
+            transition: all 0.18s ease !important;
+        }
+        .btn-hero-white i { color: #4A6FC1 !important; }
+        .btn-hero-white:hover {
+            background-color: #F8FAFC !important;
+            color: #37549A !important;
+            transform: translateY(-1px);
+        }
         .mensaje-error { display: block; color: #dc3545; font-size: 0.8rem; margin-top: 4px; }
         .badge-estado { padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
         .badge-planificado { background: #e5e7eb; color: #374151; }
         .badge-abierto { background: #d1fae5; color: #065f46; }
         .badge-cerrado { background: #fee2e2; color: #991b1b; }
-        .resumen-puntos { display: flex; align-items: center; gap: 1rem; padding: 1rem 1.25rem; border-radius: 12px; margin-bottom: 1.25rem; font-weight: 600; }
+        .resumen-puntos { display: inline-flex; align-items: center; gap: 0.65rem; padding: 0.4rem 0.85rem; border-radius: 8px; margin-bottom: 0; font-size: 0.85rem; font-weight: 600; }
         .resumen-ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
         .resumen-pendiente { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
-        .resumen-puntos .cifra { font-size: 1.6rem; font-weight: 800; white-space: nowrap; }
+        .resumen-puntos .cifra { font-size: 1.05rem; font-weight: 800; white-space: nowrap; }
         .resumen-alerta { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
         .form-control-modern.campo-invalido { border-color: #dc3545; }
     </style>
 @stop
 
 @section('content_header')
-    <div class="content-header-modern">
-        <div class="header-content">
-            <div class="header-title">
+    <div class="content-header-modern hero-header-modern">
+        <div class="header-content d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div class="header-title d-flex align-items-center gap-3">
                 <div class="icon-wrapper">
                     <i class="fas fa-cut"></i>
                 </div>
@@ -36,13 +93,13 @@
                 </div>
             </div>
             <div class="d-flex gap-2">
-                <a href="{{ route('admin.lapsos.index') }}" class="btn btn-outline-secondary">
-                    <i class="fas fa-arrow-left"></i> Volver a lapsos
+                <a href="{{ route('admin.lapsos.index') }}" class="btn btn-outline-light" style="border-radius: 8px; font-weight: 600;">
+                    <i class="fas fa-arrow-left me-1"></i> Volver a lapsos
                 </a>
                 @can('cortes.gestionar')
                     @if ($puedeCrear && \App\Support\AnioEscolarSeleccionado::esActual() && $lapso->estado !== \App\Enums\EstadoLapso::Cerrado)
-                        <button type="button" class="btn-primary-modern" data-bs-toggle="modal" data-bs-target="#crearCorte">
-                            <i class="fas fa-plus me-1"></i> <span>Nuevo corte</span>
+                        <button type="button" class="btn-hero-white" data-bs-toggle="modal" data-bs-target="#crearCorte">
+                            <i class="fas fa-plus"></i> <span>Nuevo corte</span>
                         </button>
                     @endif
                 @endcan
@@ -59,26 +116,28 @@
         @if ($config)
             @php $texto = fn ($n) => rtrim(rtrim(number_format($n, 2, '.', ''), '0'), '.'); @endphp
                         @php $cantidad = $cortes->count(); @endphp
-            <div class="resumen-puntos {{ $cantidad > 0 ? 'resumen-ok' : 'resumen-pendiente' }}">
-                <span class="cifra">{{ $texto($totalLapso) }} pts</span>
-                <span>
-                    @if ($cantidad > 0)
-                        <i class="fas fa-check-circle"></i> {{ $cantidad }} {{ $cantidad === 1 ? 'corte' : 'cortes' }}: el lapso vale {{ $texto($totalLapso) }} puntos.
-                    @else
-                        <i class="fas fa-exclamation-triangle"></i> Este lapso todavía no tiene cortes: créalos antes de abrirlo.
-                    @endif
-                    @if ($lapso->estado !== \App\Enums\EstadoLapso::Planificado)
-                        Con el lapso {{ strtolower($lapso->estado->label()) }} ya no se agregan ni se borran cortes.
-                    @endif
-                </span>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <div class="resumen-puntos {{ $cantidad > 0 ? 'resumen-ok' : 'resumen-pendiente' }}">
+                    <span class="cifra">{{ $texto($totalLapso) }} pts</span>
+                    <span>
+                        @if ($cantidad > 0)
+                            <i class="fas fa-check-circle"></i> {{ $cantidad }} {{ $cantidad === 1 ? 'corte' : 'cortes' }}: el lapso vale {{ $texto($totalLapso) }} puntos.
+                        @else
+                            <i class="fas fa-exclamation-triangle"></i> Este lapso todavía no tiene cortes: créalos antes de abrirlo.
+                        @endif
+                        @if ($lapso->estado !== \App\Enums\EstadoLapso::Planificado)
+                            Con el lapso {{ strtolower($lapso->estado->label()) }} ya no se agregan ni se borran cortes.
+                        @endif
+                    </span>
+                </div>
+                @if ($cantidad > 0)
+                    <p class="text-muted mb-0" style="font-size: 0.8rem;">
+                        <i class="fas fa-calculator me-1"></i>
+                        Nota del lapso = suma de los cortes ÷ {{ $cantidad }}
+                        (ej.: {{ $texto($totalLapso) }} ÷ {{ $cantidad }} = {{ $texto($totalLapso / $cantidad) }}).
+                    </p>
+                @endif
             </div>
-            @if ($cantidad > 0)
-                <p class="text-muted mb-3" style="margin-top: -0.5rem">
-                    <i class="fas fa-calculator me-1"></i>
-                    Nota del lapso = suma de los cortes ÷ {{ $cantidad }}
-                    (ej.: {{ $texto($totalLapso) }} ÷ {{ $cantidad }} = {{ $texto($totalLapso / $cantidad) }}).
-                </p>
-            @endif
         @else
             <div class="alert alert-warning">
                 Este año escolar no tiene configuración de evaluación. Créala primero en

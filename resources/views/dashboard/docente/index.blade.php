@@ -284,6 +284,60 @@
             </div>
         </div>
 
+        @php
+            $vEstado = $ventanaDisponibilidad['estado'] ?? 'sin_configurar';
+            $vClase = match ($vEstado) {
+                'abierta' => 'alert-success',
+                'proxima' => 'alert-warning',
+                default => 'alert-secondary',
+            };
+            $vEtiqueta = match ($vEstado) {
+                'abierta' => 'Abierta',
+                'proxima' => 'Próxima a abrir',
+                'cerrada' => 'Cerrada',
+                default => 'Sin configurar',
+            };
+        @endphp
+        <div class="alert {{ $vClase }} d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4 shadow-sm" role="alert" style="border-radius: 12px;">
+            <div class="d-flex align-items-center gap-2">
+                <i class="fas fa-calendar-times fa-lg"></i>
+                <div>
+                    <span class="badge bg-dark bg-opacity-10 text-dark me-1">{{ $vEtiqueta }}</span>
+                    <strong>Disponibilidad Docente:</strong>
+                    <span>{{ $ventanaDisponibilidad['mensaje'] ?? 'No configurada.' }}</span>
+                </div>
+            </div>
+            @can('mi_disponibilidad.ver')
+                <a href="{{ route('admin.mi-disponibilidad.index') }}" class="btn btn-sm btn-primary fw-semibold" style="border-radius: 8px;">
+                    <i class="fas fa-calendar-check me-1"></i> Mi Disponibilidad
+                </a>
+            @endcan
+        </div>
+
+        @php
+            $gOferta = $ventanasGrupos['oferta'] ?? ['estado' => 'sin_configurar', 'mensaje' => 'No configurado.'];
+            $gInsc = $ventanasGrupos['inscripcion'] ?? ['estado' => 'sin_configurar', 'mensaje' => 'No configurado.'];
+            $gClase = match ($gOferta['estado']) {
+                'abierta' => 'alert-success',
+                'proxima' => 'alert-warning',
+                default => 'alert-secondary',
+            };
+        @endphp
+        <div class="alert {{ $gClase }} d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4 shadow-sm" role="alert" style="border-radius: 12px;">
+            <div class="d-flex align-items-center gap-2">
+                <i class="fas fa-futbol fa-lg"></i>
+                <div>
+                    <div><strong>Grupos Estables — Oferta:</strong> {{ $gOferta['mensaje'] }}</div>
+                    <div class="small"><strong>Inscripción (Representantes):</strong> {{ $gInsc['mensaje'] }}</div>
+                </div>
+            </div>
+            @can('mis_grupos.ver')
+                <a href="{{ route('admin.mis-grupos.index') }}" class="btn btn-sm btn-primary fw-semibold" style="border-radius: 8px;">
+                    <i class="fas fa-futbol me-1"></i> Mis Grupos Estables
+                </a>
+            @endcan
+        </div>
+
         <div class="stats-grid">
             <div class="stat-card primary">
                 <div class="stat-card-header">

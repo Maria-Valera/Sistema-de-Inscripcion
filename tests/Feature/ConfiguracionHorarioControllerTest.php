@@ -286,4 +286,35 @@ class ConfiguracionHorarioControllerTest extends TestCase
 
         $response->assertSessionHas('error');
     }
+
+    public function test_configuracion_sin_division_no_muestra_turno_tarde_y_muestra_turno_manana_unico(): void
+    {
+        \App\Models\ConfiguracionHorario::create([
+            'hora_inicio' => '07:00:00',
+            'numero_bloques' => 8,
+            'bloque_fin_manana' => 8,
+            'duracion_bloque_min' => 45,
+            'minutos_entre_bloques' => 0,
+        ]);
+
+        $response = $this->actingAs($this->user)->get(route('admin.horario.configuracion'));
+        $response->assertStatus(200);
+        $response->assertSee('Turno mañana: B1..B8 (Sin división de tarde)');
+        $response->assertDontSee('Mañana: B1..B4');
+    }
+
+    public function test_configuracion_con_corte_4_muestra_division_manana_y_tarde(): void
+    {
+        \App\Models\ConfiguracionHorario::create([
+            'hora_inicio' => '07:00:00',
+            'numero_bloques' => 8,
+            'bloque_fin_manana' => 4,
+            'duracion_bloque_min' => 45,
+            'minutos_entre_bloques' => 0,
+        ]);
+
+        $response = $this->actingAs($this->user)->get(route('admin.horario.configuracion'));
+        $response->assertStatus(200);
+        $response->assertSee('Mañana: B1..B4 · Tarde: B5..B8');
+    }
 }

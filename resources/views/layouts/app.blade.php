@@ -158,7 +158,7 @@
                 if (typeof Livewire !== 'undefined' && Livewire.hook) {
                     Livewire.hook('request', ({ fail }) => {
                         fail(({ status, preventDefault }) => {
-                            if (status === 0 || status === 500) {
+                            if ((status === 0 && !navigator.onLine) || status === 500) {
                                 if (window.Swal) {
                                     Swal.fire({
                                         icon: 'error',

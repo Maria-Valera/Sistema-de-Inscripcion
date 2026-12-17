@@ -24,6 +24,8 @@ class Inscripcion extends Component
     public $madreId;
     public $representanteLegalId;
     public $gradoId;
+    public $pensumId = null;
+    public $pensumsVigentes = [];
     public $seccion_id = null;
     public $infoCupos = null;
     public $alumnoSeleccionado = null;
@@ -161,6 +163,13 @@ class Inscripcion extends Component
             'gradoId' => [
                 'required',
                 'exists:grados,id',
+            ],
+            'pensumId' => [
+                'required',
+                'integer',
+                \Illuminate\Validation\Rule::exists('pensums', 'id')
+                    ->where('status', true)
+                    ->whereNull('anio_fin'),
             ],
             'seccion_id' => $this->esPrimerGrado
                 ? 'nullable'
@@ -799,6 +808,7 @@ class Inscripcion extends Component
             'anio_egreso' => $this->anio_egreso,
             'expresion_literaria_id' => $this->expresion_literaria_id,
             'grado_id' => $this->gradoId,
+            'pensum_id' => $this->pensumId,
             'seccion_id' => $this->seccion_id,
             'padre_id' => $this->padreId,
             'madre_id' => $this->madreId,

@@ -23,8 +23,21 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // God Mode: El Admin ignora todas las Policies y permisos
+        // God Mode: El Admin ignora todas las Policies y permisos (excepto menú exclusivo del Portal del Representante)
         Gate::before(function ($user, $ability) {
+            if (in_array($ability, [
+                'portal-representante-menu',
+                'portal_prosecucion.registrar',
+                'portal_prosecucion.ver_planilla',
+                'portal_carnets.ver_estudiante',
+            ], true)) {
+                if (!$user->hasRole('Representante')) {
+                    return false;
+                }
+
+                return $ability === 'portal-representante-menu' ? true : null;
+            }
+
             if ($user->hasRole('Admin')) {
                 return true;
             }

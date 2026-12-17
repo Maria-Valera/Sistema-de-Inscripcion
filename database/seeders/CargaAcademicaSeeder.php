@@ -71,33 +71,44 @@ class CargaAcademicaSeeder extends Seeder
             return;
         }
 
-        // 2. Garantizar la Configuración Global de Horario (07:00 AM, 8 bloques de 90 min)
-        ConfiguracionHorario::firstOrCreate(
+        // 2. Garantizar la Configuración Global de Horario (07:00 AM, 8 bloques de 45 min, turno mañana único, receso B2 de 10 min)
+        $configHorario = ConfiguracionHorario::firstOrCreate(
             [],
             [
                 'hora_inicio' => '07:00:00',
                 'numero_bloques' => 8,
-                'duracion_bloque_min' => 90,
+                'bloque_fin_manana' => 8,
+                'duracion_bloque_min' => 45,
                 'minutos_entre_bloques' => 0,
             ]
         );
+        if ($configHorario->recesos()->count() === 0) {
+            $configHorario->recesos()->create([
+                'despues_de_bloque' => 2,
+                'duracion_min' => 10,
+            ]);
+        }
 
         // 3. Ajustar bloques semanales por área según el Pensum MPPE 31059
-        // (En bloques de 90 min, las áreas curriculares van de 1 a 2 bloques semanales)
+        // (En bloques de 45 min: 5° Año suma exactamente 40 bloques semanales)
         $bloquesDefecto = [
-            'Castellano' => 2,
-            'Arte y Patrimonio' => 2,
-            'Ciencias Naturales' => 2,
-            'Biología' => 2,
-            'Matemáticas' => 2,
-            'Educación Física' => 2,
-            'Inglés y otras lenguas extranjeras' => 2,
-            'Geografía, Historia y Ciudadanía' => 2,
+            'Castellano' => 3,
+            'Lengua y Literatura' => 4,
+            'Arte y Patrimonio' => 4,
+            'Ciencias Naturales' => 4,
+            'Biología' => 4,
+            'Matemática' => 4,
+            'Educación Física' => 4,
+            'Inglés' => 3,
+            'Idiomas' => 4,
+            'Geografía, Historia' => 4,
             'Ciencias de la Tierra' => 2,
-            'Física' => 2,
-            'Química' => 2,
-            'Formación para la Soberania Nacional' => 1,
-            'Orientación y Convivencia' => 1,
+            'Física' => 4,
+            'Química' => 4,
+            'Formación para la Soberania' => 2,
+            'Orientación' => 2,
+            'Innovación Tecnológica' => 4,
+            'Participación en los Grupos' => 4,
         ];
 
         foreach ($bloquesDefecto as $nombreArea => $bloques) {
@@ -152,15 +163,15 @@ class CargaAcademicaSeeder extends Seeder
 
         // 5. Títulos y Especialidades de Estudio
         $titulosBase = [
-            'Lengua y Literatura' => ['estudios' => 'Profesor en Lengua y Literatura', 'areas' => ['Castellano']],
-            'Matemáticas' => ['estudios' => 'Profesor en Matemáticas', 'areas' => ['Matemáticas']],
+            'Lengua y Literatura' => ['estudios' => 'Profesor en Lengua y Literatura', 'areas' => ['Castellano', 'Lengua y Literatura']],
+            'Matemáticas' => ['estudios' => 'Profesor en Matemáticas', 'areas' => ['Matemática']],
             'Ciencias Naturales' => ['estudios' => 'Profesor en Ciencias Naturales', 'areas' => ['Ciencias Naturales', 'Biología', 'Ciencias de la Tierra']],
             'Educación Física' => ['estudios' => 'Profesor en Educación Física', 'areas' => ['Educación Física']],
-            'Idiomas Modernos' => ['estudios' => 'Profesor en Idiomas Modernos (Inglés)', 'areas' => ['Inglés y otras lenguas extranjeras']],
-            'Geografía e Historia' => ['estudios' => 'Profesor en Geografía e Historia', 'areas' => ['Geografía, Historia y Ciudadanía', 'Formación para la Soberania Nacional']],
+            'Idiomas Modernos' => ['estudios' => 'Profesor en Idiomas Modernos (Inglés)', 'areas' => ['Inglés', 'Idiomas']],
+            'Geografía e Historia' => ['estudios' => 'Profesor en Geografía e Historia', 'areas' => ['Geografía, Historia', 'Formación para la Soberania']],
             'Física y Química' => ['estudios' => 'Profesor en Física y Química', 'areas' => ['Física', 'Química']],
-            'Arte y Música' => ['estudios' => 'Profesor en Artes Plásticas y Música', 'areas' => ['Arte y Patrimonio']],
-            'Educación Integral' => ['estudios' => 'Profesor en Educación Integral', 'areas' => ['Orientación y Convivencia', 'Formación para la Soberania Nacional']],
+            'Arte y Música' => ['estudios' => 'Profesor en Artes Plásticas y Música', 'areas' => ['Arte y Patrimonio', 'Participación en los Grupos']],
+            'Educación Integral' => ['estudios' => 'Profesor en Educación Integral', 'areas' => ['Orientación', 'Formación para la Soberania', 'Innovación Tecnológica']],
         ];
 
         $titulosMap = [];
@@ -185,7 +196,7 @@ class CargaAcademicaSeeder extends Seeder
             }
         }
 
-        // 6. Docentes calificados: pool de 45 docentes para cubrir sobradamente todas las materias y secciones
+        // 6. Docentes calificados: pool de docentes para cubrir sobradamente todas las materias (Plan 31059 y 31060)
         $tipoDoc = TipoDocumento::first()?->id ?? 1;
         $generoM = Genero::where('genero', 'LIKE', '%M%')->first()?->id ?? 1;
         $generoF = Genero::where('genero', 'LIKE', '%F%')->first()?->id ?? 2;
@@ -193,41 +204,41 @@ class CargaAcademicaSeeder extends Seeder
         $localidad = Localidad::first()?->id ?? 1;
 
         $docentesData = [
-            // Castellano (5 docentes)
-            ['Castellano', 'Lengua y Literatura', 'Carlos', 'Pérez', 'M'],
-            ['Castellano', 'Lengua y Literatura', 'Elena', 'González', 'F'],
-            ['Castellano', 'Lengua y Literatura', 'Pedro', 'Martínez', 'M'],
-            ['Castellano', 'Lengua y Literatura', 'Laura', 'Sánchez', 'F'],
-            ['Castellano', 'Lengua y Literatura', 'Guillermo', 'Morales', 'M'],
-            // Matemáticas (5 docentes)
-            ['Matemáticas', 'Matemáticas', 'José', 'Rodríguez', 'M'],
-            ['Matemáticas', 'Matemáticas', 'María', 'López', 'F'],
-            ['Matemáticas', 'Matemáticas', 'Roberto', 'Díaz', 'M'],
-            ['Matemáticas', 'Matemáticas', 'Carmen', 'Torres', 'F'],
-            ['Matemáticas', 'Matemáticas', 'Ignacio', 'Rivas', 'M'],
-            // Ciencias Naturales / Biología / Ciencias de la Tierra (6 docentes)
-            ['Ciencias Naturales', 'Ciencias Naturales', 'Luis', 'Hernández', 'M'],
-            ['Ciencias Naturales', 'Ciencias Naturales', 'Sofía', 'Gómez', 'F'],
+            // Lengua y Literatura / Castellano (5 docentes)
+            ['Lengua y Literatura', 'Lengua y Literatura', 'Carlos', 'Pérez', 'M'],
+            ['Lengua y Literatura', 'Lengua y Literatura', 'Elena', 'González', 'F'],
+            ['Lengua y Literatura', 'Lengua y Literatura', 'Pedro', 'Martínez', 'M'],
+            ['Lengua y Literatura', 'Lengua y Literatura', 'Laura', 'Sánchez', 'F'],
+            ['Lengua y Literatura', 'Lengua y Literatura', 'Guillermo', 'Morales', 'M'],
+            // Matemática (5 docentes)
+            ['Matemática', 'Matemáticas', 'José', 'Rodríguez', 'M'],
+            ['Matemática', 'Matemáticas', 'María', 'López', 'F'],
+            ['Matemática', 'Matemáticas', 'Roberto', 'Díaz', 'M'],
+            ['Matemática', 'Matemáticas', 'Carmen', 'Torres', 'F'],
+            ['Matemática', 'Matemáticas', 'Ignacio', 'Rivas', 'M'],
+            // Biología, Ambiente y Tecnología / Ciencias Naturales (6 docentes)
+            ['Biología', 'Ciencias Naturales', 'Luis', 'Hernández', 'M'],
+            ['Biología', 'Ciencias Naturales', 'Sofía', 'Gómez', 'F'],
             ['Biología', 'Ciencias Naturales', 'Ricardo', 'Flores', 'M'],
             ['Biología', 'Ciencias Naturales', 'Beatriz', 'Ramírez', 'F'],
-            ['Ciencias de la Tierra', 'Ciencias Naturales', 'Jorge', 'Benítez', 'M'],
-            ['Ciencias de la Tierra', 'Ciencias Naturales', 'Teresa', 'Acosta', 'F'],
+            ['Biología', 'Ciencias Naturales', 'Jorge', 'Benítez', 'M'],
+            ['Biología', 'Ciencias Naturales', 'Teresa', 'Acosta', 'F'],
             // Educación Física (4 docentes)
             ['Educación Física', 'Educación Física', 'Fernando', 'Álvarez', 'M'],
             ['Educación Física', 'Educación Física', 'Patricia', 'Ruiz', 'F'],
             ['Educación Física', 'Educación Física', 'Andrés', 'Castro', 'M'],
             ['Educación Física', 'Educación Física', 'Sergio', 'Guzmán', 'M'],
-            // Inglés (5 docentes)
-            ['Inglés y otras lenguas extranjeras', 'Idiomas Modernos', 'Javier', 'Romero', 'M'],
-            ['Inglés y otras lenguas extranjeras', 'Idiomas Modernos', 'Daniela', 'Contreras', 'F'],
-            ['Inglés y otras lenguas extranjeras', 'Idiomas Modernos', 'Diego', 'Navarro', 'M'],
-            ['Inglés y otras lenguas extranjeras', 'Idiomas Modernos', 'Valentina', 'Mendoza', 'F'],
-            ['Inglés y otras lenguas extranjeras', 'Idiomas Modernos', 'Carolina', 'Pacheco', 'F'],
-            // Geografía, Historia y Ciudadanía (4 docentes)
-            ['Geografía, Historia y Ciudadanía', 'Geografía e Historia', 'Francisco', 'Gutiérrez', 'M'],
-            ['Geografía, Historia y Ciudadanía', 'Geografía e Historia', 'Mónica', 'Salazar', 'F'],
-            ['Geografía, Historia y Ciudadanía', 'Geografía e Historia', 'Alejandro', 'Vargas', 'M'],
-            ['Geografía, Historia y Ciudadanía', 'Geografía e Historia', 'Victoria', 'Castillo', 'F'],
+            // Idiomas / Inglés (5 docentes)
+            ['Idiomas', 'Idiomas Modernos', 'Javier', 'Romero', 'M'],
+            ['Idiomas', 'Idiomas Modernos', 'Daniela', 'Contreras', 'F'],
+            ['Idiomas', 'Idiomas Modernos', 'Diego', 'Navarro', 'M'],
+            ['Idiomas', 'Idiomas Modernos', 'Valentina', 'Mendoza', 'F'],
+            ['Idiomas', 'Idiomas Modernos', 'Carolina', 'Pacheco', 'F'],
+            // Geografía, Historia y Soberanía Nacional (4 docentes)
+            ['Geografía, Historia', 'Geografía e Historia', 'Francisco', 'Gutiérrez', 'M'],
+            ['Geografía, Historia', 'Geografía e Historia', 'Mónica', 'Salazar', 'F'],
+            ['Geografía, Historia', 'Geografía e Historia', 'Alejandro', 'Vargas', 'M'],
+            ['Geografía, Historia', 'Geografía e Historia', 'Victoria', 'Castillo', 'F'],
             // Física y Química (6 docentes)
             ['Física', 'Física y Química', 'Héctor', 'Morales', 'M'],
             ['Física', 'Física y Química', 'Rosa', 'Medina', 'F'],
@@ -235,18 +246,21 @@ class CargaAcademicaSeeder extends Seeder
             ['Química', 'Física y Química', 'Manuel', 'Herrera', 'M'],
             ['Química', 'Física y Química', 'Isabel', 'Suárez', 'F'],
             ['Química', 'Física y Química', 'Natalia', 'Ortiz', 'F'],
-            // Arte y Patrimonio (4 docentes)
-            ['Arte y Patrimonio', 'Arte y Música', 'Gabriel', 'Ortiz', 'M'],
-            ['Arte y Patrimonio', 'Arte y Música', 'Claudia', 'Silva', 'F'],
-            ['Arte y Patrimonio', 'Arte y Música', 'Víctor', 'Ríos', 'M'],
-            ['Arte y Patrimonio', 'Arte y Música', 'Sandra', 'Campos', 'F'],
-            // FSN y Orientación y Convivencia (6 docentes)
-            ['Formación para la Soberania Nacional', 'Geografía e Historia', 'Raúl', 'Campos', 'M'],
-            ['Formación para la Soberania Nacional', 'Educación Integral', 'Adriana', 'Giménez', 'F'],
-            ['Formación para la Soberania Nacional', 'Educación Integral', 'Humberto', 'Silva', 'M'],
-            ['Orientación y Convivencia', 'Educación Integral', 'Enrique', 'Pereira', 'M'],
-            ['Orientación y Convivencia', 'Educación Integral', 'Lucía', 'Castillo', 'F'],
-            ['Orientación y Convivencia', 'Educación Integral', 'Carolina', 'Ramos', 'F'],
+            // Participación en los Grupos / Arte (7 docentes)
+            ['Participación en los Grupos', 'Arte y Música', 'Gabriel', 'Ortiz', 'M'],
+            ['Participación en los Grupos', 'Arte y Música', 'Claudia', 'Silva', 'F'],
+            ['Participación en los Grupos', 'Arte y Música', 'Víctor', 'Ríos', 'M'],
+            ['Participación en los Grupos', 'Arte y Música', 'Sandra', 'Campos', 'F'],
+            ['Participación en los Grupos', 'Arte y Música', 'Miguel', 'Vega', 'M'],
+            ['Participación en los Grupos', 'Arte y Música', 'Andrea', 'Núñez', 'F'],
+            ['Participación en los Grupos', 'Arte y Música', 'Ricardo', 'Navas', 'M'],
+            // Innovación Tecnológica y Orientación Vocacional (6 docentes)
+            ['Innovación Tecnológica', 'Educación Integral', 'Raúl', 'Campos', 'M'],
+            ['Innovación Tecnológica', 'Educación Integral', 'Adriana', 'Giménez', 'F'],
+            ['Innovación Tecnológica', 'Educación Integral', 'Humberto', 'Silva', 'M'],
+            ['Orientación', 'Educación Integral', 'Enrique', 'Pereira', 'M'],
+            ['Orientación', 'Educación Integral', 'Lucía', 'Castillo', 'F'],
+            ['Orientación', 'Educación Integral', 'Carolina', 'Ramos', 'F'],
         ];
 
         $docentesPlantilla = [];
@@ -333,6 +347,9 @@ class CargaAcademicaSeeder extends Seeder
         $grados = Grado::where('status', true)->with('gradoAreaFormacion.area_formacion')->get();
         $totalCargasCreadas = 0;
 
+        // Limpiar cargas académicas previas de los años destino y luego los DocenteAreaGrado huérfanos
+        // para que seeders posteriores (como CargaAcademicaTS0Seeder) no re-generen cargas sobrecargadas
+        $calendariosIds = [];
         foreach ($targetYears as $anioItem) {
             $calendarioAnio = CalendarioAcademico::firstOrCreate(
                 ['anio_escolar_id' => $anioItem->id],
@@ -341,11 +358,22 @@ class CargaAcademicaSeeder extends Seeder
                     'fecha_confirmacion' => now(),
                 ]
             );
+            $calendariosIds[$anioItem->id] = $calendarioAnio->id;
+        }
 
-            // Limpiar cargas académicas previas de áreas en este calendario para evitar docentes sobrecargados
-            CargaAcademica::where('calendario_academico_id', $calendarioAnio->id)
-                ->whereNull('grupo_estable_id')
-                ->delete();
+        CargaAcademica::whereIn('calendario_academico_id', array_values($calendariosIds))
+            ->whereNull('grupo_estable_id')
+            ->delete();
+
+        $dagsEnUso = CargaAcademica::whereNotNull('docente_area_grado_id')
+            ->pluck('docente_area_grado_id')
+            ->all();
+
+        DocenteAreaGrado::where('tipo_asignacion', 'area')
+            ->when(!empty($dagsEnUso), fn($q) => $q->whereNotIn('id', $dagsEnUso))
+            ->delete();
+
+        foreach ($targetYears as $anioItem) {
 
             $docentesPorArea = [];
             foreach ($docentesPlantilla as $p) {
