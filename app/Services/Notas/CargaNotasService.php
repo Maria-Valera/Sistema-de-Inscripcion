@@ -104,7 +104,7 @@ class CargaNotasService
             if (Schema::hasTable('asignacion_nota_miembros')) {
                 $inscripcionIds = DB::table('asignacion_nota_miembros')
                     ->where('carga_academica_id', $carga->id)
-                    ->whereNull('fecha_retiro')
+                    ->when(Schema::hasColumn('asignacion_nota_miembros', 'fecha_retiro'), fn ($q) => $q->whereNull('fecha_retiro'))
                     ->pluck('inscripcion_id');
             }
 
