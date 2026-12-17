@@ -8,9 +8,11 @@ use App\Models\AnioEscolar;
 use App\Support\AnioEscolarSeleccionado;
 use App\Models\CalendarioAcademico;
 use App\Models\CalendarioDia;
+use App\Models\CargaAcademica;
 use App\Models\Lapso;
 use App\Services\Calendario\ReporteCalendarioService;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -189,12 +191,39 @@ class CalendarioAcademicoController extends Controller
      */
     public function destroy(CalendarioAcademico $calendarioAcademico): RedirectResponse
     {
-        $totalEventos = $calendarioAcademico->dias()->count();
-        $calendarioAcademico->delete();
+        $totalCargas = CargaAcademica::where('calendario_academico_id', $calendarioAcademico->id)->count();
+        $totalLapsos = Lapso::where('calendario_academico_id', $calendarioAcademico->id)->count();
 
-        return redirect()
-            ->route('admin.calendario_academico.index')
-            ->with('exito', "Calendario eliminado junto con sus {$totalEventos} eventos.");
+        if ($totalCargas > 0 || $totalLapsos > 0) {
+            $motivos = [];
+            if ($totalCargas > 0) {
+                $motivos[] = "{$totalCargas} carga(s) académica(s)";
+            }
+            if ($totalLapsos > 0) {
+                $motivos[] = "{$totalLapsos} lapso(s)";
+            }
+
+            return redirect()
+                ->route('admin.calendario_academico.index')
+                ->with(
+                    'error',
+                    'No se puede eliminar este calendario académico porque tiene ' . implode(' y ', $motivos)
+                    . ' asociados. Solo se pueden eliminar calendarios que aún no tengan estructura académica vinculada.'
+                );
+        }
+
+        try {
+            $totalEventos = $calendarioAcademico->dias()->count();
+            $calendarioAcademico->delete();
+
+            return redirect()
+                ->route('admin.calendario_academico.index')
+                ->with('exito', "Calendario eliminado junto con sus {$totalEventos} eventos.");
+        } catch (QueryException) {
+            return redirect()
+                ->route('admin.calendario_academico.index')
+                ->with('error', 'No se puede eliminar este calendario académico porque está vinculado a otros registros del sistema.');
+        }
     }
 
     // funcio 8 : aqui se crea un envento manual, si es un rango de dias , genera  UNA fila por cada dia del rango
