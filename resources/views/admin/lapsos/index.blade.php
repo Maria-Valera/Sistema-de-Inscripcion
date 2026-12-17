@@ -120,16 +120,23 @@
                                                     <i class="fas fa-cut"></i>
                                                 </a>
                                             @endcan
+                                            @can('cierre_lapso.ver')
+                                                <a href="{{ route('admin.cierre_lapso.index', $lapso) }}" class="action-btn btn-view" title="Semáforo y cierre del lapso">
+                                                    <i class="fas fa-flag-checkered"></i>
+                                                </a>
+                                            @endcan
                                             @can('lapsos.gestionar')
-                                                @if (\App\Support\AnioEscolarSeleccionado::esActual())
+                                                @if (\App\Support\AnioEscolarSeleccionado::esActual() && $lapso->estado !== \App\Enums\EstadoLapso::Cerrado)
                                                     <button class="action-btn btn-edit" data-bs-toggle="modal"
                                                         data-bs-target="#editarLapso{{ $lapso->id }}" title="Editar">
                                                         <i class="fas fa-pen"></i>
                                                     </button>
-                                                    <button class="action-btn btn-delete" data-bs-toggle="modal"
-                                                        data-bs-target="#eliminarLapso{{ $lapso->id }}" title="Eliminar">
-                                                        <i class="fas fa-trash-alt"></i>
-                                                    </button>
+                                                    @if ($lapso->estado === \App\Enums\EstadoLapso::Planificado)
+                                                        <button class="action-btn btn-delete" data-bs-toggle="modal"
+                                                            data-bs-target="#eliminarLapso{{ $lapso->id }}" title="Eliminar">
+                                                            <i class="fas fa-trash-alt"></i>
+                                                        </button>
+                                                    @endif
                                                 @endif
                                             @endcan
                                         </div>

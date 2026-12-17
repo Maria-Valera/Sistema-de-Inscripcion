@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="{{ asset('css/modal-styles.css') }}">
     <link rel="stylesheet" href="{{ asset('css/pagination.css') }}">
     <link rel="stylesheet" href="{{ asset('css/design-system.css') }}?v={{ @filemtime(public_path('css/design-system.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/maria-tablas.css') }}">
     <style>
         .hero-header-modern {
             background: linear-gradient(135deg, #4A6FC1 0%, #3B5BA5 100%) !important;
@@ -171,16 +172,17 @@
 
             <div class="card-body-modern">
                 <div class="table-wrapper">
-                    <table class="table-modern">
+                    <table class="table-modern table-ajustada">
                         <thead>
                             <tr>
                                 <th style="text-align: center">Año escolar</th>
                                 <th style="text-align: center">Escala</th>
                                 <th style="text-align: center">Aprueba con</th>
                                 <th style="text-align: center">Redondeo</th>
+                                <th style="text-align: center">Alerta reprob.</th>
                                 <th style="text-align: center">Máx. lapsos</th>
-
                                 <th style="text-align: center">Máx. pendientes</th>
+                                <th style="text-align: center">Meses momentos pend.</th>
                                 @can('configuracion_evaluacion.gestionar')
                                     <th style="text-align: center; width: 120px">Acciones</th>
                                 @endcan
@@ -195,8 +197,15 @@
                                     <td style="text-align: center">{{ $config->nota_minima }} a {{ $config->nota_maxima }}</td>
                                     <td style="text-align: center">{{ $config->nota_aprobatoria }}</td>
                                     <td style="text-align: center">{{ $config->regla_redondeo->label() }}</td>
+                                    <td style="text-align: center">{{ rtrim(rtrim(number_format((float) $config->porcentaje_alerta_reprobados, 2, '.', ''), '0'), '.') }}%</td>
                                     <td style="text-align: center">{{ $config->max_lapsos }}</td>
                                     <td style="text-align: center">{{ $config->max_areas_pendientes }}</td>
+                                    <td style="text-align: center; font-size: 0.82rem;">
+                                        M1: {{ \App\Models\ConfiguracionEvaluacion::nombreMes($config->mesDeMomento(1), true) }} ·
+                                        M2: {{ \App\Models\ConfiguracionEvaluacion::nombreMes($config->mesDeMomento(2), true) }} ·
+                                        M3: {{ \App\Models\ConfiguracionEvaluacion::nombreMes($config->mesDeMomento(3), true) }} ·
+                                        M4: {{ \App\Models\ConfiguracionEvaluacion::nombreMes($config->mesDeMomento(4), true) }}
+                                    </td>
                                     @can('configuracion_evaluacion.gestionar')
                                         <td style="text-align: center">
                                             {{-- Solo la del año activo se edita o elimina; las de años anteriores quedan como se usaron --}}
@@ -221,7 +230,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7">
+                                    <td colspan="9">
                                         <div class="empty-state">
                                             <div class="empty-icon"><i class="fas fa-sliders-h"></i></div>
                                             <h4>No hay configuraciones registradas</h4>
@@ -258,20 +267,25 @@
         // Son las mismas reglas que ConfiguracionEvaluacionRequest: el servidor vuelve a validar al guardar.
         document.addEventListener('DOMContentLoaded', () => {
             const reglas = {
-                nota_minima:          { min: 0, max: 99,  nombre: 'La nota mínima' },
-                nota_maxima:          { min: 1, max: 100, nombre: 'La nota máxima' },
-                nota_aprobatoria:     { min: 1, max: 99,  nombre: 'La nota aprobatoria' },
-                max_lapsos:           { min: 1, max: 6,   nombre: 'El máximo de lapsos' },
-                momentos_quedada:     { min: 1, max: 6,   nombre: 'Los momentos para áreas quedadas' },
-                max_areas_pendientes: { min: 0, max: 5,   nombre: 'El máximo de áreas pendientes' },
+                nota_minima:                  { min: 0, max: 99,  nombre: 'La nota mínima', decimal: false },
+                nota_maxima:                  { min: 1, max: 100, nombre: 'La nota máxima', decimal: false },
+                nota_aprobatoria:             { min: 1, max: 99,  nombre: 'La nota aprobatoria', decimal: false },
+                porcentaje_alerta_reprobados: { min: 0, max: 100, nombre: 'El porcentaje de alerta', decimal: true },
+                max_lapsos:                   { min: 1, max: 6,   nombre: 'El máximo de lapsos', decimal: false },
+                momentos_quedada:             { min: 1, max: 6,   nombre: 'Los momentos para áreas quedadas', decimal: false },
+                max_areas_pendientes:         { min: 0, max: 5,   nombre: 'El máximo de áreas pendientes', decimal: false },
             };
 
             function errorDe(campo, form) {
                 const regla = reglas[campo.name];
                 const texto = campo.value.trim();
                 if (texto === '') return 'Este campo es obligatorio.';
-                if (!/^-?\d+$/.test(texto)) return 'Debe ser un número entero.';
-                const valor = parseInt(texto, 10);
+                if (regla.decimal) {
+                    if (isNaN(texto)) return 'Debe ser un número válido.';
+                } else if (!/^-?\d+$/.test(texto)) {
+                    return 'Debe ser un número entero.';
+                }
+                const valor = regla.decimal ? parseFloat(texto) : parseInt(texto, 10);
                 if (valor < regla.min) return `${regla.nombre} debe ser como mínimo ${regla.min}.`;
                 if (valor > regla.max) return `${regla.nombre} debe ser como máximo ${regla.max}.`;
 

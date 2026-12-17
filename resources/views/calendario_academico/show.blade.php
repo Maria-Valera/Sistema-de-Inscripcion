@@ -385,11 +385,29 @@
                         </span>
                     @endif
 
-                    <button class= "btn-create"  onclick="window.location='{{ route('admin.calendario_academico.index') }}'"  class="btn-cancel-modern">
+                    <a href="{{ route('admin.calendario_academico.pdf', $calendario) }}" target="_blank" class="btn btn-sm btn-danger">
+                        <i class="fas fa-file-pdf mr-1"></i> Calendario Escolar (PDF)
+                    </a>
 
-            <i class="fas fa-arrow-left"></i> Volver al listado
+                    @if ($lapsos->isNotEmpty())
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-sm btn-primary dropdown-toggle" data-toggle="dropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="fas fa-calendar-week mr-1"></i> Cronograma (PDF)
+                            </button>
+                            <div class="dropdown-menu dropdown-menu-right">
+                                @foreach ($lapsos as $lap)
+                                    <a class="dropdown-item" target="_blank"
+                                        href="{{ route('admin.calendario_academico.cronograma_pdf', [$calendario, $lap]) }}">
+                                        <i class="fas fa-file-pdf text-danger mr-1"></i> {{ $lap->nombre }} ({{ $lap->fecha_inicio->format('d/m') }} al {{ $lap->fecha_fin->format('d/m') }})
+                                    </a>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
 
-        </button>
+                    <button class="btn-create" onclick="window.location='{{ route('admin.calendario_academico.index') }}'">
+                        <i class="fas fa-arrow-left"></i> Volver al listado
+                    </button>
                 </div>
 
             </div>
@@ -768,6 +786,25 @@
                     </div>
                     <div class="error-message" id="error-evento-fecha-fin-vacia">Debes indicar la fecha de fin.</div>
                     <div class="error-message" id="error-evento-fecha-fin-rango">Debe ser igual o posterior a la fecha de inicio, y dentro del año escolar.</div>
+                </div>
+
+                <!-- Eventos y programación / Responsables (opcional, aparece en el Cronograma PDF) -->
+                <div class="mb-3">
+                    <div class="floating-group mb-0">
+                        <label for="evento-programacion">Eventos y programación / Responsables (opcional · Cronograma PDF)</label>
+                        <input type="text" class="form-control" id="evento-programacion" maxlength="200"
+                               list="sugerencias-programacion" placeholder=" " autocomplete="off">
+                    </div>
+                    <datalist id="sugerencias-programacion">
+                        <option value="Equipo Directivo / Docente / Administrativo">
+                        <option value="Proceso de Inscripción / Equipo Directivo / Docente / Administrativo">
+                        <option value="Entrega de Planificación / Dpto. Evaluación y Control de Estudio / Sub Dirección Académica">
+                        <option value="Dpto. de Evaluación y Control de Estudio">
+                        <option value="Asueto Navideño">
+                    </datalist>
+                    <small class="form-text text-muted" style="font-size: 11.5px;">
+                        Si lo dejas vacío, el Cronograma PDF asignará "Equipo Directivo / Docente / Administrativo" (o "Asueto" si la semana es no laborable).
+                    </small>
                 </div>
 
                 <!-- Fila 3: ¿Es efeméride? + Tipo de día -->
@@ -1780,6 +1817,7 @@ function renderizarLista() {
                 const info = document.createElement('div');
                 info.innerHTML = `
                     <span class="fila-evento-texto">${evento.texto}</span>
+                    ${evento.programacion ? `<div class="small text-muted mb-1"><i class="fas fa-sitemap mr-1"></i> ${evento.programacion}</div>` : ''}
                     <div class="fila-evento-badges">
                         <span class="badge ${evento.categoria === 'no_laborable' ? 'badge-danger' : 'badge-secondary'}">${evento.categoriaLabel}</span>
 
@@ -1871,6 +1909,7 @@ function renderizarLista() {
             document.getElementById('evento-form-error').classList.add('d-none');
             limpiarValidacionEvento();
             document.getElementById('evento-nombre').value = '';
+            document.getElementById('evento-programacion').value = '';
             document.getElementById('evento-fecha-inicio').value = '';
             document.getElementById('evento-fecha-fin').value = '';
             document.getElementById('evento-es-rango').checked = false;
@@ -2010,6 +2049,7 @@ function renderizarLista() {
 
     document.getElementById('modal-evento-form-titulo').textContent = 'Editar evento';
     document.getElementById('evento-nombre').value       = evento.texto;
+    document.getElementById('evento-programacion').value = evento.programacion || '';
     document.getElementById('evento-fecha-inicio').value = evento.fecha;
     document.getElementById('grupo-fecha-fin').classList.add('d-none');
 
@@ -2067,6 +2107,7 @@ function renderizarLista() {
 
             const payload = {
                     nombre:          document.getElementById('evento-nombre').value,
+                    programacion:    document.getElementById('evento-programacion').value.trim() || null,
                     fecha_inicio:    document.getElementById('evento-fecha-inicio').value,
                     fecha_fin:       esRango ? document.getElementById('evento-fecha-fin').value : null,
                     es_efemeride:    esEfemeride ? 1 : 0,

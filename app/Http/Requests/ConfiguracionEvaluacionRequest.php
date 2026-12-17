@@ -29,6 +29,14 @@ class ConfiguracionEvaluacionRequest extends FormRequest
             'anio_escolar_id' => $actual
                 ? $actual->anio_escolar_id
                 : AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->value('id'),
+            'porcentaje_alerta_reprobados' => $this->input(
+                'porcentaje_alerta_reprobados',
+                $actual?->porcentaje_alerta_reprobados ?? 30
+            ),
+            'mes_momento_1' => $this->input('mes_momento_1', $actual?->mes_momento_1 ?? 11),
+            'mes_momento_2' => $this->input('mes_momento_2', $actual?->mes_momento_2 ?? 1),
+            'mes_momento_3' => $this->input('mes_momento_3', $actual?->mes_momento_3 ?? 2),
+            'mes_momento_4' => $this->input('mes_momento_4', $actual?->mes_momento_4 ?? 7),
         ]);
     }
 
@@ -46,8 +54,13 @@ class ConfiguracionEvaluacionRequest extends FormRequest
             'nota_maxima' => ['required', 'integer', 'max:100', 'gt:nota_minima'],
             'nota_aprobatoria' => ['required', 'integer', 'gt:nota_minima', 'lt:nota_maxima'],
             'regla_redondeo' => ['required', Rule::enum(ReglaRedondeo::class)],
+            'porcentaje_alerta_reprobados' => ['required', 'numeric', 'min:0', 'max:100'],
             'max_lapsos' => ['required', 'integer', 'min:1', 'max:6'],
             'momentos_quedada' => ['required', 'integer', 'min:1', 'max:6'],
+            'mes_momento_1' => ['required', 'integer', 'min:1', 'max:12'],
+            'mes_momento_2' => ['required', 'integer', 'min:1', 'max:12'],
+            'mes_momento_3' => ['required', 'integer', 'min:1', 'max:12'],
+            'mes_momento_4' => ['required', 'integer', 'min:1', 'max:12'],
             'max_areas_pendientes' => ['required', 'integer', 'min:0', 'max:5'],
         ];
     }
@@ -62,6 +75,9 @@ class ConfiguracionEvaluacionRequest extends FormRequest
             'nota_aprobatoria.gt' => 'La nota aprobatoria debe ser mayor que la nota mínima.',
             'nota_aprobatoria.lt' => 'La nota aprobatoria debe ser menor que la nota máxima.',
             'regla_redondeo.enum' => 'La regla de redondeo elegida no es válida.',
+            'porcentaje_alerta_reprobados.numeric' => 'El porcentaje de alerta debe ser un número.',
+            'porcentaje_alerta_reprobados.min' => 'El porcentaje de alerta no puede ser menor a 0%.',
+            'porcentaje_alerta_reprobados.max' => 'El porcentaje de alerta no puede superar el 100%.',
             'max_lapsos.min' => 'El año debe permitir al menos 1 lapso.',
             'max_lapsos.max' => 'No se pueden permitir más de 6 lapsos.',
             'max_areas_pendientes.max' => 'No pueden ser más de 5 áreas pendientes.',

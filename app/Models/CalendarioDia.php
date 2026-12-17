@@ -13,6 +13,7 @@ class CalendarioDia extends Model
     protected $fillable = [
         'calendario_id',
         'texto_extraido',
+        'programacion',
         'fecha',
         'categoria',
         'aplica_personal',

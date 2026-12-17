@@ -40,6 +40,17 @@ class CalendarioAcademico extends Model
     ];
 
     /**
+     * Todo calendario académico nace automáticamente con los feriados nacionales
+     * oficiales de Venezuela correspondientes al rango de su año escolar.
+     */
+    protected static function booted(): void
+    {
+        static::created(function (CalendarioAcademico $calendario) {
+            (new \App\Services\Calendario\FeriadosNacionalesService())->poblarFeriadosPorDefecto($calendario);
+        });
+    }
+
+    /**
      * Cada calendario académico pertenece a un único año escolar.
      * (relación inversa de ANIO_ESCOLARS ||--o| CALENDARIOS_ACADEMICOS del ERD)
      */
@@ -71,6 +82,7 @@ class CalendarioAcademico extends Model
     {
         return $this->estado === EstadoCalendario::Confirmado;
     }
+
 
     /**
      * Evalúa si la fecha actual se encuentra dentro de la ventana de disponibilidad docente.
@@ -174,3 +186,4 @@ class CalendarioAcademico extends Model
         ];
     }
 }
+
