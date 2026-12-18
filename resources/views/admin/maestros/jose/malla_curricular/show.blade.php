@@ -273,7 +273,7 @@
                             <tr style="text-align: center">
                                 <th style="text-align: center;">Orden</th>
                                 <th style="text-align: center; width: 105px;">Código</th>
-                                <th style="text-align: center;">Grado</th>
+                                <th class="d-none d-lg-table-cell" style="text-align: center;">Grado</th>
                                 <th style="text-align: left;">Área de Formación</th>
                                 <th style="text-align: center;">Horas</th>
                                 <th style="text-align: center;">Escala</th>
@@ -288,7 +288,7 @@
                                 @if (empty($gradoId) && $currentGradoId !== $malla->grado_id)
                                     @php $currentGradoId = $malla->grado_id; @endphp
                                     <tr style="background-color: #f1f5f9; border-top: 2px solid #cbd5e1; border-bottom: 2px solid #cbd5e1;">
-                                        <td colspan="8" class="text-start text-left py-2 px-3 font-weight-bold" style="color: #0f172a !important; background-color: #f1f5f9 !important; font-size: 0.95rem;">
+                                        <td colspan="9" class="text-start text-left py-2 px-3 font-weight-bold" style="color: #0f172a !important; background-color: #f1f5f9 !important; font-size: 0.95rem;">
                                             <i class="fas fa-graduation-cap text-primary mr-2 me-2"></i>
                                             <strong>{{ $malla->grado ? ($malla->grado->nombre_grado ?? ($malla->grado->numero_grado . '° Año de Educación Media General')) : 'Año ' . $malla->grado_id }}</strong>
                                         </td>
@@ -327,9 +327,13 @@
                                     </td>
                                     <td class="text-center">
                                         @if($malla->escala === 'literal')
-                                            <span class="font-weight-bold text-success" style="font-size: 14px;">C</span>
+                                            <span class="badge-literal">
+                                                <i class="fas fa-font me-1"></i> Literal
+                                            </span>
                                         @else
-                                            <span class="font-weight-bold text-success" style="font-size: 14px;">{{ number_format($malla->nota_aprobatoria, 0) }} pts</span>
+                                            <span class="badge-numerica">
+                                                <i class="fas fa-hashtag me-1"></i> Numérica
+                                            </span>
                                         @endif
                                     </td>
                                     <td>

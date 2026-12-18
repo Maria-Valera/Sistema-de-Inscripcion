@@ -381,7 +381,7 @@
                             <tr style="text-align: center">
                                 <th style="width: 45px; text-align: center;">#</th>
                                 <th style="width: 105px; text-align: center;">Código</th>
-                                <th style="width: 100px; text-align: center;">Nivel</th>
+                                <th class="d-none d-lg-table-cell" style="width: 100px; text-align: center;">Nivel</th>
                                 <th style="text-align: left;">Área de Formación</th>
                                 <th style="width: 65px; text-align: center;">Horas</th>
                                 <th style="width: 110px; text-align: center;">Escala</th>

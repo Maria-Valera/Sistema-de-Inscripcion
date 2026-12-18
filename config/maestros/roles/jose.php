@@ -4,15 +4,27 @@
 
 return [
     'Admin' => [
-        'pensums'           => '*',
-        'malla_curricular'  => '*',
-        'conversion_reglas' => '*',
-        'menciones'         => '*',
+        'pensums'               => '*',
+        'malla_curricular'      => '*',
+        'conversion_reglas'     => '*',
+        'menciones'             => '*',
+        'solicitud_correccions' => '*',
+        'exoneracions'          => '*',
+        'resultado_anual'       => '*',
+        'nota_certificadas'     => '*',
     ],
     'Subdirectora' => [
-        'pensums'           => '*',
-        'malla_curricular'  => '*',
-        'conversion_reglas' => '*',
-        'menciones'         => '*',
+        'pensums'               => '*',
+        'malla_curricular'      => '*',
+        'conversion_reglas'     => '*',
+        'menciones'             => '*',
+        'solicitud_correccions' => '*',
+        'exoneracions'          => '*',
+        'resultado_anual'       => '*',
+        'nota_certificadas'     => '*',
+    ],
+    'Docente' => [
+        'solicitud_correccions' => ['ver', 'solicitar'],
+        'resultado_anual'       => ['ver'],
     ],
 ];

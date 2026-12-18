@@ -29,3 +29,24 @@ Breadcrumbs::for('admin.menciones.index', function (Trail $trail) {
     $trail->parent('home');
     $trail->push('Menciones y Ciclos', route('admin.menciones.index'));
 });
+
+// Transacciones de José (TJ1 - TJ4)
+Breadcrumbs::for('admin.solicitud-correcciones.index', function (Trail $trail) {
+    $trail->parent('home');
+    $trail->push('Solicitudes de Corrección', route('admin.solicitud-correcciones.index'));
+});
+
+Breadcrumbs::for('admin.exoneraciones.index', function (Trail $trail) {
+    $trail->parent('home');
+    $trail->push('Exoneraciones (RF-10)', route('admin.exoneraciones.index'));
+});
+
+Breadcrumbs::for('admin.resultado-anual.index', function (Trail $trail) {
+    $trail->parent('home');
+    $trail->push('Resultado Anual y Áreas Quedadas', route('admin.resultado-anual.index'));
+});
+
+Breadcrumbs::for('admin.nota-certificadas.index', function (Trail $trail) {
+    $trail->parent('home');
+    $trail->push('Notas Certificadas y Conversión', route('admin.nota-certificadas.index'));
+});

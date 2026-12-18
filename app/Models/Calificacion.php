@@ -18,6 +18,7 @@ class Calificacion extends Model
         'nota_calculada',
         'nota',
         'literal',
+        'exoneracion_id',
         'inasistencias',
         'porcentaje_inasistencias',
         'observacion',
@@ -62,5 +63,10 @@ class Calificacion extends Model
     {
         return $this->hasMany(CalificacionHistorial::class, 'calificacion_id')
             ->orderByDesc('created_at');
+    }
+
+    public function exoneracion(): BelongsTo
+    {
+        return $this->belongsTo(Exoneracion::class, 'exoneracion_id');
     }
 }

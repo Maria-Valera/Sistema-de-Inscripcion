@@ -21,14 +21,22 @@
                     <input type="hidden" name="_redirect_to" value="{{ $redirectTo }}">
                 @endif
                 <div class="modal-body-create p-4" style="max-height: calc(85vh - 140px); overflow-y: auto;">
-                    <div class="row g-3">
-                        <div class="col-md-12 form-group-modern mb-3">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-12 form-group-modern mb-1">
                             <label class="form-label-modern d-flex align-items-center mb-1">
                                 <i class="fas fa-book text-success mr-2 me-2"></i>
                                 <span class="fw-bold font-weight-bold">Nombre del Área de Formación</span>
                                 <span class="text-danger ml-1 ms-1">*</span>
                             </label>
                             <input type="text" name="nombre_area_formacion" class="form-control" style="height: 46px; border-radius: 10px;" placeholder="Ej: Matemática, Castellano, Biología..." required>
+                        </div>
+                    </div>
+
+                    <!-- Fila 2 -->
+                    <div class="mb-3" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                        <div class="floating-group">
+                            <input type="number" name="codigo_area" id="malla_codigo_area" class="form-control" style="height: 56px;" placeholder=" " min="1" required>
+                            <label for="malla_codigo_area">Código del Área <span class="text-danger">*</span></label>
                         </div>
                         <div class="floating-group">
                             <input type="text" name="siglas" id="malla_siglas" class="form-control" style="height: 56px;" placeholder=" " required>
