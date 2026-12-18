@@ -91,6 +91,19 @@
                         </a>
                     </div>
 
+                    <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2 border-bottom">
+                        <span class="text-muted"><i class="fas fa-clock mr-2 me-2 text-primary"></i> Ventana de Edición (5 días hábiles):</span>
+                        @if($pensum->puedeEditarse())
+                            <span class="badge bg-info-subtle text-primary" style="background-color: #EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE; font-size: 12px; padding: 4px 10px; border-radius: 50px;">
+                                <i class="fas fa-edit me-1"></i> Editable hasta {{ $pensum->fechaLimiteEdicion()?->format('d/m/Y H:i') }}
+                            </span>
+                        @else
+                            <span class="badge bg-secondary-subtle text-secondary" style="background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; font-size: 12px; padding: 4px 10px; border-radius: 50px;">
+                                <i class="fas fa-lock me-1"></i> Solo lectura (Plazo vencido)
+                            </span>
+                        @endif
+                    </div>
+
                     <!-- Fila 4: Descripción (Ancho completo) -->
                     <div class="col-md-12 mt-4 pt-3 border-top" style="border-top-color: #F1F5F9 !important;">
                         <label class="text-muted fw-bold" style="font-size: 12px; letter-spacing: 0.4px;">DESCRIPCIÓN O BASE LEGAL</label>

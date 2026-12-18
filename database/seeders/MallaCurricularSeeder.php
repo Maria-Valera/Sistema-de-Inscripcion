@@ -23,12 +23,35 @@ class MallaCurricularSeeder extends Seeder
             return;
         }
 
+        // Normalizar siglas oficiales del XLS 31059 en las áreas existentes
+        $siglasOficiales31059 = [
+            1  => 'CA',  // Castellano
+            2  => 'AP',  // Arte y Patrimonio
+            3  => 'CN',  // Ciencias Naturales
+            4  => 'BI',  // Biología
+            5  => 'MA',  // Matemáticas
+            6  => 'EF',  // Educación Física
+            7  => 'ILE', // Inglés y Otras Lenguas Extranjeras
+            8  => 'GHC', // Geografía, Historia y Ciudadanía
+            9  => 'CT',  // Ciencias de la Tierra
+            10 => 'FI',  // Física
+            11 => 'QU',  // Química
+            12 => 'FSN', // Formación para la Soberanía Nacional
+            13 => 'OC',  // Orientación y Convivencia
+        ];
+
+        foreach ($siglasOficiales31059 as $idArea => $siglaOficial) {
+            DB::table('area_formacions')
+                ->where('id', $idArea)
+                ->update(['siglas' => $siglaOficial]);
+        }
+
         // Garantizar existencia de áreas oficiales de Circular 01 / Planes 31059 y 31060
         $areasRequeridas = [
             ['id' => 14, 'nombre_area_formacion' => 'Participación en los Grupos de Creación, Recreación y Producción', 'codigo_area' => '14', 'siglas' => 'PGCRP', 'bloques_semanales' => 4, 'aula_id' => null, 'status' => true],
-            ['id' => 15, 'nombre_area_formacion' => 'Lengua y Literatura', 'codigo_area' => '15', 'siglas' => 'LYL', 'bloques_semanales' => 4, 'aula_id' => null, 'status' => true],
-            ['id' => 16, 'nombre_area_formacion' => 'Idiomas', 'codigo_area' => '16', 'siglas' => 'IDI', 'bloques_semanales' => 4, 'aula_id' => null, 'status' => true],
-            ['id' => 17, 'nombre_area_formacion' => 'Matemática', 'codigo_area' => '17', 'siglas' => 'MTC', 'bloques_semanales' => 4, 'aula_id' => null, 'status' => true],
+            ['id' => 15, 'nombre_area_formacion' => 'Lengua y Literatura', 'codigo_area' => '15', 'siglas' => 'LL', 'bloques_semanales' => 4, 'aula_id' => null, 'status' => true],
+            ['id' => 16, 'nombre_area_formacion' => 'Idiomas', 'codigo_area' => '16', 'siglas' => 'ID', 'bloques_semanales' => 4, 'aula_id' => null, 'status' => true],
+            ['id' => 17, 'nombre_area_formacion' => 'Matemática', 'codigo_area' => '17', 'siglas' => 'MA', 'bloques_semanales' => 4, 'aula_id' => null, 'status' => true],
             ['id' => 18, 'nombre_area_formacion' => 'Biología, Ambiente y Tecnología', 'codigo_area' => '18', 'siglas' => 'BAT', 'bloques_semanales' => 4, 'aula_id' => 9, 'status' => true],
             ['id' => 19, 'nombre_area_formacion' => 'Geografía, Historia y Soberanía Nacional', 'codigo_area' => '19', 'siglas' => 'GHSN', 'bloques_semanales' => 4, 'aula_id' => null, 'status' => true],
             ['id' => 20, 'nombre_area_formacion' => 'Orientación Vocacional', 'codigo_area' => '20', 'siglas' => 'OV', 'bloques_semanales' => 2, 'aula_id' => null, 'status' => true],
@@ -143,25 +166,25 @@ class MallaCurricularSeeder extends Seeder
 
         // =========================================================================
         // 2. MALLA CURRICULAR PLAN 31060 (Ciencia y Tecnología - Circular 01)
-        // Asignaturas oficiales con denominación MPPE (1er y 2do año sin horas)
+        // Asignaturas oficiales con denominación MPPE (1er a 5to año sin horas)
         // =========================================================================
         if ($pensum31060) {
             $areas31060 = [
                 // Componente General
-                ['area_id' => 15, 'escala' => 'numerica', 'componente' => 'General', 'orden' => 1], // Lengua y Literatura
-                ['area_id' => 16, 'escala' => 'numerica', 'componente' => 'General', 'orden' => 2], // Idiomas
-                ['area_id' => 17, 'escala' => 'numerica', 'componente' => 'General', 'orden' => 3], // Matemática
-                ['area_id' => 6,  'escala' => 'numerica', 'componente' => 'General', 'orden' => 4], // Educación Física
-                ['area_id' => 18, 'escala' => 'numerica', 'componente' => 'General', 'orden' => 5], // Biología, Ambiente y Tecnología
-                ['area_id' => 10, 'escala' => 'numerica', 'componente' => 'General', 'orden' => 6], // Física
-                ['area_id' => 11, 'escala' => 'numerica', 'componente' => 'General', 'orden' => 7], // Química
-                ['area_id' => 19, 'escala' => 'numerica', 'componente' => 'General', 'orden' => 8], // Geografía, Historia y Soberanía Nacional
+                ['area_id' => 15, 'escala' => 'numerica', 'componente' => 'General', 'orden' => 1], // Lengua y Literatura (LL)
+                ['area_id' => 16, 'escala' => 'numerica', 'componente' => 'General', 'orden' => 2], // Idiomas (ID)
+                ['area_id' => 17, 'escala' => 'numerica', 'componente' => 'General', 'orden' => 3], // Matemática (MA)
+                ['area_id' => 6,  'escala' => 'numerica', 'componente' => 'General', 'orden' => 4], // Educación Física (EF)
+                ['area_id' => 18, 'escala' => 'numerica', 'componente' => 'General', 'orden' => 5], // Biología, Ambiente y Tecnología (BAT)
+                ['area_id' => 19, 'escala' => 'numerica', 'componente' => 'General', 'orden' => 6], // Geografía, Historia y Soberanía Nacional (GHSN)
                 // Componente Formación Científica, Tecnológica y Productiva
-                ['area_id' => 20, 'escala' => 'literal',  'componente' => 'Formación Científica, Tecnológica y Productiva', 'orden' => 9],  // Orientación Vocacional
-                ['area_id' => 21, 'escala' => 'numerica', 'componente' => 'Formación Científica, Tecnológica y Productiva', 'orden' => 10], // Innovación Tecnológica y Productiva
+                ['area_id' => 10, 'escala' => 'numerica', 'componente' => 'Formación Científica, Tecnológica y Productiva', 'orden' => 7],  // Física (FI)
+                ['area_id' => 11, 'escala' => 'numerica', 'componente' => 'Formación Científica, Tecnológica y Productiva', 'orden' => 8],  // Química (QU)
+                ['area_id' => 21, 'escala' => 'numerica', 'componente' => 'Formación Científica, Tecnológica y Productiva', 'orden' => 9],  // Innovación Tecnológica y Productiva (ITP)
+                ['area_id' => 20, 'escala' => 'literal',  'componente' => 'Formación Científica, Tecnológica y Productiva', 'orden' => 10], // Orientación Vocacional (OV)
             ];
 
-            foreach ([1, 2] as $gradoId) {
+            foreach ([1, 2, 3, 4, 5] as $gradoId) {
                 foreach ($areas31060 as $item) {
                     $area = $areas->get($item['area_id']);
                     $sigla = strtoupper(trim((string) ($area?->siglas ?? 'MAT')));

@@ -82,17 +82,32 @@
                         </div>
                     </div>
 
-                    <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-2 border-bottom">
-                        <span class="text-muted"><i class="fas fa-check-circle mr-2 me-2 text-primary"></i> Nota Aprobatoria:</span>
-                        @if($malla->escala === 'literal')
-                            <span class="font-weight-bold fw-bold text-success">C (Literal)</span>
-                        @else
-                            <span class="font-weight-bold fw-bold text-success">{{ number_format($malla->nota_aprobatoria, 2) }} pts</span>
-                        @endif
+                    <!-- Fila 4: Nota Aprobatoria, Orden y Componente Curricular -->
+                    <div class="col-md-4 pt-2" style="border-top: 1px solid #F1F5F9;">
+                        <label class="d-block text-uppercase" style="font-size: 11px; font-weight: 600; color: #64748B; letter-spacing: 0.5px; margin-bottom: 4px;">NOTA APROBATORIA</label>
+                        <div style="font-size: 14px; font-weight: 700; color: #059669;">
+                            @if($malla->escala === 'literal')
+                                C (Literal)
+                            @else
+                                {{ number_format($malla->nota_aprobatoria, 2) }} pts
+                            @endif
+                        </div>
+                    </div>
+                    <div class="col-md-3 pt-2" style="border-top: 1px solid #F1F5F9;">
+                        <label class="d-block text-uppercase" style="font-size: 11px; font-weight: 600; color: #64748B; letter-spacing: 0.5px; margin-bottom: 4px;">ORDEN BOLETÍN</label>
+                        <div style="font-size: 14px; font-weight: 600; color: #1E293B;">
+                            N° {{ $malla->orden }}
+                        </div>
+                    </div>
+                    <div class="col-md-5 pt-2" style="border-top: 1px solid #F1F5F9;">
+                        <label class="d-block text-uppercase" style="font-size: 11px; font-weight: 600; color: #64748B; letter-spacing: 0.5px; margin-bottom: 4px;">COMPONENTE CURRICULAR</label>
+                        <div style="font-size: 14px; font-weight: 600; color: #1E293B;">
+                            {{ $malla->componente ?: 'Formación General' }}
+                        </div>
                     </div>
 
-                    <!-- Fila 5: Estado -->
-                    <div class="col-md-12 pt-2" style="border-top: 1px solid #F1F5F9;">
+                    <!-- Fila 5: Estado y Ventana de Edición -->
+                    <div class="col-md-6 pt-2" style="border-top: 1px solid #F1F5F9;">
                         <label class="d-block text-uppercase" style="font-size: 11px; font-weight: 600; color: #64748B; letter-spacing: 0.5px; margin-bottom: 4px;">ESTADO</label>
                         <div>
                             @if($malla->status)
@@ -102,6 +117,20 @@
                             @else
                                 <span class="badge" style="background-color: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 50px; display: inline-flex; align-items: center; gap: 6px;">
                                     <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background-color: #EF4444;"></span> Inactiva
+                                </span>
+                            @endif
+                        </div>
+                    </div>
+                    <div class="col-md-6 pt-2" style="border-top: 1px solid #F1F5F9;">
+                        <label class="d-block text-uppercase" style="font-size: 11px; font-weight: 600; color: #64748B; letter-spacing: 0.5px; margin-bottom: 4px;">EDICIÓN (5 DÍAS HÁBILES)</label>
+                        <div>
+                            @if($malla->puedeEditarse())
+                                <span class="badge" style="background-color: #EFF6FF; color: #1E40AF; border: 1px solid #BFDBFE; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 50px;">
+                                    <i class="fas fa-edit me-1"></i> Editable hasta {{ $malla->fechaLimiteEdicion()?->format('d/m/Y H:i') }}
+                                </span>
+                            @else
+                                <span class="badge" style="background-color: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 50px;">
+                                    <i class="fas fa-lock me-1"></i> Solo lectura (Plazo vencido)
                                 </span>
                             @endif
                         </div>

@@ -12,10 +12,16 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Aula;
 use App\Models\ConfiguracionEvaluacion;
+use App\Services\Academico\PensumMallaService;
+use App\Support\AnioEscolarSeleccionado;
+use DomainException;
 use Illuminate\View\View;
 
 class MallaCurricularController extends Controller
 {
+    public function __construct(
+        private PensumMallaService $pensumMallaService
+    ) {}
     /**
      * Muestra el listado de la malla curricular filtrado por pensum y grado.
      */
@@ -24,6 +30,7 @@ class MallaCurricularController extends Controller
         $pensums = Pensum::orderBy('codigo', 'asc')->get();
         $grados = Grado::orderBy('numero_grado', 'asc')->get();
         $areas = AreaFormacion::where('status', true)->orderBy('nombre_area_formacion', 'asc')->get();
+        $aulas = Aula::where('status', true)->orderBy('nombre_aula', 'asc')->get();
 
         $pensumId = $request->input('pensum_id', $pensums->first()?->id);
         $gradoId = $request->input('grado_id');
@@ -64,6 +71,7 @@ class MallaCurricularController extends Controller
             'pensums',
             'grados',
             'areas',
+            'aulas',
             'pensumId',
             'gradoId',
             'busqueda',
@@ -86,17 +94,25 @@ class MallaCurricularController extends Controller
             $datos['horas'] = AreaFormacion::where('id', $datos['area_formacion_id'])->value('bloques_semanales');
         }
 
-        GradoAreaFormacion::create($datos);
-
-        $redirectTo = $request->input('_redirect_to');
-        if ($redirectTo) {
-            return redirect($redirectTo)->with('success', 'Asignatura agregada a la malla curricular exitosamente.');
+        try {
+            $this->pensumMallaService->guardarAreaEnMalla($datos);
+        } catch (DomainException $e) {
+            return $this->redirigirMalla(
+                $request,
+                $datos['pensum_id'],
+                $datos['grado_id'],
+                'error',
+                $e->getMessage()
+            );
         }
 
-        return redirect()->route('admin.malla-curricular.index', [
-            'pensum_id' => $datos['pensum_id'],
-            'grado_id'  => $datos['grado_id'],
-        ])->with('success', 'Asignatura agregada a la malla curricular exitosamente.');
+        return $this->redirigirMalla(
+            $request,
+            $datos['pensum_id'],
+            $datos['grado_id'],
+            'success',
+            'Asignatura agregada a la malla curricular exitosamente.'
+        );
     }
 
     /**
@@ -111,17 +127,25 @@ class MallaCurricularController extends Controller
             $datos['horas'] = AreaFormacion::where('id', $datos['area_formacion_id'])->value('bloques_semanales');
         }
 
-        $mallaCurricular->update($datos);
-
-        $redirectTo = $request->input('_redirect_to');
-        if ($redirectTo) {
-            return redirect($redirectTo)->with('success', 'Malla curricular actualizada exitosamente.');
+        try {
+            $this->pensumMallaService->guardarAreaEnMalla($datos, $mallaCurricular);
+        } catch (DomainException $e) {
+            return $this->redirigirMalla(
+                $request,
+                $mallaCurricular->pensum_id,
+                $mallaCurricular->grado_id,
+                'error',
+                $e->getMessage()
+            );
         }
 
-        return redirect()->route('admin.malla-curricular.index', [
-            'pensum_id' => $datos['pensum_id'],
-            'grado_id'  => $datos['grado_id'],
-        ])->with('success', 'Malla curricular actualizada exitosamente.');
+        return $this->redirigirMalla(
+            $request,
+            $datos['pensum_id'],
+            $datos['grado_id'],
+            'success',
+            'Malla curricular actualizada exitosamente.'
+        );
     }
 
     /**
@@ -132,34 +156,50 @@ class MallaCurricularController extends Controller
         $pensumId = $mallaCurricular->pensum_id;
         $gradoId = $mallaCurricular->grado_id;
 
+        if (!AnioEscolarSeleccionado::esActual()) {
+            return $this->redirigirMalla(
+                $request,
+                $pensumId,
+                $gradoId,
+                'error',
+                'El año escolar seleccionado es de solo lectura. No se permite modificar la malla.'
+            );
+        }
+
+        if (!$mallaCurricular->puedeEditarse()) {
+            return $this->redirigirMalla(
+                $request,
+                $pensumId,
+                $gradoId,
+                'error',
+                'El plazo de 5 días hábiles para modificar esta asignatura de la malla ha vencido. Solo se pueden consultar sus datos.'
+            );
+        }
+
         // Regla de integridad: No borrar si está en uso por estudiantes (materias de prosecución o historial)
         $enUsoProsecucion = DB::table('prosecucion_areas')->where('grado_area_formacion_id', $mallaCurricular->id)->exists();
-
-        $redirectTo = $request->input('_redirect_to');
 
         if ($enUsoProsecucion) {
             $mallaCurricular->update(['status' => false]);
 
-            if ($redirectTo) {
-                return redirect($redirectTo)->with('warning', 'La asignatura está asociada a materias de prosecución de estudiantes. Ha sido desactivada para proteger el historial académico.');
-            }
-
-            return redirect()->route('admin.malla-curricular.index', [
-                'pensum_id' => $pensumId,
-                'grado_id'  => $gradoId,
-            ])->with('warning', 'La asignatura está asociada a materias de prosecución de estudiantes. Ha sido desactivada para proteger el historial académico.');
+            return $this->redirigirMalla(
+                $request,
+                $pensumId,
+                $gradoId,
+                'warning',
+                'La asignatura está asociada a materias de prosecución de estudiantes. Ha sido desactivada para proteger el historial académico.'
+            );
         }
 
         $mallaCurricular->delete();
 
-        if ($redirectTo) {
-            return redirect($redirectTo)->with('success', 'Asignatura removida de la malla curricular.');
-        }
-
-        return redirect()->route('admin.malla-curricular.index', [
-            'pensum_id' => $pensumId,
-            'grado_id'  => $gradoId,
-        ])->with('success', 'Asignatura removida de la malla curricular.');
+        return $this->redirigirMalla(
+            $request,
+            $pensumId,
+            $gradoId,
+            'success',
+            'Asignatura removida de la malla curricular.'
+        );
     }
 
     /**
@@ -216,10 +256,41 @@ class MallaCurricularController extends Controller
     }
 
     /**
+     * Redirige respetando la vista bloqueada del pensum (_redirect_to) o el listado general.
+     */
+    private function redirigirMalla(Request $request, $pensumId, $gradoId, string $tipo, string $mensaje): RedirectResponse
+    {
+        $redirectTo = $request->input('_redirect_to');
+        if ($redirectTo) {
+            return redirect($redirectTo)->with($tipo, $mensaje);
+        }
+
+        return redirect()->route('admin.malla-curricular.index', [
+            'pensum_id' => $pensumId,
+            'grado_id'  => $gradoId,
+        ])->with($tipo, $mensaje);
+    }
+
+    /**
      * Crea un nuevo Área de Formación desde la vista de malla de un pensum.
      */
     public function storeAreaFormacion(Request $request, Pensum $pensum): RedirectResponse
     {
+        $redirectTo = $request->input('_redirect_to');
+
+        if (!AnioEscolarSeleccionado::esActual()) {
+            return $redirectTo
+                ? redirect($redirectTo)->with('error', 'El año escolar seleccionado es de solo lectura. No se permite modificar la malla.')
+                : redirect()->route('admin.pensums.malla', $pensum)
+                    ->with('error', 'El año escolar seleccionado es de solo lectura. No se permite modificar la malla.');
+        }
+
+        if (!$pensum->puedeEditarse()) {
+            return $redirectTo
+                ? redirect($redirectTo)->with('error', 'El plazo de 5 días hábiles para modificar la malla de este pensum ha vencido. Solo se pueden consultar sus datos.')
+                : redirect()->route('admin.pensums.malla', $pensum)
+                    ->with('error', 'El plazo de 5 días hábiles para modificar la malla de este pensum ha vencido. Solo se pueden consultar sus datos.');
+        }
         $validated = $request->validate([
             'nombre_area_formacion' => 'required|string|max:255',
             'codigo_area'           => 'required|numeric',
@@ -232,8 +303,10 @@ class MallaCurricularController extends Controller
             ->where('status', true)->exists();
 
         if ($existe) {
-            return redirect()->route('admin.pensums.malla', $pensum)
-                ->with('error', 'Ya existe un área de formación activa con este nombre.');
+            return $redirectTo
+                ? redirect($redirectTo)->with('error', 'Ya existe un área de formación activa con este nombre.')
+                : redirect()->route('admin.pensums.malla', $pensum)
+                    ->with('error', 'Ya existe un área de formación activa con este nombre.');
         }
 
         $area = new AreaFormacion();
@@ -245,8 +318,11 @@ class MallaCurricularController extends Controller
         $area->status                = true;
         $area->save();
 
-        return redirect()->route('admin.pensums.malla', $pensum)
-            ->with('success', 'Área de formación "' . $area->nombre_area_formacion . '" creada. Ya puedes asignarla a la malla.');
+        $mensaje = 'Área de formación "' . $area->nombre_area_formacion . '" creada. Ya puedes asignarla a la malla.';
+
+        return $redirectTo
+            ? redirect($redirectTo)->with('success', $mensaje)
+            : redirect()->route('admin.pensums.malla', $pensum)->with('success', $mensaje);
     }
 }
 

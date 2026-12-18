@@ -9,6 +9,7 @@ use App\Models\Persona;
 use App\DTOs\InscripcionData;
 use App\Models\InscripcionNuevoIngreso;
 use App\Models\InscripcionProsecucion;
+use App\Services\Academico\PensumMallaService;
 use App\Support\AnioEscolarSeleccionado;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -105,6 +106,9 @@ class InscripcionService
         DB::beginTransaction();
 
         try {
+            // Validar malla única y activa aplicable al grado antes de inscribir
+            app(PensumMallaService::class)->validarMallaUnicaActivaAlInscribir((int) $data->grado_id);
+
             // Validar cupos disponibles
             if (!$this->verificarCuposDisponibles($data->grado_id)) {
                 throw new \Exception('El grado ha alcanzado el límite de cupos disponibles.');

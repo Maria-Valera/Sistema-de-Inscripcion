@@ -15,9 +15,19 @@
                     <div>
                         <h5 class="modal-title m-0 fw-bold" id="modalCrearMallaLabel"
                             style="color: #1E293B; font-size: 1.1rem;">
-                            Nueva Asignatura en Malla
+                            @if(isset($lockedPensum) && $lockedPensum)
+                                Nueva Asignatura en Malla · {{ $lockedPensum->codigo }} — {{ $lockedPensum->nombre }}
+                            @else
+                                Nueva Asignatura en Malla
+                            @endif
                         </h5>
-                        <p class="text-muted m-0" style="font-size: 0.82rem;">Asignar área de formación a un nivel académico y pensum oficial</p>
+                        <p class="text-muted m-0" style="font-size: 0.82rem;">
+                            @if(isset($lockedPensum) && $lockedPensum)
+                                Asignar área de formación a un nivel académico de este plan curricular
+                            @else
+                                Asignar área de formación a un nivel académico y pensum oficial
+                            @endif
+                        </p>
                     </div>
                 </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
@@ -25,18 +35,17 @@
 
             <form action="{{ route('admin.malla-curricular.store') }}" method="POST" id="formCrearMalla" class="d-flex flex-column m-0">
                 @csrf
+                @if(isset($lockedPensum) && $lockedPensum)
+                    <input type="hidden" name="pensum_id" value="{{ $lockedPensum->id }}">
+                    <input type="hidden" name="_redirect_to" value="{{ route('admin.pensums.malla', $lockedPensum) }}">
+                @endif
                 <div class="modal-body p-4" style="background-color: #FFFFFF;">
 
-                    <!-- Fila 1: 3 columnas (Pensum, Nivel Académico, Área de Formación) -->
-                    <div class="mb-3" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;">
-                        <div class="floating-group mb-0">
-                            <label for="pensum_id">Plan de Estudio (Pensum) *</label>
-                            @if(isset($lockedPensum) && $lockedPensum)
-                                <input type="hidden" name="pensum_id" value="{{ $lockedPensum->id }}">
-                                <input type="hidden" name="_redirect_to" value="{{ route('admin.pensums.malla', $lockedPensum) }}">
-                                <input type="text" class="form-control" value="{{ $lockedPensum->codigo }} - {{ $lockedPensum->nombre }}" readonly style="background-color: #f1f5f9; cursor: not-allowed;">
-                                <small class="text-muted" style="font-size: 11px;">Plan curricular fijo en esta vista.</small>
-                            @else
+                    <!-- Fila 1: Pensum (si no está bloqueado), Nivel Académico y Área de Formación -->
+                    <div class="mb-3" style="display: grid; grid-template-columns: repeat({{ (isset($lockedPensum) && $lockedPensum) ? 2 : 3 }}, 1fr); gap: 16px;">
+                        @if(!(isset($lockedPensum) && $lockedPensum))
+                            <div class="floating-group mb-0">
+                                <label for="pensum_id">Plan de Estudio (Pensum) *</label>
                                 <select name="pensum_id" id="pensum_id" class="form-select @error('pensum_id') is-invalid @enderror" placeholder=" " required>
                                     <option value="">Seleccione el plan...</option>
                                     @foreach($pensums ?? [] as $p)
@@ -49,8 +58,8 @@
                                 @error('pensum_id')
                                     <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                                 @enderror
-                            @endif
-                        </div>
+                            </div>
+                        @endif
 
                         <div class="floating-group mb-0">
                             <label for="grado_id">Nivel Académico *</label>
@@ -78,17 +87,7 @@
                                     </option>
                                 @endforeach
                             </select>
-                            <div class="d-flex justify-content-between align-items-center mt-1">
-                                <small class="text-muted" style="font-size: 11px;">Asignatura a impartir.</small>
-                                @if(isset($lockedPensum) && $lockedPensum)
-                                    <button type="button"
-                                            class="btn btn-outline-success btn-sm py-0 px-2"
-                                            onclick="bootstrap.Modal.getInstance(document.getElementById('modalCrearMalla')).hide(); setTimeout(function(){ new bootstrap.Modal(document.getElementById('modalCrearAreaFormacionDesdeMalla')).show(); }, 350);"
-                                            style="font-size: 11px; border-radius: 6px;">
-                                        <i class="fas fa-plus me-1"></i> Nueva Área
-                                    </button>
-                                @endif
-                            </div>
+                            <small class="text-muted" style="font-size: 11px;">Asignatura a impartir.</small>
                             @error('area_formacion_id')
                                 <div class="invalid-feedback d-block" style="font-size: 11px;">{{ $message }}</div>
                             @enderror
@@ -191,17 +190,30 @@
 
                 </div>
 
-                <!-- Footer Alineado a la Derecha con Estilo Moderno -->
-                <div class="modal-footer d-flex justify-content-end align-items-center gap-2 px-4 py-3 bg-white border-top"
+                <!-- Footer con Crear Área a la izquierda y Cancelar/Guardar a la derecha -->
+                <div class="modal-footer d-flex justify-content-between align-items-center gap-2 px-4 py-3 bg-white border-top"
                     style="border-top-color: #F1F5F9 !important;">
-                    <button type="button" class="btn-secondary-modern" data-bs-dismiss="modal">
-                        <i class="fas fa-times me-1"></i>
-                        <span>Cancelar</span>
-                    </button>
-                    <button type="submit" class="btn-primary-modern">
-                        <i class="fas fa-save me-1"></i>
-                        <span>Asignar a Malla</span>
-                    </button>
+                    <div>
+                        @if((isset($lockedPensum) && $lockedPensum) || (isset($pensumSeleccionado) && $pensumSeleccionado))
+                            <button type="button"
+                                    class="btn btn-outline-success d-inline-flex align-items-center gap-1"
+                                    onclick="bootstrap.Modal.getInstance(document.getElementById('modalCrearMalla')).hide(); setTimeout(function(){ new bootstrap.Modal(document.getElementById('modalCrearAreaFormacionDesdeMalla')).show(); }, 350);"
+                                    style="padding: 7px 14px; font-size: 0.86rem; font-weight: 600; line-height: 1.25; border-radius: 8px;">
+                                <i class="fas fa-plus me-1"></i>
+                                <span>Nueva Área de Formación</span>
+                            </button>
+                        @endif
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn-secondary-modern" data-bs-dismiss="modal">
+                            <i class="fas fa-times me-1"></i>
+                            <span>Cancelar</span>
+                        </button>
+                        <button type="submit" class="btn-primary-modern">
+                            <i class="fas fa-save me-1"></i>
+                            <span>Asignar a Malla</span>
+                        </button>
+                    </div>
                 </div>
             </form>
         </div>

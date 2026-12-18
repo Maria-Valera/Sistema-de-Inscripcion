@@ -73,7 +73,6 @@ class DatabaseSeeder extends Seeder
             StephaniaMaestrosSeeder::class,
             MariaMaestrosSeeder::class,
             TituloSerialSeeder::class,
-            JoseMaestrosSeeder::class,
 
             /*InscripcionProsecucionSeeder::class,
             ProsecucionAreaSeeder::class,  */

@@ -29,10 +29,16 @@
                     <i class="fas fa-arrow-left mr-1 me-1"></i> Volver a Pensums
                 </a>
                 @can('malla_curricular.gestionar')
-                    <button type="button" class="btn-create" data-bs-toggle="modal" data-bs-target="#modalCrearMalla">
-                        <i class="fas fa-plus"></i>
-                        <span>Nueva Asignatura</span>
-                    </button>
+                    @if($pensum->puedeEditarse())
+                        <button type="button" class="btn-create" data-bs-toggle="modal" data-bs-target="#modalCrearMalla">
+                            <i class="fas fa-plus"></i>
+                            <span>Nueva Asignatura</span>
+                        </button>
+                    @else
+                        <span class="badge bg-light text-secondary border px-3 py-2" style="border-radius: 8px; font-size: 0.85rem;">
+                            <i class="fas fa-lock mr-1 me-1"></i> Solo lectura (+5 días hábiles)
+                        </span>
+                    @endif
                 @endcan
             </div>
         </div>
@@ -170,6 +176,15 @@
             </div>
         @endif
 
+        @if(!$pensum->puedeEditarse())
+            <div class="alert alert-secondary border-0 shadow-sm d-flex align-items-center mb-3" style="border-radius: 12px; background: #f8fafc; color: #475569; border-left: 4px solid #64748b !important;">
+                <i class="fas fa-lock fa-lg mr-3 me-3 text-secondary"></i>
+                <div>
+                    <strong>Modo solo lectura:</strong> Han transcurrido más de 5 días hábiles desde la creación del plan <strong>{{ $pensum->codigo }}</strong>. Solo se permite consultar su malla curricular.
+                </div>
+            </div>
+        @endif
+
         {{-- Panel de Filtros (grado y búsqueda, pensum bloqueado) --}}
         <div class="filter-panel">
             <form action="{{ route('admin.pensums.malla', $pensum) }}" method="GET" class="row g-3 align-items-end">
@@ -243,15 +258,15 @@
                     <table class="table-modern">
                         <thead>
                             <tr style="text-align: center">
-                                <th>Orden</th>
-                                <th>Código</th>
-                                <th>Grado</th>
+                                <th style="text-align: center;">Orden</th>
+                                <th style="text-align: center; width: 105px;">Código</th>
+                                <th style="text-align: center;">Grado</th>
                                 <th style="text-align: left;">Área de Formación</th>
-                                <th>Horas</th>
-                                <th>Escala</th>
-                                <th>Mínima</th>
-                                <th>Componente</th>
-                                <th>Acciones</th>
+                                <th style="text-align: center;">Horas</th>
+                                <th style="text-align: center;">Escala</th>
+                                <th style="text-align: center;">Mínima</th>
+                                <th style="text-align: center; width: 155px;">Componente</th>
+                                <th style="text-align: center;">Acciones</th>
                             </tr>
                         </thead>
                         <tbody style="text-align: center">
@@ -270,8 +285,14 @@
                                     <td>
                                         <span class="badge-orden">{{ $malla->orden }}</span>
                                     </td>
-                                    <td>
-                                        <span class="font-monospace font-weight-bold text-dark">{{ $malla->codigo }}</span>
+                                    <td style="text-align: center;">
+                                        @php
+                                            $partesCodigo = explode('-', (string) $malla->codigo);
+                                            $ultimaParteCodigo = count($partesCodigo) > 2 ? array_pop($partesCodigo) : null;
+                                        @endphp
+                                        <span class="font-monospace font-weight-bold text-dark d-inline-block" style="line-height: 1.25;">
+                                            {{ implode('-', $partesCodigo) }}@if($ultimaParteCodigo)<br><small class="text-muted">-{{ $ultimaParteCodigo }}</small>@endif
+                                        </span>
                                     </td>
                                     <td>
                                         <span class="badge-grado">
@@ -279,7 +300,9 @@
                                         </span>
                                     </td>
                                     <td style="text-align: left;">
-                                        <div class="font-weight-bold text-dark">{{ $malla->area_formacion->nombre_area_formacion ?? 'N/A' }}</div>
+                                        <div class="font-weight-bold text-dark"
+                                             title="{{ $malla->area_formacion->nombre_area_formacion ?? 'N/A' }}"
+                                             style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 240px; white-space: normal; line-height: 1.25;">{{ $malla->area_formacion->nombre_area_formacion ?? 'N/A' }}</div>
                                         <small class="text-muted">Siglas: {{ $malla->area_formacion->siglas ?? '-' }}</small>
                                     </td>
                                     <td>
@@ -307,8 +330,10 @@
                                             <span class="font-weight-bold text-success">{{ number_format($malla->nota_aprobatoria, 0) }} pts</span>
                                         @endif
                                     </td>
-                                    <td>
-                                        <small class="text-muted">{{ $malla->componente ?: 'Formación General' }}</small>
+                                    <td style="text-align: center;">
+                                        <small class="text-muted"
+                                               title="{{ $malla->componente ?: 'Formación General' }}"
+                                               style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 145px; margin: 0 auto; white-space: normal; line-height: 1.25;">{{ $malla->componente ?: 'Formación General' }}</small>
                                     </td>
                                     <td>
                                         <div class="action-buttons justify-content-center">
@@ -329,26 +354,36 @@
                                                         </button>
                                                     </li>
                                                     @can('malla_curricular.gestionar')
-                                                        <li>
-                                                            <button class="dropdown-item d-flex align-items-center text-warning"
-                                                                    type="button"
-                                                                    data-bs-toggle="modal"
-                                                                    data-bs-target="#modalEditarMalla{{ $malla->id }}"
-                                                                    title="Editar">
-                                                                <i class="fas fa-edit me-2 mr-2"></i>
-                                                                Editar
-                                                            </button>
-                                                        </li>
-                                                        <li>
-                                                            <button class="dropdown-item d-flex align-items-center text-danger"
-                                                                    type="button"
-                                                                    data-bs-toggle="modal"
-                                                                    data-bs-target="#confirmarEliminarMalla{{ $malla->id }}"
-                                                                    title="Remover de la malla">
-                                                                <i class="fas fa-trash-alt me-2 mr-2"></i>
-                                                                Remover
-                                                            </button>
-                                                        </li>
+                                                        @if($malla->puedeEditarse())
+                                                            <li>
+                                                                <button class="dropdown-item d-flex align-items-center text-warning"
+                                                                        type="button"
+                                                                        data-bs-toggle="modal"
+                                                                        data-bs-target="#modalEditarMalla{{ $malla->id }}"
+                                                                        title="Editar">
+                                                                    <i class="fas fa-edit me-2 mr-2"></i>
+                                                                    Editar
+                                                                </button>
+                                                            </li>
+                                                            <li>
+                                                                <button class="dropdown-item d-flex align-items-center text-danger"
+                                                                        type="button"
+                                                                        data-bs-toggle="modal"
+                                                                        data-bs-target="#confirmarEliminarMalla{{ $malla->id }}"
+                                                                        title="Remover de la malla">
+                                                                    <i class="fas fa-trash-alt me-2 mr-2"></i>
+                                                                    Remover
+                                                                </button>
+                                                            </li>
+                                                        @else
+                                                            <li>
+                                                                <span class="dropdown-item d-flex align-items-center text-muted disabled"
+                                                                      title="El plazo de 5 días hábiles para editar ha vencido">
+                                                                    <i class="fas fa-lock me-2 mr-2"></i>
+                                                                    Solo lectura (+5 días hábiles)
+                                                                </span>
+                                                            </li>
+                                                        @endif
                                                     @endcan
                                                 </ul>
                                             </div>
@@ -358,44 +393,46 @@
 
                                 {{-- Modales de Fila --}}
                                 @include('admin.maestros.jose.malla_curricular.modales.showModal', ['malla' => $malla])
-                                @include('admin.maestros.jose.malla_curricular.modales.editModal', ['malla' => $malla, 'lockedPensum' => $pensum])
+                                @if($malla->puedeEditarse())
+                                    @include('admin.maestros.jose.malla_curricular.modales.editModal', ['malla' => $malla, 'lockedPensum' => $pensum])
 
-                                {{-- Modal Confirmar Eliminación --}}
-                                <div class="modal fade" id="confirmarEliminarMalla{{ $malla->id }}" tabindex="-1" aria-hidden="true">
-                                    <div class="modal-dialog modal-dialog-centered">
-                                        <div class="modal-content modal-modern shadow-lg border-0" style="border-radius: 16px; overflow: hidden;">
-                                            <div class="modal-header-delete py-3 px-4 d-flex align-items-center">
-                                                <div class="modal-icon-delete" style="width: 40px; height: 40px; min-width: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; margin: 0;">
-                                                    <i class="fas fa-exclamation-triangle"></i>
-                                                </div>
-                                                <div class="ml-3 me-auto">
-                                                    <h5 class="modal-title-delete mb-0" style="font-size: 1.15rem; font-weight: 700;">Remover de la Malla</h5>
-                                                    <small class="text-muted" style="font-size: 0.8rem;">{{ $malla->area_formacion->nombre_area_formacion ?? '' }}</small>
-                                                </div>
-                                                <button type="button" class="btn-close-modal ml-auto" data-bs-dismiss="modal" aria-label="Cerrar" style="background: transparent; border: none; font-size: 1.1rem;">
-                                                    <i class="fas fa-times"></i>
-                                                </button>
-                                            </div>
-                                            <div class="modal-body-delete p-4">
-                                                <p>¿Deseas remover el área <strong>{{ $malla->area_formacion->nombre_area_formacion ?? '' }}</strong> de <strong>{{ $malla->grado->nombre_grado ?? '' }}</strong> en el plan <strong>{{ $malla->pensum->codigo ?? '' }}</strong>?</p>
-                                                <p class="delete-warning mb-0">Esta acción desvinculará la asignatura del plan de estudio seleccionado.</p>
-                                            </div>
-                                            <div class="modal-footer-delete py-3 px-4 d-flex justify-content-end align-items-center border-top" style="background: #f9fafb; gap: 0.75rem;">
-                                                <form action="{{ route('admin.malla-curricular.destroy', $malla) }}" method="POST" class="w-100 d-flex justify-content-end gap-2">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <input type="hidden" name="_redirect_to" value="{{ route('admin.pensums.malla', $pensum) }}">
-                                                    <button type="button" class="btn btn-secondary px-3" data-bs-dismiss="modal" style="border-radius: 8px;">
-                                                        Cancelar
+                                    {{-- Modal Confirmar Eliminación --}}
+                                    <div class="modal fade" id="confirmarEliminarMalla{{ $malla->id }}" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog modal-dialog-centered">
+                                            <div class="modal-content modal-modern shadow-lg border-0" style="border-radius: 16px; overflow: hidden;">
+                                                <div class="modal-header-delete py-3 px-4 d-flex align-items-center">
+                                                    <div class="modal-icon-delete" style="width: 40px; height: 40px; min-width: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; margin: 0;">
+                                                        <i class="fas fa-exclamation-triangle"></i>
+                                                    </div>
+                                                    <div class="ml-3 me-auto">
+                                                        <h5 class="modal-title-delete mb-0" style="font-size: 1.15rem; font-weight: 700;">Remover de la Malla</h5>
+                                                        <small class="text-muted" style="font-size: 0.8rem;">{{ $malla->area_formacion->nombre_area_formacion ?? '' }}</small>
+                                                    </div>
+                                                    <button type="button" class="btn-close-modal ml-auto" data-bs-dismiss="modal" aria-label="Cerrar" style="background: transparent; border: none; font-size: 1.1rem;">
+                                                        <i class="fas fa-times"></i>
                                                     </button>
-                                                    <button type="submit" class="btn btn-danger px-3 shadow-sm" style="border-radius: 8px;">
-                                                        <i class="fas fa-trash-alt mr-1"></i> Remover
-                                                    </button>
-                                                </form>
+                                                </div>
+                                                <div class="modal-body-delete p-4">
+                                                    <p>¿Deseas remover el área <strong>{{ $malla->area_formacion->nombre_area_formacion ?? '' }}</strong> de <strong>{{ $malla->grado->nombre_grado ?? '' }}</strong> en el plan <strong>{{ $malla->pensum->codigo ?? '' }}</strong>?</p>
+                                                    <p class="delete-warning mb-0">Esta acción desvinculará la asignatura del plan de estudio seleccionado.</p>
+                                                </div>
+                                                <div class="modal-footer-delete py-3 px-4 d-flex justify-content-end align-items-center border-top" style="background: #f9fafb; gap: 0.75rem;">
+                                                    <form action="{{ route('admin.malla-curricular.destroy', $malla) }}" method="POST" class="w-100 d-flex justify-content-end gap-2">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <input type="hidden" name="_redirect_to" value="{{ route('admin.pensums.malla', $pensum) }}">
+                                                        <button type="button" class="btn btn-secondary px-3" data-bs-dismiss="modal" style="border-radius: 8px;">
+                                                            Cancelar
+                                                        </button>
+                                                        <button type="submit" class="btn btn-danger px-3 shadow-sm" style="border-radius: 8px;">
+                                                            <i class="fas fa-trash-alt mr-1"></i> Remover
+                                                        </button>
+                                                    </form>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
-                                </div>
+                                @endif
                             @empty
                                 <tr>
                                     <td colspan="9" class="text-center py-5 text-muted">
@@ -461,9 +498,11 @@
 
     </div>
 
-    {{-- Modal de creación (pensum bloqueado) --}}
-    @include('admin.maestros.jose.malla_curricular.modales.createModal', ['lockedPensum' => $pensum])
+    @if($pensum->puedeEditarse())
+        {{-- Modal de creación (pensum bloqueado) --}}
+        @include('admin.maestros.jose.malla_curricular.modales.createModal', ['lockedPensum' => $pensum])
 
-    {{-- Modal de crear Área de Formación desde esta vista --}}
-    @include('admin.maestros.jose.malla_curricular.modales.createAreaFormacionModal', ['pensum' => $pensum, 'aulas' => $aulas])
+        {{-- Modal de crear Área de Formación desde esta vista --}}
+        @include('admin.maestros.jose.malla_curricular.modales.createAreaFormacionModal', ['pensum' => $pensum, 'aulas' => $aulas])
+    @endif
 @stop

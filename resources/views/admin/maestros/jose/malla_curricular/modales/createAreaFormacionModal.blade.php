@@ -17,6 +17,9 @@
 
             <form action="{{ route('admin.pensums.malla.storeArea', $pensum) }}" method="POST" style="display: flex; flex-direction: column; overflow: hidden;">
                 @csrf
+                @if(!empty($redirectTo))
+                    <input type="hidden" name="_redirect_to" value="{{ $redirectTo }}">
+                @endif
                 <div class="modal-body-create p-4" style="max-height: calc(85vh - 140px); overflow-y: auto;">
                     <div class="row g-3">
                         <div class="col-md-12 form-group-modern mb-3">

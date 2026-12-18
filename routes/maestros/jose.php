@@ -15,6 +15,7 @@ Route::middleware('permission:pensums.ver')->group(function () {
 });
 Route::middleware('permission:pensums.gestionar')->group(function () {
     Route::resource('pensums', PensumController::class)->except(['index', 'show']);
+    Route::post('pensums/{pensum}/activar', [PensumController::class, 'activar'])->name('pensums.activar');
 });
 
 // Maestro J2: Malla Curricular
