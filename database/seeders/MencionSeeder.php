@@ -36,4 +36,3 @@ class MencionSeeder extends Seeder
         $this->command->info('[MencionSeeder] Mención 01 (Ciclo 50 - Educación Media General) sembrada y asociada a secciones.');
     }
 }
-

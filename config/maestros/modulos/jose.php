@@ -43,4 +43,46 @@ return [
             'menciones.gestionar',
         ],
     ],
+    // Transacciones TJ1 - TJ4
+    'solicitud_correccions' => [
+        'nombre' => 'Solicitudes de Corrección',
+        'icono' => 'fas fa-edit',
+        'ruta' => 'admin.solicitud-correcciones.index',
+        'grupo' => 'notas',
+        'permisos' => [
+            'solicitud_correccions.ver',
+            'solicitud_correccions.solicitar',
+            'solicitud_correccions.resolver',
+        ],
+    ],
+    'exoneracions' => [
+        'nombre' => 'Exoneraciones (RF-10)',
+        'icono' => 'fas fa-user-shield',
+        'ruta' => 'admin.exoneraciones.index',
+        'grupo' => 'notas',
+        'permisos' => [
+            'exoneracions.ver',
+            'exoneracions.gestionar',
+        ],
+    ],
+    'resultado_anual' => [
+        'nombre' => 'Resultado Anual y Áreas Quedadas',
+        'icono' => 'fas fa-clipboard-check',
+        'ruta' => 'admin.resultado-anual.index',
+        'grupo' => 'notas',
+        'permisos' => [
+            'resultado_anual.ver',
+            'resultado_anual.gestionar',
+        ],
+    ],
+    'nota_certificadas' => [
+        'nombre' => 'Notas Certificadas y Conversión',
+        'icono' => 'fas fa-file-signature',
+        'ruta' => 'admin.nota-certificadas.index',
+        'grupo' => 'notas',
+        'permisos' => [
+            'nota_certificadas.ver',
+            'nota_certificadas.gestionar',
+        ],
+    ],
 ];

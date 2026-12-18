@@ -463,26 +463,48 @@
                                                         </button>
                                                     </li>
                                                     @can('pensums.gestionar')
-                                                        <li>
-                                                            <button class="dropdown-item d-flex align-items-center text-warning"
-                                                                    type="button"
-                                                                    data-bs-toggle="modal"
-                                                                    data-bs-target="#modalEditarPensum{{ $pensum->id }}"
-                                                                    title="Editar">
-                                                                <i class="fas fa-edit me-2 mr-2"></i>
-                                                                Editar
-                                                            </button>
-                                                        </li>
-                                                        <li>
-                                                            <button class="dropdown-item d-flex align-items-center text-danger"
-                                                                    type="button"
-                                                                    data-bs-toggle="modal"
-                                                                    data-bs-target="#confirmarEliminarPensum{{ $pensum->id }}"
-                                                                    title="Desactivar / Eliminar">
-                                                                <i class="fas fa-power-off me-2 mr-2"></i>
-                                                                Desactivar / Borrar
-                                                            </button>
-                                                        </li>
+                                                        @if(!$pensum->status)
+                                                            <li>
+                                                                <button class="dropdown-item d-flex align-items-center text-success"
+                                                                        type="button"
+                                                                        data-bs-toggle="modal"
+                                                                        data-bs-target="#modalActivarPensum{{ $pensum->id }}"
+                                                                        title="Activar como único pensum vigente">
+                                                                    <i class="fas fa-check-circle me-2 mr-2"></i>
+                                                                    Activar Plan
+                                                                </button>
+                                                            </li>
+                                                        @endif
+                                                        @if($pensum->puedeEditarse())
+                                                            <li>
+                                                                <button class="dropdown-item d-flex align-items-center text-warning"
+                                                                        type="button"
+                                                                        data-bs-toggle="modal"
+                                                                        data-bs-target="#modalEditarPensum{{ $pensum->id }}"
+                                                                        title="Editar">
+                                                                    <i class="fas fa-edit me-2 mr-2"></i>
+                                                                    Editar
+                                                                </button>
+                                                            </li>
+                                                            <li>
+                                                                <button class="dropdown-item d-flex align-items-center text-danger"
+                                                                        type="button"
+                                                                        data-bs-toggle="modal"
+                                                                        data-bs-target="#confirmarEliminarPensum{{ $pensum->id }}"
+                                                                        title="Desactivar / Eliminar">
+                                                                    <i class="fas fa-power-off me-2 mr-2"></i>
+                                                                    Desactivar / Borrar
+                                                                </button>
+                                                            </li>
+                                                        @else
+                                                            <li>
+                                                                <span class="dropdown-item d-flex align-items-center text-muted disabled"
+                                                                      title="El plazo de 5 días hábiles para editar ha vencido">
+                                                                    <i class="fas fa-lock me-2 mr-2"></i>
+                                                                    Solo lectura (+5 días hábiles)
+                                                                </span>
+                                                            </li>
+                                                        @endif
                                                     @endcan
                                                 </ul>
                                             </div>
@@ -492,48 +514,88 @@
 
                                 {{-- Modales de fila --}}
                                 @include('admin.maestros.jose.pensums.modales.showModal', ['pensum' => $pensum])
-                                @include('admin.maestros.jose.pensums.modales.editModal', ['pensum' => $pensum])
-
-                                {{-- Modal Confirmar Eliminación / Desactivación --}}
-                                <div class="modal fade" id="confirmarEliminarPensum{{ $pensum->id }}" tabindex="-1" aria-hidden="true">
-                                    <div class="modal-dialog modal-dialog-centered">
-                                        <div class="modal-content modal-modern shadow-lg" style="border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; background: #FFFFFF;">
-                                            <div class="modal-header d-flex align-items-center justify-content-between px-4 py-3 bg-white border-bottom" style="border-bottom-color: #F1F5F9 !important;">
-                                                <div class="d-flex align-items-center gap-3">
-                                                    <div class="d-inline-flex align-items-center justify-content-center flex-shrink-0"
-                                                         style="width: 42px; height: 42px; border-radius: 12px; background-color: #FEE2E2; color: #DC2626;">
-                                                        <i class="fas fa-exclamation-triangle" style="font-size: 1.15rem;"></i>
+                                @if(!$pensum->status)
+                                    <div class="modal fade" id="modalActivarPensum{{ $pensum->id }}" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog modal-dialog-centered">
+                                            <div class="modal-content modal-modern shadow-lg" style="border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; background: #FFFFFF;">
+                                                <div class="modal-header d-flex align-items-center justify-content-between px-4 py-3 bg-white border-bottom" style="border-bottom-color: #F1F5F9 !important;">
+                                                    <div class="d-flex align-items-center gap-3">
+                                                        <div class="d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                                                             style="width: 42px; height: 42px; border-radius: 12px; background-color: #D1FAE5; color: #059669;">
+                                                            <i class="fas fa-check-circle" style="font-size: 1.15rem;"></i>
+                                                        </div>
+                                                        <div>
+                                                            <h5 class="modal-title m-0 fw-bold" style="color: #1E293B; font-size: 1.1rem;">Activar Pensum {{ $pensum->codigo }}</h5>
+                                                            <p class="text-muted m-0" style="font-size: 0.82rem;">Desactivará el plan actualmente vigente</p>
+                                                        </div>
                                                     </div>
-                                                    <div>
-                                                        <h5 class="modal-title m-0 fw-bold" style="color: #1E293B; font-size: 1.1rem;">Confirmar Acción</h5>
-                                                        <p class="text-muted m-0" style="font-size: 0.82rem;">Plan {{ $pensum->codigo }} - {{ $pensum->nombre }}</p>
-                                                    </div>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                                                 </div>
-                                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-                                            </div>
-                                            <div class="modal-body px-4 py-3 text-dark" style="background-color: #FFFFFF;">
-                                                <p class="mb-2">¿Estás seguro de desactivar o eliminar el plan <strong>{{ $pensum->nombre }}</strong> (Código {{ $pensum->codigo }})?</p>
-                                                <div class="p-3 rounded" style="background-color: #FFFBEB; border-left: 4px solid #F59E0B; color: #92400E; font-size: 0.85rem;">
-                                                    <i class="fas fa-shield-alt me-1"></i> Si el plan ya tiene secciones o asignaturas en la malla curricular, el sistema lo <strong>desactivará</strong> protegiendo los datos históricos.
-                                                </div>
-                                            </div>
-                                            <div class="modal-footer d-flex justify-content-end align-items-center gap-2 px-4 py-3 bg-white border-top" style="border-top-color: #F1F5F9 !important;">
-                                                <form action="{{ route('admin.pensums.destroy', $pensum) }}" method="POST" class="d-flex justify-content-end gap-2 m-0">
+                                                <form action="{{ route('admin.pensums.activar', $pensum) }}" method="POST" class="m-0">
                                                     @csrf
-                                                    @method('DELETE')
-                                                    <button type="button" class="btn-secondary-modern" data-bs-dismiss="modal">
-                                                        <i class="fas fa-times me-1"></i>
-                                                        <span>Cancelar</span>
-                                                    </button>
-                                                    <button type="submit" class="btn-danger-modern" style="padding: 7px 16px; border-radius: 8px;">
-                                                        <i class="fas fa-power-off me-1"></i>
-                                                        <span>Proceder</span>
-                                                    </button>
+                                                    <div class="modal-body px-4 py-3 text-dark" style="background-color: #FFFFFF;">
+                                                        <label class="form-label fw-bold" style="font-size: 0.88rem;">Momento del cambio</label>
+                                                        <select name="momento_cambio" class="form-select mb-2" required>
+                                                            <option value="nuevo_anio">Inicio de nuevo año escolar</option>
+                                                            <option value="mitad_anio">A mitad del año escolar (exige reglas de conversión)</option>
+                                                        </select>
+                                                        <small class="text-muted d-block">
+                                                            Solo puede existir un pensum activo. Si el cambio es a mitad de año, se protegen las cargas e inscripciones existentes y se verifican las reglas de conversión.
+                                                        </small>
+                                                    </div>
+                                                    <div class="modal-footer d-flex justify-content-end gap-2 px-4 py-3 bg-white border-top" style="border-top-color: #F1F5F9 !important;">
+                                                        <button type="button" class="btn-secondary-modern" data-bs-dismiss="modal">Cancelar</button>
+                                                        <button type="submit" class="btn btn-success px-3" style="border-radius: 8px; font-weight: 600;">Activar Plan</button>
+                                                    </div>
                                                 </form>
                                             </div>
                                         </div>
                                     </div>
-                                </div>
+                                @endif
+                                @if($pensum->puedeEditarse())
+                                    @include('admin.maestros.jose.pensums.modales.editModal', ['pensum' => $pensum])
+
+                                    {{-- Modal Confirmar Eliminación / Desactivación --}}
+                                    <div class="modal fade" id="confirmarEliminarPensum{{ $pensum->id }}" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog modal-dialog-centered">
+                                            <div class="modal-content modal-modern shadow-lg" style="border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; background: #FFFFFF;">
+                                                <div class="modal-header d-flex align-items-center justify-content-between px-4 py-3 bg-white border-bottom" style="border-bottom-color: #F1F5F9 !important;">
+                                                    <div class="d-flex align-items-center gap-3">
+                                                        <div class="d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                                                             style="width: 42px; height: 42px; border-radius: 12px; background-color: #FEE2E2; color: #DC2626;">
+                                                            <i class="fas fa-exclamation-triangle" style="font-size: 1.15rem;"></i>
+                                                        </div>
+                                                        <div>
+                                                            <h5 class="modal-title m-0 fw-bold" style="color: #1E293B; font-size: 1.1rem;">Confirmar Acción</h5>
+                                                            <p class="text-muted m-0" style="font-size: 0.82rem;">Plan {{ $pensum->codigo }} - {{ $pensum->nombre }}</p>
+                                                        </div>
+                                                    </div>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                                                </div>
+                                                <div class="modal-body px-4 py-3 text-dark" style="background-color: #FFFFFF;">
+                                                    <p class="mb-2">¿Estás seguro de desactivar o eliminar el plan <strong>{{ $pensum->nombre }}</strong> (Código {{ $pensum->codigo }})?</p>
+                                                    <div class="p-3 rounded" style="background-color: #FFFBEB; border-left: 4px solid #F59E0B; color: #92400E; font-size: 0.85rem;">
+                                                        <i class="fas fa-shield-alt me-1"></i> Si el plan ya tiene secciones o asignaturas en la malla curricular, el sistema lo <strong>desactivará</strong> protegiendo los datos históricos.
+                                                    </div>
+                                                </div>
+                                                <div class="modal-footer d-flex justify-content-end align-items-center gap-2 px-4 py-3 bg-white border-top" style="border-top-color: #F1F5F9 !important;">
+                                                    <form action="{{ route('admin.pensums.destroy', $pensum) }}" method="POST" class="d-flex justify-content-end gap-2 m-0">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="button" class="btn-secondary-modern" data-bs-dismiss="modal">
+                                                            <i class="fas fa-times me-1"></i>
+                                                            <span>Cancelar</span>
+                                                        </button>
+                                                        <button type="submit" class="btn-danger-modern" style="padding: 7px 16px; border-radius: 8px;">
+                                                            <i class="fas fa-power-off me-1"></i>
+                                                            <span>Proceder</span>
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                @endif
                             @empty
                                 <tr>
                                     <td colspan="8" class="text-center py-5 text-muted">

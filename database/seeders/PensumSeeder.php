@@ -27,7 +27,7 @@ class PensumSeeder extends Seeder
                 'descripcion' => 'Plan de estudio oficial de Ciencia y Tecnología según Circular N° 01 (enero 2024). Coexiste con el plan 31059.',
                 'anio_inicio' => 2024,
                 'anio_fin'    => null, // Año fin vacío = vigente
-                'status'      => true,
+                'status'      => false, // Un solo pensum activo a la vez (31059 activo por defecto)
             ],
         ];
 

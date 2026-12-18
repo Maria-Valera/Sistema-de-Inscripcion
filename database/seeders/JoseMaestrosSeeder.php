@@ -17,6 +17,7 @@ class JoseMaestrosSeeder extends Seeder
             MallaCurricularSeeder::class,
             ConversionReglasSeeder::class,
             MencionSeeder::class,
+            JoseTransaccionesSeeder::class,
         ]);
     }
 }

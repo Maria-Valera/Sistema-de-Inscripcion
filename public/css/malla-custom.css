@@ -5,15 +5,16 @@
     max-width: 100% !important;
 }
 
-/* Anchos rebalanceados */
+/* Anchos rebalanceados (9 columnas) */
 #tabla-malla th:nth-child(1) { width: 5% !important; }  /* Orden */
-#tabla-malla th:nth-child(2) { width: 14% !important; } /* Código */
-#tabla-malla th:nth-child(3) { width: 8% !important; }  /* Grado */
-#tabla-malla th:nth-child(4) { width: 37% !important; } /* Área de Formación */
-#tabla-malla th:nth-child(5) { width: 7% !important; }  /* Horas */
-#tabla-malla th:nth-child(6) { width: 8% !important; }  /* Mínima */
-#tabla-malla th:nth-child(7) { width: 16% !important; } /* Componente */
-#tabla-malla th:nth-child(8) { width: 5% !important; }  /* Acciones */
+#tabla-malla th:nth-child(2) { width: 12% !important; } /* Código */
+#tabla-malla th:nth-child(3) { width: 8% !important; }  /* Grado / Nivel */
+#tabla-malla th:nth-child(4) { width: 30% !important; } /* Área de Formación */
+#tabla-malla th:nth-child(5) { width: 6% !important; }  /* Horas */
+#tabla-malla th:nth-child(6) { width: 11% !important; } /* Escala */
+#tabla-malla th:nth-child(7) { width: 7% !important; }  /* Mínima */
+#tabla-malla th:nth-child(8) { width: 15% !important; } /* Componente */
+#tabla-malla th:nth-child(9) { width: 6% !important; }  /* Acciones */
 
 #tabla-malla .col-area-formacion {
     white-space: normal !important;
@@ -40,15 +41,16 @@
     color: #64748B !important;
 }
 
-/* Centrar datos numéricos */
+/* Centrar datos numéricos y escala */
 #tabla-malla td:nth-child(1),
 #tabla-malla td:nth-child(5),
-#tabla-malla td:nth-child(6) {
+#tabla-malla td:nth-child(6),
+#tabla-malla td:nth-child(7) {
     text-align: center !important;
 }
 
 /* Estilo secundario del Componente */
-#tabla-malla td:nth-child(7) {
+#tabla-malla td:nth-child(8) {
     font-size: 12px !important;
     color: #64748B !important;
     font-style: italic;

@@ -8,9 +8,12 @@ use App\Support\AnioEscolarSeleccionado;
 use App\Models\Inscripcion;
 use App\Models\Alumno;
 use App\Models\Grado;
+use App\Models\Pensum;
 use App\Models\Seccion;
 use App\Models\ProsecucionArea;
 use App\Models\InscripcionProsecucion as ModeloInscripcionProsecucion;
+use App\Services\Academico\PensumMallaService;
+use DomainException;
 use Illuminate\Support\Facades\DB;
 
 class InscripcionProsecucion extends Component
@@ -320,8 +323,13 @@ class InscripcionProsecucion extends Component
         $this->materias = [];
         $grado = Grado::with('gradoAreaFormacion.area_formacion')
             ->find($gradoId);
+        $pensumActivo = Pensum::activoActual();
         if ($grado) {
-            foreach ($grado->gradoAreaFormacion->where('status', true) as $item) {
+            $mallas = $grado->gradoAreaFormacion->where('status', true);
+            if ($pensumActivo) {
+                $mallas = $mallas->where('pensum_id', $pensumActivo->id);
+            }
+            foreach ($mallas as $item) {
                 $this->materias[] = [
                     'id' => $item->id,
                     'nombre' => $item->area_formacion->nombre_area_formacion,
@@ -573,6 +581,14 @@ class InscripcionProsecucion extends Component
         }
 
         if (!$this->validarAntesDeGuardar()) {
+            return;
+        }
+
+        try {
+            app(PensumMallaService::class)->validarMallaUnicaActivaAlInscribir((int) $this->gradoPromocionId);
+        } catch (DomainException $e) {
+            $this->addError('gradoPromocionId', $e->getMessage());
+            session()->flash('error', $e->getMessage());
             return;
         }
 

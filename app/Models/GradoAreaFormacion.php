@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
 class GradoAreaFormacion extends Model
 {
+    public const DIAS_HABILES_EDICION = 5;
     protected $table = 'grado_area_formacions';
 
     protected $fillable = [
@@ -142,5 +144,27 @@ class GradoAreaFormacion extends Model
             $contador++;
         }
         $this->codigo = $codigoFinal;
+    }
+
+    /**
+     * Fecha límite (5 días hábiles desde la creación) para editar esta asignatura en la malla.
+     */
+    public function fechaLimiteEdicion(): ?Carbon
+    {
+        return $this->created_at?->copy()->addWeekdays(self::DIAS_HABILES_EDICION);
+    }
+
+    /**
+     * Indica si el registro (y su pensum) aún están dentro de los 5 días hábiles de edición.
+     */
+    public function puedeEditarse(): bool
+    {
+        if ($this->pensum && !$this->pensum->puedeEditarse()) {
+            return false;
+        }
+
+        $limite = $this->fechaLimiteEdicion();
+
+        return $limite ? now()->lessThanOrEqualTo($limite) : true;
     }
 }

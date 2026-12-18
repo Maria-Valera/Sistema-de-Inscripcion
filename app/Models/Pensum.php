@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Pensum extends Model
 {
     use HasFactory;
+
+    public const DIAS_HABILES_EDICION = 5;
 
     protected $table = 'pensums';
 
@@ -41,6 +44,18 @@ class Pensum extends Model
     public function secciones(): HasMany
     {
         return $this->hasMany(Seccion::class, 'pensum_id');
+    }
+
+    /**
+     * Retorna el único plan de estudio actualmente activo/vigente.
+     */
+    public static function activoActual(): ?self
+    {
+        return static::where('status', true)
+            ->whereNull('anio_fin')
+            ->orderByDesc('anio_inicio')
+            ->first()
+            ?? static::where('status', true)->orderByDesc('id')->first();
     }
 
     /**
@@ -89,6 +104,24 @@ class Pensum extends Model
             $q->where('codigo', 'like', "%{$termino}%")
               ->orWhere('nombre', 'like', "%{$termino}%");
         });
+    }
+
+    /**
+     * Fecha límite (5 días hábiles desde la creación) para editar el pensum.
+     */
+    public function fechaLimiteEdicion(): ?Carbon
+    {
+        return $this->created_at?->copy()->addWeekdays(self::DIAS_HABILES_EDICION);
+    }
+
+    /**
+     * Indica si el pensum aún se encuentra dentro de los 5 días hábiles permitidos para edición.
+     */
+    public function puedeEditarse(): bool
+    {
+        $limite = $this->fechaLimiteEdicion();
+
+        return $limite ? now()->lessThanOrEqualTo($limite) : true;
     }
 }
 
