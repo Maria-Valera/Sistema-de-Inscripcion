@@ -123,7 +123,8 @@ class AsistenteAnioEscolarTest extends TestCase
         $this->assertSame(4, $lapsos->first()->cortes()->count());
         $this->assertSame(80.0, $lapsos->first()->puntosTotales());
 
-        $respuesta->assertRedirect(route('admin.calendario_academico.show', $calendario));
+        $respuesta->assertRedirect(route('home'));
+        $respuesta->assertSessionHas('calendario_creado_id', $calendario->id);
         $this->assertSame($nuevo->id, session('anio_escolar_id'));
         $this->assertNull(session('asistente_anio'));
     }
@@ -162,7 +163,12 @@ class AsistenteAnioEscolarTest extends TestCase
         $this->actingAs($this->admin)->post(route('admin.asistente.anio.store'), ['inicio_anio_escolar' => '2026-10-01'] + $this->anio);
 
         $this->actingAs($this->admin)->get(route('admin.asistente.calendario'))->assertRedirect(route('admin.asistente.lapso'));
-        $this->actingAs($this->admin)->get(route('admin.asistente.lapso'))->assertSee('value="2026-10-01"', false);
+        $this->assertNull(session('asistente_anio.lapso'));
+        $this->actingAs($this->admin)
+            ->get(route('admin.asistente.lapso'))
+            ->assertOk()
+            ->assertSee('Del 01/10/2026 al 31/07/2027')
+            ->assertDontSee('value="2026-09-15"', false);
     }
 
     public function test_funciona_aunque_el_anio_seleccionado_sea_uno_viejo(): void

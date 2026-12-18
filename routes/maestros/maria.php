@@ -3,13 +3,24 @@
 // Maestros de María Valera. Solo María edita este archivo.
 // Se carga dentro del grupo admin de routes/web.php: prefijo /admin, nombre admin.*,
 // auth, verified y forzar.cambio.password.
+use App\Http\Controllers\PromocionAnualController;
+use App\Http\Controllers\ReparacionController;
+use App\Http\Controllers\AlertaRendimientoController;
 use App\Http\Controllers\AsistenteAnioEscolarController;
 use App\Http\Controllers\CalendarioAcademicoController;
+use App\Http\Controllers\CalificacionController;
+use App\Http\Controllers\CierreLapsoController;
 use App\Http\Controllers\ConfiguracionEvaluacionController;
+use App\Http\Controllers\ConfiguracionReporteController;
 use App\Http\Controllers\CorteController;
 use App\Http\Controllers\LapsoController;
+use App\Http\Controllers\NotaMateriaPendienteController;
+use App\Http\Controllers\ReporteNotasController;
 use App\Http\Controllers\TituloSerialController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\ControlDocentesController;
+use App\Http\Controllers\ReporteAplazadosController;
+use App\Http\Controllers\ReporteInstitucionalController;
 
 // ===== M1 y M2: Calendario académico y sus eventos =====
 // Sin verificar.anio.escolar: se puede cargar el calendario de un año que todavía no esté activo.
@@ -29,8 +40,14 @@ Route::middleware(['permission:calendario_academico.gestionar'])->group(function
 });
 
 // Va al final: si fuera primero, 'calendario_academico/{calendarioAcademico}' atraparia 'nuevo/manual'.
-Route::get('calendario_academico/{calendarioAcademico}', [CalendarioAcademicoController::class, 'show'])
-    ->middleware('permission:calendario_academico.ver')->name('calendario_academico.show');
+Route::middleware(['permission:calendario_academico.ver'])->group(function () {
+    Route::get('calendario_academico/{calendarioAcademico}', [CalendarioAcademicoController::class, 'show'])
+        ->name('calendario_academico.show');
+    Route::get('calendario_academico/{calendarioAcademico}/pdf', [CalendarioAcademicoController::class, 'reporteCalendarioPdf'])
+        ->name('calendario_academico.pdf');
+    Route::get('calendario_academico/{calendarioAcademico}/cronograma/{lapso}', [CalendarioAcademicoController::class, 'reporteCronogramaPdf'])
+        ->name('calendario_academico.cronograma_pdf');
+});
 
 // ===== M3: Configuración de evaluación =====
 Route::get('configuracion_evaluacion', [ConfiguracionEvaluacionController::class, 'index'])
@@ -61,6 +78,8 @@ Route::get('lapsos/{lapso}/cortes', [CorteController::class, 'index'])
 Route::middleware(['permission:cortes.gestionar'])->scopeBindings()->group(function () {
     Route::post('lapsos/{lapso}/cortes', [CorteController::class, 'store'])->name('cortes.store');
     Route::put('lapsos/{lapso}/cortes/{corte}', [CorteController::class, 'update'])->name('cortes.update');
+    Route::post('lapsos/{lapso}/cortes/{corte}/abrir', [CorteController::class, 'abrir'])->name('cortes.abrir');
+    Route::post('lapsos/{lapso}/cortes/{corte}/cerrar', [CorteController::class, 'cerrar'])->name('cortes.cerrar');
     Route::delete('lapsos/{lapso}/cortes/{corte}', [CorteController::class, 'destroy'])->name('cortes.destroy');
 });
 
@@ -87,3 +106,101 @@ Route::middleware(['permission:anio_escolar.gestionar', 'permission:lapsos.gesti
     Route::post('asistente/guardar', [AsistenteAnioEscolarController::class, 'guardar'])->name('asistente.guardar');
 });
 
+
+// ===== TM3: Carga directa de notas por corte (numéricas) o letra por lapso (cualitativas) =====
+Route::get('calificaciones', [CalificacionController::class, 'index'])
+    ->middleware('permission:calificaciones.ver')->name('calificaciones.index');
+
+Route::middleware(['permission:calificaciones.gestionar'])->group(function () {
+    Route::post('calificaciones/{cargaAcademica}/corte/{corte}', [CalificacionController::class, 'guardarCorte'])
+        ->name('calificaciones.guardar_corte');
+    Route::post('calificaciones/{cargaAcademica}/lapso/{lapso}/literal', [CalificacionController::class, 'guardarLiteral'])
+        ->name('calificaciones.guardar_literal');
+    Route::get('calificaciones/{cargaAcademica}/plantilla-excel', [CalificacionController::class, 'descargarPlantillaExcel'])
+        ->name('calificaciones.plantilla_excel');
+    Route::post('calificaciones/{cargaAcademica}/corte/{corte}/importar-excel', [CalificacionController::class, 'importarExcelCorte'])
+        ->name('calificaciones.importar_corte');
+    Route::post('calificaciones/{cargaAcademica}/lapso/{lapso}/importar-excel', [CalificacionController::class, 'importarExcelLiteral'])
+        ->name('calificaciones.importar_literal');
+});
+// ===== TM4: Cierre de lapso por tanda (Grado/Sección) y notas oficiales =====
+Route::get('lapsos/{lapso}/cierre', [CierreLapsoController::class, 'index'])
+    ->middleware('permission:cierre_lapso.ver')->name('cierre_lapso.index');
+
+Route::post('lapsos/{lapso}/cerrar-tanda', [CierreLapsoController::class, 'cerrarTanda'])
+    ->middleware('permission:cierre_lapso.gestionar')->name('cierre_lapso.cerrar_tanda');
+
+Route::post('lapsos/{lapso}/cerrar', [CierreLapsoController::class, 'cerrar'])
+    ->middleware('permission:cierre_lapso.gestionar')->name('cierre_lapso.cerrar');
+
+
+// ===== TM5: Alertas de rendimiento (solo consulta) =====
+Route::get('alertas_rendimiento', [AlertaRendimientoController::class, 'index'])
+    ->middleware('permission:alertas_rendimiento.ver')->name('alertas_rendimiento.index');
+
+
+// ===== Materia pendiente: carga de notas de los 4 momentos =====
+Route::get('materia_pendiente', [NotaMateriaPendienteController::class, 'index'])
+    ->middleware('permission:materia_pendiente.ver')->name('materia_pendiente.index');
+
+Route::middleware(['permission:materia_pendiente.gestionar'])->group(function () {
+    Route::post('materia_pendiente', [NotaMateriaPendienteController::class, 'guardar'])->name('materia_pendiente.guardar');
+    Route::delete('materia_pendiente/{notaMateriaPendiente}', [NotaMateriaPendienteController::class, 'destroy'])->name('materia_pendiente.destroy');
+});
+
+
+// ===== Control en tiempo real de docentes con notas pendientes o fuera de plazo =====
+Route::get('control_docentes', [ControlDocentesController::class, 'index'])
+    ->middleware('permission:control_docentes.ver')->name('control_docentes.index');
+
+
+// ===== Reportes PDF: Boletín, Sábana, Planilla del Docente, Estadística y Aplazados =====
+Route::middleware(['permission:reportes_notas.ver'])->prefix('reportes_notas')->name('reportes_notas.')->group(function () {
+    Route::get('/', [ReporteNotasController::class, 'index'])->name('index');
+    Route::get('boletin/{inscripcion}', [ReporteNotasController::class, 'boletinIndividual'])->name('boletin_individual');
+    Route::get('boletin-seccion/{seccion}', [ReporteNotasController::class, 'boletinSeccion'])->name('boletin_seccion');
+    Route::get('sabana/{seccion}', [ReporteNotasController::class, 'sabana'])->name('sabana');
+    Route::get('planilla-docente/{cargaAcademica}/{lapso}', [ReporteNotasController::class, 'planillaDocente'])->name('planilla_docente');
+    Route::get('estadistica', [ReporteNotasController::class, 'estadistica'])->name('estadistica');
+    Route::get('estadistica/pdf', [ReporteNotasController::class, 'estadisticaPdf'])->name('estadistica_pdf');
+    Route::get('aplazados', [ReporteAplazadosController::class, 'index'])->name('aplazados');
+    Route::get('aplazados/pdf', [ReporteAplazadosController::class, 'pdf'])->name('aplazados_pdf');
+    Route::get('demografica', [ReporteInstitucionalController::class, 'demografica'])->name('demografica');
+    Route::get('demografica/pdf', [ReporteInstitucionalController::class, 'demograficaPdf'])->name('demografica_pdf');
+
+    // Configuración personalizable de diseño, hoja, logo, textos y campos de todos los reportes PDF
+    Route::get('configuracion', [ConfiguracionReporteController::class, 'index'])->name('configuracion.index');
+    Route::put('configuracion/{clave}', [ConfiguracionReporteController::class, 'update'])->name('configuracion.update');
+    Route::post('configuracion/{clave}/restaurar', [ConfiguracionReporteController::class, 'restaurar'])->name('configuracion.restaurar');
+});
+
+// Constancia de Estudios: accesible para Admin, Subdirectora y Representante (solo sus representados); bloqueada para Docente.
+Route::prefix('reportes_notas')->name('reportes_notas.')->group(function () {
+    Route::get('mis-constancias', [ReporteInstitucionalController::class, 'misConstancias'])->name('mis_constancias');
+    Route::get('constancia-estudio/{inscripcion}', [ReporteInstitucionalController::class, 'constanciaEstudio'])->name('constancia_estudio');
+});
+
+// ===== Reparaciones y Listado Oficial de Reparación y Áreas Pendientes =====
+Route::middleware(['permission:reparaciones.ver'])->prefix('reparaciones')->name('reparaciones.')->group(function () {
+    Route::get('/', [ReparacionController::class, 'index'])->name('index');
+    Route::get('listado-pdf', [ReparacionController::class, 'listadoPdf'])->name('listado_pdf');
+});
+
+Route::middleware(['permission:reparaciones.gestionar'])->prefix('reparaciones')->name('reparaciones.')->group(function () {
+    Route::post('convocar', [ReparacionController::class, 'convocar'])->name('convocar');
+    Route::post('guardar', [ReparacionController::class, 'guardar'])->name('guardar');
+    Route::delete('{reparacion}', [ReparacionController::class, 'destroy'])->name('destroy');
+});
+
+// ===== Promoción Anual automática (por tanda y año completo) + paso al nuevo año escolar =====
+Route::get('promocion_anual', [PromocionAnualController::class, 'index'])
+    ->middleware('permission:promocion_anual.ver')->name('promocion_anual.index');
+
+Route::middleware(['permission:promocion_anual.gestionar'])->group(function () {
+    Route::post('promocion_anual/procesar', [PromocionAnualController::class, 'procesar'])
+        ->name('promocion_anual.procesar');
+    Route::post('promocion_anual/procesar-todo', [PromocionAnualController::class, 'procesarTodo'])
+        ->name('promocion_anual.procesar_todo');
+    Route::post('promocion_anual/promover-siguiente-anio', [PromocionAnualController::class, 'promoverSiguienteAnio'])
+        ->name('promocion_anual.promover_siguiente_anio');
+});

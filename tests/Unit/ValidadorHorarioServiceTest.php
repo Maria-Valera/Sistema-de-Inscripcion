@@ -583,4 +583,51 @@ class ValidadorHorarioServiceTest extends TestCase
         $this->assertStringContainsString('imposible de cumplir', $aviso['mensaje']);
         $this->assertStringContainsString('Química', $aviso['mensaje']);
     }
+
+    public function test_cuarto_anio_con_40_bloques_y_sin_acto_civico_no_bloquea(): void
+    {
+        ConfiguracionHorario::create([
+            'hora_inicio' => '07:00:00',
+            'numero_bloques' => 8,
+            'bloque_fin_manana' => 8,
+            'duracion_bloque_min' => 45,
+            'minutos_entre_bloques' => 0,
+        ]);
+
+        $anio = AnioEscolar::create([
+            'inicio_anio_escolar' => '2026-09-15',
+            'cierre_anio_escolar' => '2027-07-15',
+            'status' => 'Activo',
+        ]);
+
+        $grado = Grado::create(['numero_grado' => '4', 'capacidad_max' => 35, 'min_seccion' => 1, 'max_seccion' => 3, 'status' => 1]);
+        $seccion = Seccion::create(['nombre' => 'A', 'grado_id' => $grado->id, 'cantidad_actual' => 25, 'status' => 1]);
+        $aula = Aula::create(['nombre_aula' => 'Aula 4A', 'tipo_aula' => Aula::TIPO_REGULAR, 'capacidad_maxima' => 35, 'status' => 1]);
+        \App\Models\seccion_aula::create(['id_seccion' => $seccion->id, 'id_aula' => $aula->id_aula, 'status' => 1]);
+
+        $areas40 = 0;
+        for ($i = 1; $i <= 10; $i++) {
+            $area = AreaFormacion::create([
+                'nombre_area_formacion' => "Área 4to #{$i}",
+                'codigo_area' => "4{$i}",
+                'siglas' => "A4{$i}",
+                'bloques_semanales' => 4,
+                'status' => 1,
+            ]);
+            \DB::table('grado_area_formacions')->insert([
+                'codigo' => "4-{$i}",
+                'grado_id' => $grado->id,
+                'area_formacion_id' => $area->id,
+                'status' => 1,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $areas40 += 4;
+        }
+        $this->assertSame(40, $areas40);
+
+        $resultado = $this->service->validar($anio->id, $grado->id);
+        $codigos = collect($resultado['errores'])->pluck('codigo')->all();
+        $this->assertNotContains('seccion_exceso_bloques', $codigos);
+    }
 }

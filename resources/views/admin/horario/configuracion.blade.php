@@ -554,6 +554,51 @@
                                     <small class="d-block mt-1" style="color: #9CA3AF !important; font-size: 12px;">Pausa estándar (ej. 0).</small>
                                 </div>
                             </div>
+
+                            <div class="row mt-3 pt-3 border-top" style="border-top-color: #F1F5F9 !important;">
+                                <!-- 5. Fin de la mañana (bloque) -->
+                                <div class="col-lg-6 col-md-8" style="min-width: 0;">
+                                    <label for="bloque_fin_manana" class="form-label text-muted fw-bold d-flex align-items-center gap-1">
+                                        <i class="fas fa-sun" style="color: #4A6FC1; font-size: 0.78rem;"></i>
+                                        <span>Fin de la mañana (bloque)</span>
+                                    </label>
+                                    @php
+                                        $nBloquesActual = (int) old('numero_bloques', $configuracion->numero_bloques ?? 8);
+                                        $corteActual = old('bloque_fin_manana', $configuracion->bloque_fin_manana ?? '');
+                                        $corteEfectivo = ($corteActual !== '' && $corteActual !== null) ? (int) $corteActual : $nBloquesActual;
+                                    @endphp
+                                    <select class="form-select select-modern @error('bloque_fin_manana') is-invalid @enderror"
+                                            id="bloque_fin_manana"
+                                            name="bloque_fin_manana"
+                                            style="border-radius: 8px; border: 1px solid #E5E7EB;">
+                                        <option value="" {{ ($corteActual === '' || $corteActual === null) ? 'selected' : '' }}>
+                                            Sin división — Todo turno mañana (B1..B{{ $nBloquesActual }})
+                                        </option>
+                                        @for ($b = 1; $b <= $nBloquesActual; $b++)
+                                            @php
+                                                $infoB = isset($bloques) ? $bloques->get($b) : null;
+                                                $horaLabel = $infoB ? " ({$infoB['inicio']} - {$infoB['fin']})" : '';
+                                            @endphp
+                                            <option value="{{ $b }}" {{ ((string) $corteActual === (string) $b) ? 'selected' : '' }}>
+                                                Bloque {{ $b }}{{ $horaLabel }}
+                                            </option>
+                                        @endfor
+                                    </select>
+                                    @error('bloque_fin_manana')
+                                        <div class="invalid-feedback d-block">{{ $message }}</div>
+                                    @enderror
+                                    <small class="d-block mt-1" style="color: #9CA3AF !important; font-size: 12px;">
+                                        Opcional. Si se deja vacío, toda la jornada es turno mañana (sin bloques de tarde).
+                                    </small>
+                                    <div id="rangoJornadaPreview" class="mt-1 px-2 py-1 rounded d-inline-block" style="background-color: #EFF6FF; color: #1E3A8A; font-size: 12px; font-weight: 600; border: 1px solid #DBEAFE;">
+                                        @if($corteEfectivo >= $nBloquesActual)
+                                            Turno mañana: B1..B{{ $nBloquesActual }} (Sin división de tarde)
+                                        @else
+                                            Mañana: B1..B{{ $corteEfectivo }} · Tarde: B{{ $corteEfectivo + 1 }}..B{{ $nBloquesActual }}
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -569,7 +614,7 @@
                                     </h2>
                                     <button type="button" class="btn-secondary-modern btn-sm d-inline-flex align-items-center gap-1" id="btnAgregarReceso">
                                         <i class="fas fa-plus"></i>
-                                        <span>+ Receso</span>
+                                        <span>Receso</span>
                                     </button>
                                 </div>
                                 <div class="card-body config-card-body d-flex flex-column flex-grow-1">
@@ -625,7 +670,7 @@
                                     </h2>
                                     <button type="button" class="btn-secondary-modern btn-sm d-inline-flex align-items-center gap-1" id="btnAgregarReservado">
                                         <i class="fas fa-plus"></i>
-                                        <span>+ Bloque</span>
+                                        <span>Bloque</span>
                                     </button>
                                 </div>
                                 <div class="card-body config-card-body d-flex flex-column flex-grow-1">
@@ -774,8 +819,74 @@
             
             const inputHoraInicio = document.getElementById('hora_inicio');
             const inputNumeroBloques = document.getElementById('numero_bloques');
+            const inputBloqueFinManana = document.getElementById('bloque_fin_manana');
+            const rangoJornadaPreview = document.getElementById('rangoJornadaPreview');
             const inputDuracionBloque = document.getElementById('duracion_bloque_min');
             const inputMinEntreBloques = document.getElementById('minutos_entre_bloques');
+
+            function actualizarOpcionesCorte(total) {
+                if (!inputBloqueFinManana) return;
+                const valorActual = inputBloqueFinManana.value;
+                const autoCorte = Math.floor(total / 2);
+
+                const horaInicioStr = inputHoraInicio ? (inputHoraInicio.value || '07:00') : '07:00';
+                const duracion = inputDuracionBloque ? (parseInt(inputDuracionBloque.value, 10) || 90) : 90;
+                const pausa = inputMinEntreBloques ? (parseInt(inputMinEntreBloques.value, 10) || 0) : 0;
+
+                const recesosMap = {};
+                if (recesosContainer) {
+                    recesosContainer.querySelectorAll('.receso-row').forEach(row => {
+                        const sel = row.querySelector('.select-despues-de');
+                        const inp = row.querySelector('.input-duracion-receso');
+                        if (sel && inp) {
+                            recesosMap[parseInt(sel.value, 10)] = parseInt(inp.value, 10) || 0;
+                        }
+                    });
+                }
+
+                const [hh, mm] = horaInicioStr.split(':').map(n => parseInt(n, 10) || 0);
+                let minActual = hh * 60 + mm;
+                const fmt = m => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+                let html = `<option value="" ${valorActual === '' ? 'selected' : ''}>Sin división — Todo turno mañana (B1..B${total})</option>`;
+                for (let b = 1; b <= total; b++) {
+                    const ini = minActual;
+                    const fin = ini + duracion;
+                    const selAttr = (String(valorActual) === String(b)) ? 'selected' : '';
+                    html += `<option value="${b}" ${selAttr}>Bloque ${b} (${fmt(ini)} - ${fmt(fin)})</option>`;
+                    minActual = fin + pausa + (recesosMap[b] || 0);
+                }
+                inputBloqueFinManana.innerHTML = html;
+            }
+
+            function actualizarRangoJornada() {
+                if (!inputNumeroBloques || !inputBloqueFinManana || !rangoJornadaPreview) return;
+                const total = Math.max(1, parseInt(inputNumeroBloques.value, 10) || 8);
+
+                const raw = inputBloqueFinManana.value.trim();
+                const corte = raw !== '' ? Math.min(Math.max(1, parseInt(raw, 10) || total), total) : total;
+                if (corte >= total) {
+                    rangoJornadaPreview.textContent = `Turno mañana: B1..B${total} (Sin división de tarde)`;
+                } else {
+                    rangoJornadaPreview.textContent = `Mañana: B1..B${corte} · Tarde: B${corte + 1}..B${total}`;
+                }
+            }
+
+            if (inputNumeroBloques && inputBloqueFinManana) {
+                inputNumeroBloques.addEventListener('input', () => {
+                    const total = Math.max(1, parseInt(inputNumeroBloques.value, 10) || 8);
+                    actualizarOpcionesCorte(total);
+                    actualizarRangoJornada();
+                });
+                inputBloqueFinManana.addEventListener('change', () => {
+                    actualizarRangoJornada();
+                    recalcularVistaPrevia();
+                });
+                if (inputHoraInicio) inputHoraInicio.addEventListener('input', () => actualizarOpcionesCorte(Math.max(1, parseInt(inputNumeroBloques.value, 10) || 8)));
+                if (inputDuracionBloque) inputDuracionBloque.addEventListener('input', () => actualizarOpcionesCorte(Math.max(1, parseInt(inputNumeroBloques.value, 10) || 8)));
+                if (inputMinEntreBloques) inputMinEntreBloques.addEventListener('input', () => actualizarOpcionesCorte(Math.max(1, parseInt(inputNumeroBloques.value, 10) || 8)));
+                actualizarRangoJornada();
+            }
 
             const previewTimeline = document.getElementById('previewTimeline');
             const kpiTotalHoras = document.getElementById('kpiTotalHoras');
@@ -929,7 +1040,7 @@
 
             let reservadoIndex = 0;
 
-            function agregarFilaReservado(dia = 1, desde = 1, hasta = 1) {
+            function agregarFilaReservado(dia = 1, desde = 1, hasta = 1, tipo = 'general') {
                 if (!reservadosContainer) return;
                 const numBloques = parseInt(inputNumeroBloques.value, 10) || 4;
                 const index = reservadoIndex++;
@@ -937,6 +1048,7 @@
                 const vDia = parseInt(dia, 10) || 1;
                 const vDesde = Math.min(numBloques, Math.max(1, parseInt(desde, 10) || 1));
                 const vHasta = Math.min(numBloques, Math.max(vDesde, parseInt(hasta, 10) || vDesde));
+                const vTipo = ['orientacion', 'grupo_recreacion', 'acto_civico', 'general'].includes(tipo) ? tipo : 'general';
 
                 let opcionesDias = '';
                 diasList.forEach(d => {
@@ -956,39 +1068,54 @@
                 }
 
                 const fila = document.createElement('div');
-                fila.className = 'd-flex align-items-end gap-3 mb-3 flex-nowrap reservado-row p-3';
+                fila.className = 'reservado-row p-3 mb-3';
                 fila.id = `reservado_row_${index}`;
                 fila.style.cssText = 'background-color: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; width: 100%; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);';
                 fila.innerHTML = `
-                    <!-- Día (Más angosto) -->
-                    <div style="width: 110px; flex-shrink: 0;">
-                        <label class="text-muted fw-bold" style="font-size: 13px; margin-bottom: 4px; display: block; white-space: nowrap;">Día</label>
-                        <select name="reservados[${index}][dia]" class="form-select form-select-sm select-reservado-dia" style="height: 38px; border-radius: 8px; border: 1px solid #E5E7EB; background-color: #FFFFFF; font-size: 0.85rem;">
-                            ${opcionesDias}
-                        </select>
+                    <div style="display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+                        <!-- Día -->
+                        <div style="min-width: 0;">
+                            <label class="text-muted fw-bold" style="font-size: 12px; margin-bottom: 4px; display: block; white-space: nowrap;">Día</label>
+                            <select name="reservados[${index}][dia]" class="form-select form-select-sm select-reservado-dia" style="width: 100% !important; height: 38px; padding-left: 0.65rem; padding-right: 1.75rem; border-radius: 8px; border: 1px solid #E5E7EB; background-color: #FFFFFF; font-size: 0.85rem;">
+                                ${opcionesDias}
+                            </select>
+                        </div>
+
+                        <!-- Desde -->
+                        <div style="min-width: 0;">
+                            <label class="text-muted fw-bold" style="font-size: 12px; margin-bottom: 4px; display: block; white-space: nowrap;" title="Desde Bloque">Desde</label>
+                            <select name="reservados[${index}][desde]" class="form-select form-select-sm text-center select-reservado-desde" style="width: 100% !important; height: 38px; padding-left: 0.4rem; padding-right: 1.5rem; border-radius: 8px; border: 1px solid #E5E7EB; background-color: #FFFFFF; font-size: 0.85rem;">
+                                ${opcionesDesde}
+                            </select>
+                        </div>
+
+                        <!-- Hasta -->
+                        <div style="min-width: 0;">
+                            <label class="text-muted fw-bold" style="font-size: 12px; margin-bottom: 4px; display: block; white-space: nowrap;" title="Hasta Bloque">Hasta</label>
+                            <select name="reservados[${index}][hasta]" class="form-select form-select-sm text-center select-reservado-hasta" style="width: 100% !important; height: 38px; padding-left: 0.4rem; padding-right: 1.5rem; border-radius: 8px; border: 1px solid #E5E7EB; background-color: #FFFFFF; font-size: 0.85rem;">
+                                ${opcionesHasta}
+                            </select>
+                        </div>
                     </div>
 
-                    <!-- Desde -->
-                    <div style="flex-grow: 1; min-width: 0;">
-                        <label class="text-muted fw-bold" style="font-size: 13px; margin-bottom: 4px; display: block; white-space: nowrap;" title="Desde Bloque">Desde</label>
-                        <select name="reservados[${index}][desde]" class="form-select form-select-sm text-center select-reservado-desde" style="height: 38px; border-radius: 8px; border: 1px solid #E5E7EB; background-color: #FFFFFF; font-size: 0.85rem;">
-                            ${opcionesDesde}
-                        </select>
-                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 38px; gap: 10px; align-items: end;">
+                        <!-- Tipo -->
+                        <div style="min-width: 0;">
+                            <label class="text-muted fw-bold" style="font-size: 12px; margin-bottom: 4px; display: block; white-space: nowrap;">Tipo de Bloque</label>
+                            <select name="reservados[${index}][tipo]" class="form-select form-select-sm select-reservado-tipo" style="width: 100% !important; height: 38px; padding-left: 0.65rem; padding-right: 1.75rem; border-radius: 8px; border: 1px solid #E5E7EB; background-color: #FFFFFF; font-size: 0.85rem;">
+                                <option value="general" ${vTipo === 'general' ? 'selected' : ''}>General</option>
+                                <option value="orientacion" ${vTipo === 'orientacion' ? 'selected' : ''}>Orientación</option>
+                                <option value="grupo_recreacion" ${vTipo === 'grupo_recreacion' ? 'selected' : ''}>Grupo de Recreación</option>
+                                <option value="acto_civico" ${vTipo === 'acto_civico' ? 'selected' : ''}>Acto Cívico</option>
+                            </select>
+                        </div>
 
-                    <!-- Hasta -->
-                    <div style="flex-grow: 1; min-width: 0;">
-                        <label class="text-muted fw-bold" style="font-size: 13px; margin-bottom: 4px; display: block; white-space: nowrap;" title="Hasta Bloque">Hasta</label>
-                        <select name="reservados[${index}][hasta]" class="form-select form-select-sm text-center select-reservado-hasta" style="height: 38px; border-radius: 8px; border: 1px solid #E5E7EB; background-color: #FFFFFF; font-size: 0.85rem;">
-                            ${opcionesHasta}
-                        </select>
-                    </div>
-
-                    <!-- Botón Eliminar (Ancho fijo) -->
-                    <div style="flex-shrink: 0;">
-                        <button type="button" class="btn btn-outline-danger btn-sm btn-eliminar-reservado" title="Eliminar bloque reservado" style="height: 38px; width: 38px; border-radius: 8px; border: 1px solid #FECACA; background-color: #FFFFFF; color: #EF4444; display: inline-flex; align-items: center; justify-content: center; transition: all 0.15s ease;">
-                            <i class="fas fa-trash-alt" style="font-size: 0.85rem;"></i>
-                        </button>
+                        <!-- Botón Eliminar -->
+                        <div>
+                            <button type="button" class="btn btn-outline-danger btn-sm btn-eliminar-reservado" title="Eliminar bloque reservado" style="height: 38px; width: 38px; border-radius: 8px; border: 1px solid #FECACA; background-color: #FFFFFF; color: #EF4444; display: inline-flex; align-items: center; justify-content: center; transition: all 0.15s ease;">
+                                <i class="fas fa-trash-alt" style="font-size: 0.85rem;"></i>
+                            </button>
+                        </div>
                     </div>
                 `;
 
@@ -1190,6 +1317,10 @@
                 const numBloques = Math.max(1, parseInt(inputNumeroBloques.value, 10) || 1);
                 const duracionBloque = Math.max(1, parseInt(inputDuracionBloque.value, 10) || 90);
                 const minEntreBloques = Math.max(0, parseInt(inputMinEntreBloques.value, 10) || 0);
+                const rawCorte = inputBloqueFinManana ? inputBloqueFinManana.value.trim() : '';
+                const corteManana = rawCorte !== ''
+                    ? Math.min(Math.max(1, parseInt(rawCorte, 10) || numBloques), numBloques)
+                    : numBloques;
 
                 const recesosMap = {};
                 let totalMinRecesos = 0;
@@ -1324,6 +1455,18 @@
                         }
                     }
 
+                    if (b === corteManana && corteManana < numBloques) {
+                        htmlTimeline += `
+                            <div class="d-flex align-items-center gap-2 my-2" style="padding: 2px 4px;">
+                                <div class="flex-grow-1" style="height: 1px; background-color: #CBD5E1;"></div>
+                                <span class="text-uppercase fw-semibold" style="font-size: 0.72rem; letter-spacing: 0.04em; color: #475569; white-space: nowrap;">
+                                    <i class="fas fa-cloud-sun me-1" style="color: #4A6FC1;"></i>(Turno tarde)
+                                </span>
+                                <div class="flex-grow-1" style="height: 1px; background-color: #CBD5E1;"></div>
+                            </div>
+                        `;
+                    }
+
                     currentMin = endMin + minEntreBloques + receso;
                 }
 
@@ -1365,7 +1508,8 @@
                         const d = r.dia || 1;
                         const bDesde = r.desde || r.bloque || 1;
                         const bHasta = r.hasta || r.bloque || bDesde;
-                        agregarFilaReservado(d, bDesde, bHasta);
+                        const t = r.tipo || 'general';
+                        agregarFilaReservado(d, bDesde, bHasta, t);
                     }
                 });
             } else {
@@ -1545,8 +1689,63 @@
                 .catch(err => console.error('Error al cargar posiciones:', err));
             }
 
+            const todasLasAreasPosiciones = selectArea
+                ? Array.from(selectArea.options).map(opt => ({
+                    value: opt.value,
+                    text: opt.text,
+                    grados: (() => {
+                        try { return JSON.parse(opt.dataset.grados || '[]'); } catch { return []; }
+                    })()
+                }))
+                : [];
+
+            function filtrarAreasPorGrado() {
+                if (!selectArea || !selectGrado) return;
+                const gradoVal = parseInt(selectGrado.value, 10);
+                const areaAnterior = selectArea.value;
+
+                const areasFiltradas = (!gradoVal || gradoVal === 0)
+                    ? todasLasAreasPosiciones
+                    : todasLasAreasPosiciones.filter(a => a.grados.includes(gradoVal));
+
+                selectArea.innerHTML = '';
+                if (areasFiltradas.length === 0) {
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = 'Sin áreas asignadas en la malla para este grado';
+                    selectArea.appendChild(opt);
+                    document.querySelectorAll('.celda-posicion').forEach(c => aplicarEstadoACelda(c, 'disponible'));
+                } else {
+                    areasFiltradas.forEach(a => {
+                        const opt = document.createElement('option');
+                        opt.value = a.value;
+                        opt.textContent = a.text;
+                        opt.dataset.grados = JSON.stringify(a.grados);
+                        selectArea.appendChild(opt);
+                    });
+
+                    if (areasFiltradas.some(a => a.value === areaAnterior)) {
+                        selectArea.value = areaAnterior;
+                    } else {
+                        selectArea.value = areasFiltradas[0].value;
+                    }
+                }
+
+                if (window.jQuery && jQuery.fn.select2 && jQuery(selectArea).hasClass('select2-hidden-accessible')) {
+                    jQuery(selectArea).trigger('change.select2');
+                }
+            }
+
             if (selectArea) selectArea.addEventListener('change', cargarPosiciones);
-            if (selectGrado) selectGrado.addEventListener('change', cargarPosiciones);
+            if (selectGrado) {
+                selectGrado.addEventListener('change', function () {
+                    filtrarAreasPorGrado();
+                    cargarPosiciones();
+                });
+                if (selectGrado.value && selectGrado.value !== '0') {
+                    filtrarAreasPorGrado();
+                }
+            }
 
             if (btnGuardar) {
                 btnGuardar.addEventListener('click', function () {

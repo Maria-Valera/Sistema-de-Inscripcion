@@ -385,11 +385,29 @@
                         </span>
                     @endif
 
-                    <button class= "btn-create"  onclick="window.location='{{ route('admin.calendario_academico.index') }}'"  class="btn-cancel-modern">
+                    <a href="{{ route('admin.calendario_academico.pdf', $calendario) }}" target="_blank" class="btn btn-sm btn-danger">
+                        <i class="fas fa-file-pdf mr-1"></i> Calendario Escolar (PDF)
+                    </a>
 
-            <i class="fas fa-arrow-left"></i> Volver al listado
+                    @if ($lapsos->isNotEmpty())
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-sm btn-primary dropdown-toggle" data-toggle="dropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="fas fa-calendar-week mr-1"></i> Cronograma (PDF)
+                            </button>
+                            <div class="dropdown-menu dropdown-menu-right">
+                                @foreach ($lapsos as $lap)
+                                    <a class="dropdown-item" target="_blank"
+                                        href="{{ route('admin.calendario_academico.cronograma_pdf', [$calendario, $lap]) }}">
+                                        <i class="fas fa-file-pdf text-danger mr-1"></i> {{ $lap->nombre }} ({{ $lap->fecha_inicio->format('d/m') }} al {{ $lap->fecha_fin->format('d/m') }})
+                                    </a>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
 
-        </button>
+                    <button class="btn-create" onclick="window.location='{{ route('admin.calendario_academico.index') }}'">
+                        <i class="fas fa-arrow-left"></i> Volver al listado
+                    </button>
                 </div>
 
             </div>
@@ -496,6 +514,13 @@
                                     </button>
                                     <h4 id="calendario-titulo" class="mb-0 text-capitalize"></h4>
                                     <div>
+                                        @can('calendario_academico.gestionar')
+                                            <button type="button" id="btn-config-hitos" class="btn btn-outline-secondary btn-sm mr-2"
+                                                    data-toggle="modal" data-target="#modalHitosSistema"
+                                                    data-bs-toggle="modal" data-bs-target="#modalHitosSistema">
+                                                <i class="fas fa-sliders-h"></i> Configurar Hitos
+                                            </button>
+                                        @endcan
                                         <button type="button" id="btn-nuevo-evento" class="btn btn-primary btn-sm mr-2">
                                             <i class="fas fa-plus"></i> Nuevo evento
                                         </button>
@@ -645,187 +670,209 @@
 
 {{--  Modal: detalle del día  --}}
 <div class="modal fade" id="modal-dia" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content modal-modern">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content modal-modern shadow-lg" style="border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; background: #FFFFFF;">
 
-            <div class="modal-header-edit">
-                <div class="modal-icon-edit">
-                    <i class="fas fa-calendar-day"></i>
+            <div class="modal-header d-flex align-items-center justify-content-between px-4 py-3 bg-white border-bottom" style="border-bottom-color: #F1F5F9 !important;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                        style="width: 40px; height: 40px; border-radius: 50%; background-color: #FEF3C7; color: #92400E;">
+                        <i class="fas fa-calendar-day" style="font-size: 1rem;"></i>
+                    </div>
+                    <h5 class="modal-title m-0 fw-bold text-capitalize" id="modal-dia-titulo" style="color: #1E293B; font-size: 1.05rem;"></h5>
                 </div>
-                <h5 class="modal-title-edit text-capitalize" id="modal-dia-titulo"></h5>
-                <button type="button" class="btn-close-modal" data-dismiss="modal" aria-label="Cerrar">
-                    <i class="fas fa-times"></i>
-                </button>
+                <button type="button" class="btn-close" data-dismiss="modal" aria-label="Cerrar"></button>
             </div>
 
-            <div class="modal-body-edit" id="modal-dia-cuerpo"></div>
+            <div class="modal-body p-4" id="modal-dia-cuerpo" style="background-color: #FFFFFF;"></div>
 
-            <div class="modal-footer-edit">
-                <div class="footer-buttons w-100 d-flex justify-content-between">
-                    <button type="button" class="btn-modal-cancel" id="btn-agregar-desde-modal">
-                        <i class="fas fa-plus"></i> Agregar evento este día
-                    </button>
-                    <button type="button" class="btn-modal-cancel" data-dismiss="modal">Cerrar</button>
-                </div>
+            <div class="modal-footer d-flex justify-content-between align-items-center px-4 py-3 bg-white border-top" style="border-top-color: #F1F5F9 !important;">
+                <button type="button" class="btn-primary-modern" id="btn-agregar-desde-modal">
+                    <i class="fas fa-plus me-1"></i>
+                    <span>Agregar evento este día</span>
+                </button>
+                <button type="button" class="btn-secondary-modern" data-dismiss="modal">Cerrar</button>
             </div>
 
         </div>
     </div>
 </div>
 
+@can('calendario_academico.gestionar')
+    @include('calendario_academico.modales.hitos_sistema', ['calendario' => $calendario])
+@endcan
+
 {{--  Modal: crear / editar evento manual  --}}
 <div class="modal fade" id="modal-evento-form" tabindex="-1" role="dialog">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content modal-modern">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <div class="modal-content modal-modern shadow-lg" style="border: 1px solid #E2E8F0; border-radius: 16px; overflow: hidden; background: #FFFFFF;">
 
-
-            <div class="modal-header-create" id="modal-evento-form-header">
-                <div class="modal-icon-create" id="modal-evento-form-icon">
-                    <i class="fas fa-calendar-plus"></i>
+            <div class="modal-header d-flex align-items-center justify-content-between px-4 py-3 bg-white border-bottom" id="modal-evento-form-header" style="border-bottom-color: #F1F5F9 !important;">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="d-inline-flex align-items-center justify-content-center flex-shrink-0" id="modal-evento-form-icon"
+                        style="width: 40px; height: 40px; border-radius: 50%; background-color: #EFF6FF; color: #4A6FC1;">
+                        <i class="fas fa-calendar-plus" style="font-size: 1rem;"></i>
+                    </div>
+                    <h5 class="modal-title m-0 fw-bold" id="modal-evento-form-titulo" style="color: #1E293B; font-size: 1.05rem;">Nuevo evento</h5>
                 </div>
-                <h5 class="modal-title-create" id="modal-evento-form-titulo">Nuevo evento</h5>
-                <button type="button" class="btn-close-modal" data-dismiss="modal" aria-label="Cerrar">
-                    <i class="fas fa-times"></i>
-                </button>
+                <button type="button" class="btn-close" data-dismiss="modal" aria-label="Cerrar"></button>
             </div>
 
-            <div class="modal-body-create">
-                <div class="alert-modern alert-danger d-none" id="evento-form-error">
-                    <div class="alert-icon"><i class="fas fa-exclamation-circle"></i></div>
+            <div class="modal-body p-4" style="background-color: #FFFFFF;">
+                <style>
+                    #modal-evento-form .error-message {
+                        background: transparent !important;
+                        border: none !important;
+                        padding: 3px 0 0 0 !important;
+                        margin: 0 !important;
+                        font-size: 12px !important;
+                        color: #DC2626 !important;
+                        font-weight: 600 !important;
+                    }
+                    #modal-evento-form .selector-colores {
+                        display: flex !important;
+                        flex-wrap: wrap !important;
+                        gap: 6px !important;
+                        align-items: center !important;
+                    }
+                    #modal-evento-form .selector-colores > * {
+                        width: 24px !important;
+                        height: 24px !important;
+                        min-width: 24px !important;
+                        min-height: 24px !important;
+                    }
+                </style>
+
+                <div class="p-2 mb-3 d-none" id="evento-form-error" style="background-color: #FEE2E2; color: #991B1B; border-radius: 8px; font-size: 12px; font-weight: 600;">
                     <div class="alert-content"><p class="mb-0"></p></div>
                 </div>
 
-                <div class="form-group-modern">
-                    <label for="evento-nombre" class="form-label-modern">
-                        <i class="fas fa-heading"></i> Nombre del evento
-                    </label>
-                    <input type="text" class="form-control-modern" id="evento-nombre" maxlength="255"
-                           placeholder="Ej: Semana Santa (Lu-Do)" autocomplete="off">
-
-                    <div class="error-message" id="error-evento-nombre-vacio">
-                        <i class="fas fa-exclamation-circle"></i>
-                        El nombre del evento es obligatorio.
+                <!-- Fila 1: Nombre del evento (ancho completo) -->
+                <div class="mb-3">
+                    <div class="floating-group mb-0">
+                        <label for="evento-nombre">Nombre del evento *</label>
+                        <input type="text" class="form-control" id="evento-nombre" maxlength="255" placeholder=" " autocomplete="off">
                     </div>
-                    <div class="error-message" id="error-evento-nombre-formato">
-                        <i class="fas fa-exclamation-circle"></i>
-                        Solo se permiten letras, números, espacios, paréntesis, comas y barras (/).
-                    </div>
-                    <div class="error-message" id="ok-evento-nombre" style="background: var(--soft-success-bg); color: var(--soft-success-text); display:none;">
-                        <i class="fas fa-check-circle"></i>
-                        Nombre válido.
-                    </div>
+                    <div class="error-message" id="error-evento-nombre-vacio">El nombre del evento es obligatorio.</div>
+                    <div class="error-message" id="error-evento-nombre-formato">Solo se permiten letras, números, espacios, paréntesis, comas y barras (/).</div>
+                    <div class="error-message" id="ok-evento-nombre" style="color: #166534 !important; display:none;">Nombre válido.</div>
                 </div>
 
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="form-group-modern">
-                            <label for="evento-fecha-inicio" class="form-label-modern">
-                                <i class="fas fa-calendar"></i> Fecha de inicio
-                            </label>
-                            <input type="date" class="form-control-modern" id="evento-fecha-inicio">
-
-                            <div class="error-message" id="error-evento-fecha-inicio-vacia">
-                                <i class="fas fa-exclamation-circle"></i>
-                                Debes indicar la fecha de inicio.
-                            </div>
-                            <div class="error-message" id="error-evento-fecha-inicio-rango">
-                                <i class="fas fa-exclamation-circle"></i>
-                                Debe estar dentro del año escolar.
-                            </div>
+                <!-- Fila 2: Fecha de inicio + Checkbox rango -->
+                <div class="mb-3" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start;">
+                    <div>
+                        <div class="floating-group mb-0">
+                            <label for="evento-fecha-inicio">Fecha de inicio *</label>
+                            <input type="date" class="form-control" id="evento-fecha-inicio" placeholder=" ">
                         </div>
+                        <div class="error-message" id="error-evento-fecha-inicio-vacia">Debes indicar la fecha de inicio.</div>
+                        <div class="error-message" id="error-evento-fecha-inicio-rango">Debe estar dentro del año escolar.</div>
                     </div>
-                    <div class="col-md-6">
-                        <div class="form-group-modern" id="grupo-fecha-fin">
-                            <label for="evento-fecha-fin" class="form-label-modern">
-                                <i class="fas fa-calendar-check"></i> Fecha de fin
+                    <div class="d-flex align-items-center" style="min-height: 42px;">
+                        <div class="custom-control custom-checkbox m-0">
+                            <input type="checkbox" class="custom-control-input" id="evento-es-rango">
+                            <label class="custom-control-label" for="evento-es-rango" style="font-size: 13.5px; color: #334155; font-weight: 600;">
+                                Es un rango de varios días
                             </label>
-                            <input type="date" class="form-control-modern" id="evento-fecha-fin">
-
-                            <div class="error-message" id="error-evento-fecha-fin-vacia">
-                                <i class="fas fa-exclamation-circle"></i>
-                                Debes indicar la fecha de fin.
-                            </div>
-                            <div class="error-message" id="error-evento-fecha-fin-rango">
-                                <i class="fas fa-exclamation-circle"></i>
-                                Debe ser igual o posterior a la fecha de inicio, y dentro del año escolar.
-                            </div>
                         </div>
                     </div>
                 </div>
 
-                <div class="form-group-modern">
-                    <div class="custom-control custom-checkbox">
-                        <input type="checkbox" class="custom-control-input" id="evento-es-rango">
-                        <label class="custom-control-label" for="evento-es-rango">Es un rango de varios días</label>
+                <!-- Fecha fin (visible solo si es rango) -->
+                <div class="mb-3" id="grupo-fecha-fin">
+                    <div class="floating-group mb-0">
+                        <label for="evento-fecha-fin">Fecha de fin *</label>
+                        <input type="date" class="form-control" id="evento-fecha-fin" placeholder=" ">
                     </div>
+                    <div class="error-message" id="error-evento-fecha-fin-vacia">Debes indicar la fecha de fin.</div>
+                    <div class="error-message" id="error-evento-fecha-fin-rango">Debe ser igual o posterior a la fecha de inicio, y dentro del año escolar.</div>
                 </div>
 
-                <div class="form-group-modern">
-                    <label class="form-label-modern d-block">
-                        <i class="fas fa-landmark"></i> ¿Es efeméride?
-                    </label>
-                    <div class="custom-control custom-radio custom-control-inline">
-                        <input type="radio" class="custom-control-input" name="evento-efemeride" id="evento-efemeride-si" value="1">
-                        <label class="custom-control-label" for="evento-efemeride-si">Sí</label>
+                <!-- Eventos y programación / Responsables (opcional, aparece en el Cronograma PDF) -->
+                <div class="mb-3">
+                    <div class="floating-group mb-0">
+                        <label for="evento-programacion">Eventos y programación / Responsables (opcional · Cronograma PDF)</label>
+                        <input type="text" class="form-control" id="evento-programacion" maxlength="200"
+                               list="sugerencias-programacion" placeholder=" " autocomplete="off">
                     </div>
-                    <div class="custom-control custom-radio custom-control-inline">
-                        <input type="radio" class="custom-control-input" name="evento-efemeride" id="evento-efemeride-no" value="0" checked>
-                        <label class="custom-control-label" for="evento-efemeride-no">No</label>
-                    </div>
-                    <small class="form-text text-muted">
-                        Ej: 24 de junio (Carabobo) es efeméride y no laborable. 17 de diciembre
-                        (muerte de Bolívar) es efeméride pero laborable.
+                    <datalist id="sugerencias-programacion">
+                        <option value="Equipo Directivo / Docente / Administrativo">
+                        <option value="Proceso de Inscripción / Equipo Directivo / Docente / Administrativo">
+                        <option value="Entrega de Planificación / Dpto. Evaluación y Control de Estudio / Sub Dirección Académica">
+                        <option value="Dpto. de Evaluación y Control de Estudio">
+                        <option value="Asueto Navideño">
+                    </datalist>
+                    <small class="form-text text-muted" style="font-size: 11.5px;">
+                        Si lo dejas vacío, el Cronograma PDF asignará "Equipo Directivo / Docente / Administrativo" (o "Asueto" si la semana es no laborable).
                     </small>
                 </div>
 
-                <div class="form-group-modern">
-                    <label class="form-label-modern d-block">
-                        <i class="fas fa-briefcase"></i> Tipo de día
-                    </label>
-                    <div class="custom-control custom-radio custom-control-inline">
-                        <input type="radio" class="custom-control-input" name="evento-tipo" id="evento-tipo-laborable" value="0" checked>
-                        <label class="custom-control-label" for="evento-tipo-laborable">Laborable</label>
+                <!-- Fila 3: ¿Es efeméride? + Tipo de día -->
+                <div class="mb-3" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                    <div>
+                        <label class="d-block mb-1" style="font-size: 12px; font-weight: 700; color: #475569;">¿Es efeméride?</label>
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="custom-control custom-radio custom-control-inline m-0">
+                                <input type="radio" class="custom-control-input" name="evento-efemeride" id="evento-efemeride-si" value="1">
+                                <label class="custom-control-label" for="evento-efemeride-si" style="font-size: 13px;">Sí</label>
+                            </div>
+                            <div class="custom-control custom-radio custom-control-inline m-0">
+                                <input type="radio" class="custom-control-input" name="evento-efemeride" id="evento-efemeride-no" value="0" checked>
+                                <label class="custom-control-label" for="evento-efemeride-no" style="font-size: 13px;">No</label>
+                            </div>
+                        </div>
                     </div>
-                    <div class="custom-control custom-radio custom-control-inline">
-                        <input type="radio" class="custom-control-input" name="evento-tipo" id="evento-tipo-no-laborable" value="1">
-                        <label class="custom-control-label" for="evento-tipo-no-laborable">No laborable</label>
+
+                    <div>
+                        <label class="d-block mb-1" style="font-size: 12px; font-weight: 700; color: #475569;">Tipo de día</label>
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="custom-control custom-radio custom-control-inline m-0">
+                                <input type="radio" class="custom-control-input" name="evento-tipo" id="evento-tipo-laborable" value="0" checked>
+                                <label class="custom-control-label" for="evento-tipo-laborable" style="font-size: 13px;">Laborable</label>
+                            </div>
+                            <div class="custom-control custom-radio custom-control-inline m-0">
+                                <input type="radio" class="custom-control-input" name="evento-tipo" id="evento-tipo-no-laborable" value="1">
+                                <label class="custom-control-label" for="evento-tipo-no-laborable" style="font-size: 13px;">No laborable</label>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                <div class="form-group-modern d-none" id="grupo-aplica-a">
-                    <label class="form-label-modern d-block">
-                        <i class="fas fa-users"></i> Aplica a
-                    </label>
-                    <div class="custom-control custom-radio custom-control-inline">
-                        <input type="radio" class="custom-control-input" name="evento-aplica-a" id="aplica-ambos" value="ambos" checked>
-                        <label class="custom-control-label" for="aplica-ambos">Ambos</label>
-                    </div>
-                    <div class="custom-control custom-radio custom-control-inline">
-                        <input type="radio" class="custom-control-input" name="evento-aplica-a" id="aplica-docentes" value="docentes">
-                        <label class="custom-control-label" for="aplica-docentes">Solo docentes</label>
-                    </div>
-                    <div class="custom-control custom-radio custom-control-inline">
-                        <input type="radio" class="custom-control-input" name="evento-aplica-a" id="aplica-estudiantes" value="estudiantes">
-                        <label class="custom-control-label" for="aplica-estudiantes">Solo estudiantes</label>
+                <div class="mb-3 d-none" id="grupo-aplica-a">
+                    <label class="d-block mb-1" style="font-size: 12px; font-weight: 700; color: #475569;">Aplica a</label>
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="custom-control custom-radio custom-control-inline m-0">
+                            <input type="radio" class="custom-control-input" name="evento-aplica-a" id="aplica-ambos" value="ambos" checked>
+                            <label class="custom-control-label" for="aplica-ambos" style="font-size: 13px;">Ambos</label>
+                        </div>
+                        <div class="custom-control custom-radio custom-control-inline m-0">
+                            <input type="radio" class="custom-control-input" name="evento-aplica-a" id="aplica-docentes" value="docentes">
+                            <label class="custom-control-label" for="aplica-docentes" style="font-size: 13px;">Solo docentes</label>
+                        </div>
+                        <div class="custom-control custom-radio custom-control-inline m-0">
+                            <input type="radio" class="custom-control-input" name="evento-aplica-a" id="aplica-estudiantes" value="estudiantes">
+                            <label class="custom-control-label" for="aplica-estudiantes" style="font-size: 13px;">Solo estudiantes</label>
+                        </div>
                     </div>
                 </div>
 
-                <div class="form-group-modern" id="grupo-color">
-                    <label class="form-label-modern d-block">
-                        <i class="fas fa-palette"></i> Color
-                    </label>
+                <!-- Fila 4: Color -->
+                <div class="mb-0" id="grupo-color">
+                    <label class="d-block mb-2" style="font-size: 12px; font-weight: 700; color: #475569;">Color</label>
                     <div id="selector-colores" class="selector-colores"></div>
                     <input type="hidden" id="evento-color" value="">
                 </div>
             </div>
 
-            <div class="modal-footer-create">
-                <div class="footer-buttons">
-                    <button type="button" class="btn-modal-cancel" data-dismiss="modal">Cancelar</button>
-                    <button type="button" class="btn-modal-create" id="btn-guardar-evento">
-                        <i class="fas fa-save"></i> Guardar
-                    </button>
-                </div>
+            <div class="modal-footer d-flex justify-content-end align-items-center gap-2 px-4 py-3 bg-white border-top" style="border-top-color: #F1F5F9 !important;">
+                <button type="button" class="btn-secondary-modern" data-dismiss="modal">
+                    <i class="fas fa-times me-1"></i>
+                    <span>Cancelar</span>
+                </button>
+                <button type="button" class="btn-primary-modern" id="btn-guardar-evento">
+                    <i class="fas fa-save me-1"></i>
+                    <span>Guardar</span>
+                </button>
             </div>
 
         </div>
@@ -1770,6 +1817,7 @@ function renderizarLista() {
                 const info = document.createElement('div');
                 info.innerHTML = `
                     <span class="fila-evento-texto">${evento.texto}</span>
+                    ${evento.programacion ? `<div class="small text-muted mb-1"><i class="fas fa-sitemap mr-1"></i> ${evento.programacion}</div>` : ''}
                     <div class="fila-evento-badges">
                         <span class="badge ${evento.categoria === 'no_laborable' ? 'badge-danger' : 'badge-secondary'}">${evento.categoriaLabel}</span>
 
@@ -1780,28 +1828,35 @@ function renderizarLista() {
                 const accion = document.createElement('div');
                 accion.className = 'fila-evento-accion';
 
-                // Todo evento es manual ahora (ya no existe el camino PDF),
-                // así que siempre se ofrecen Editar/Eliminar.
-                const acciones = document.createElement('div');
-                acciones.className = 'action-buttons';
+                if (evento.esSistema) {
+                    const soloLectura = document.createElement('span');
+                    soloLectura.className = 'badge badge-secondary px-2 py-1';
+                    soloLectura.innerHTML = '<i class="fas fa-lock mr-1"></i> Hito del sistema (Solo lectura)';
+                    accion.appendChild(soloLectura);
+                } else {
+                    // Todo evento es manual ahora (ya no existe el camino PDF),
+                    // así que siempre se ofrecen Editar/Eliminar.
+                    const acciones = document.createElement('div');
+                    acciones.className = 'action-buttons';
 
-                const btnEditar = document.createElement('button');
-                btnEditar.type = 'button';
-                btnEditar.className = 'action-btn btn-edit';
-                btnEditar.title = 'Editar';
-                btnEditar.innerHTML = '<i class="fas fa-pen"></i>';
-                btnEditar.addEventListener('click', () => abrirModalEditarEvento(evento));
+                    const btnEditar = document.createElement('button');
+                    btnEditar.type = 'button';
+                    btnEditar.className = 'action-btn btn-edit';
+                    btnEditar.title = 'Editar';
+                    btnEditar.innerHTML = '<i class="fas fa-pen"></i>';
+                    btnEditar.addEventListener('click', () => abrirModalEditarEvento(evento));
 
-                const btnEliminar = document.createElement('button');
-                btnEliminar.type = 'button';
-                btnEliminar.className = 'action-btn btn-delete';
-                btnEliminar.title = 'Eliminar';
-                btnEliminar.innerHTML = '<i class="fas fa-trash-alt"></i>';
-                btnEliminar.addEventListener('click', () => abrirModalEliminarEvento(evento));
+                    const btnEliminar = document.createElement('button');
+                    btnEliminar.type = 'button';
+                    btnEliminar.className = 'action-btn btn-delete';
+                    btnEliminar.title = 'Eliminar';
+                    btnEliminar.innerHTML = '<i class="fas fa-trash-alt"></i>';
+                    btnEliminar.addEventListener('click', () => abrirModalEliminarEvento(evento));
 
-                acciones.appendChild(btnEditar);
-                acciones.appendChild(btnEliminar);
-                accion.appendChild(acciones);
+                    acciones.appendChild(btnEditar);
+                    acciones.appendChild(btnEliminar);
+                    accion.appendChild(acciones);
+                }
 
                 fila.appendChild(info);
                 fila.appendChild(accion);
@@ -1854,6 +1909,7 @@ function renderizarLista() {
             document.getElementById('evento-form-error').classList.add('d-none');
             limpiarValidacionEvento();
             document.getElementById('evento-nombre').value = '';
+            document.getElementById('evento-programacion').value = '';
             document.getElementById('evento-fecha-inicio').value = '';
             document.getElementById('evento-fecha-fin').value = '';
             document.getElementById('evento-es-rango').checked = false;
@@ -1867,9 +1923,11 @@ function renderizarLista() {
             actualizarVisibilidadFormulario();
 
             // El rango solo tiene sentido al crear, no al editar un día puntual, asi que no se coloca.
-            document.getElementById('evento-es-rango').closest('.form-group-modern').style.display =
+            const rangoContenedor = document.getElementById('evento-es-rango')?.closest('.d-flex, .form-group-modern');
+            if (rangoContenedor) {
+                rangoContenedor.style.display = modoFormulario === 'crear' ? '' : 'none';
+            }
             document.getElementById('evento-es-rango').dispatchEvent(new Event('change'));
-                // modoFormulario === 'crear' ? '' : 'none';
         }
 
         // validaciones en tiempo real
@@ -1991,6 +2049,7 @@ function renderizarLista() {
 
     document.getElementById('modal-evento-form-titulo').textContent = 'Editar evento';
     document.getElementById('evento-nombre').value       = evento.texto;
+    document.getElementById('evento-programacion').value = evento.programacion || '';
     document.getElementById('evento-fecha-inicio').value = evento.fecha;
     document.getElementById('grupo-fecha-fin').classList.add('d-none');
 
@@ -2048,6 +2107,7 @@ function renderizarLista() {
 
             const payload = {
                     nombre:          document.getElementById('evento-nombre').value,
+                    programacion:    document.getElementById('evento-programacion').value.trim() || null,
                     fecha_inicio:    document.getElementById('evento-fecha-inicio').value,
                     fecha_fin:       esRango ? document.getElementById('evento-fecha-fin').value : null,
                     es_efemeride:    esEfemeride ? 1 : 0,
@@ -2166,7 +2226,17 @@ function renderizarLista() {
         semanaActual = obtenerLunesDeSemana(hoyEstaDentroDelAnio ? hoyComoFecha : inicioAnioComoFecha);
         renderizarSemana();
 
-
-
+        @if(request()->has('config_hitos') || $errors->has('fecha_cierre_disponibilidad') || $errors->has('fecha_cierre_oferta_grupos') || $errors->has('fecha_cierre_inscripcion_grupos'))
+            document.addEventListener('DOMContentLoaded', function () {
+                const modalEl = document.getElementById('modalHitosSistema');
+                if (modalEl) {
+                    if (window.bootstrap && window.bootstrap.Modal) {
+                        new window.bootstrap.Modal(modalEl).show();
+                    } else if (window.$) {
+                        $(modalEl).modal('show');
+                    }
+                }
+            });
+        @endif
     </script>
 @stop

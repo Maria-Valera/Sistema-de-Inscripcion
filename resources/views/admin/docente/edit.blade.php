@@ -421,6 +421,29 @@
                                 class=" text-capitalize form-control-modern"
                                 value="{{ old('hora_academica', $docente->horas_academicas) }}" placeholder="Ej: 5" >
                     </div>
+                    <div class="col-md-6 mb-2">
+                        <label for="tipo_jornada" class="form-label-modern">
+                            <i class="fas fa-business-time"></i>
+                            Tipo de jornada
+                        </label>
+                        @php $jornadaActual = old('tipo_jornada', $docente->tipo_jornada ?? 'completo'); @endphp
+                        <select name="tipo_jornada" id="tipo_jornada" required
+                                class="form-control-modern @error('tipo_jornada') is-invalid @enderror">
+                            <option value="completo" {{ $jornadaActual === 'completo' ? 'selected' : '' }}>Completo (todos los bloques)</option>
+                            <option value="parcial_manana" {{ $jornadaActual === 'parcial_manana' ? 'selected' : '' }}>Parcial - Solo mañanas</option>
+                            <option value="parcial_tarde" {{ $jornadaActual === 'parcial_tarde' ? 'selected' : '' }}>Parcial - Solo tardes</option>
+                        </select>
+                        @error('tipo_jornada')
+                            <div class="invalid-feedback-modern">
+                                <i class="fas fa-exclamation-circle"></i>
+                                {{ $message }}
+                            </div>
+                        @enderror
+                        <small class="form-text-modern">
+                            <i class="fas fa-info-circle"></i>
+                            Un docente parcial solo recibirá clases en su franja horaria. La franja mañana/tarde se define en Configuración de Horario.
+                        </small>
+                    </div>
                     </div> 
                     <div class="form-actions-modern">
                         <a href="{{ route('admin.docente.index') }}" class="btn-secondary-modern">

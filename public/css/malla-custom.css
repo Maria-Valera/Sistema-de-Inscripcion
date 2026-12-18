@@ -1,0 +1,55 @@
+#tabla-malla {
+    width: 100% !important;
+    table-layout: fixed !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+}
+
+/* Anchos rebalanceados */
+#tabla-malla th:nth-child(1) { width: 5% !important; }  /* Orden */
+#tabla-malla th:nth-child(2) { width: 14% !important; } /* Código */
+#tabla-malla th:nth-child(3) { width: 8% !important; }  /* Grado */
+#tabla-malla th:nth-child(4) { width: 37% !important; } /* Área de Formación */
+#tabla-malla th:nth-child(5) { width: 7% !important; }  /* Horas */
+#tabla-malla th:nth-child(6) { width: 8% !important; }  /* Mínima */
+#tabla-malla th:nth-child(7) { width: 16% !important; } /* Componente */
+#tabla-malla th:nth-child(8) { width: 5% !important; }  /* Acciones */
+
+#tabla-malla .col-area-formacion {
+    white-space: normal !important;
+    word-wrap: break-word !important;
+}
+
+/* Compactar columna Grado */
+#tabla-malla td:nth-child(3) {
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+    font-size: 12px !important;
+    color: #64748B !important;
+    text-align: center !important;
+}
+
+/* Estilo protagonista del Área de Formación */
+#tabla-malla td:nth-child(4) .fw-bold,
+#tabla-malla td:nth-child(4) .font-weight-bold {
+    font-size: 14px !important;
+    color: #1E293B !important;
+}
+#tabla-malla td:nth-child(4) small {
+    font-size: 11px !important;
+    color: #64748B !important;
+}
+
+/* Centrar datos numéricos */
+#tabla-malla td:nth-child(1),
+#tabla-malla td:nth-child(5),
+#tabla-malla td:nth-child(6) {
+    text-align: center !important;
+}
+
+/* Estilo secundario del Componente */
+#tabla-malla td:nth-child(7) {
+    font-size: 12px !important;
+    color: #64748B !important;
+    font-style: italic;
+}

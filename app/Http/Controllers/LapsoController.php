@@ -7,6 +7,7 @@ use App\Http\Requests\LapsoRequest;
 use App\Models\CalendarioAcademico;
 use App\Models\ConfiguracionEvaluacion;
 use App\Models\Lapso;
+use App\Services\Notas\SincronizacionCronogramaService;
 use App\Support\AnioEscolarSeleccionado;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -15,9 +16,10 @@ use Illuminate\View\View;
 // M4. Lapsos del año escolar seleccionado (los cortes de cada lapso están en CorteController).
 class LapsoController extends Controller
 {
-    public function index(): View
+    public function index(SincronizacionCronogramaService $sync): View
     {
         $anio = AnioEscolarSeleccionado::modelo();
+        $sync->sincronizar($anio, auth()->user());
         $config = $anio ? ConfiguracionEvaluacion::where('anio_escolar_id', $anio->id)->first() : null;
 
         $lapsos = $anio
@@ -83,10 +85,10 @@ class LapsoController extends Controller
         $datos['fecha_limite_carga'] = Carbon::parse($datos['fecha_limite_carga'])->endOfDay();
 
         if ($datos['estado'] === EstadoLapso::Cerrado->value) {
-            $datos['cerrado_por'] = $lapso?->cerrado_por ?? auth()->id();
+            $datos['cerrado_por_id'] = $lapso?->cerrado_por_id ?? auth()->id();
             $datos['cerrado_at'] = $lapso?->cerrado_at ?? now();
         } else {
-            $datos['cerrado_por'] = null;
+            $datos['cerrado_por_id'] = null;
             $datos['cerrado_at'] = null;
         }
 

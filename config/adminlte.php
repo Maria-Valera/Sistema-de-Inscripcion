@@ -282,6 +282,13 @@ return [
                     'active' => ['admin/horario/configuracion*', 'admin/horario/posiciones*'],
                     'can' => 'horarios.gestionar',
                 ],
+                [
+                    'text' => 'Horario del Personal',
+                    'url' => 'admin/horario-laboral',
+                    'icon' => 'fas fa-user-clock',
+                    'active' => ['admin/horario-laboral*'],
+                    'can' => 'horario_laboral.ver',
+                ],
             ],
         ],
 
@@ -325,9 +332,17 @@ return [
                     'active' => ['admin/transacciones/percentil', 'admin/transacciones/percentil/*'],
                     'can'  => 'percentil.ver',
                 ],
+                [
+                    'text' => 'Gestión de Secciones',
+                    'url' => 'admin/secciones',
+                    'icon' => 'fas fa-fw fa-chalkboard-teacher',
+                    'active' => ['admin/secciones', 'admin/secciones/*'],
+                    'can'  => 'secciones.ver',
+                ],
             ],
         ],
 
+        /*
         ['header' => 'ASISTENCIA'],
 
         [
@@ -349,6 +364,7 @@ return [
                 ],
             ],
         ],
+        */
         // ================== EVALUACIÓN ==================
 
         ['header' => 'INFORMACION ACADÉMICA'],
@@ -430,6 +446,7 @@ return [
                     'can'  => 'grados.ver',
                 ],
 
+                /*
                 [
                     'text' => 'Bloques Horarios',
                     'url' => 'admin/horario/configuracion',
@@ -445,6 +462,7 @@ return [
                     'active' => ['admin/permisos_reposos', 'admin/permisos_reposos/*'],
                     'can'  => 'permisos_reposos.ver',
                 ],
+                */
 
                 [
                     'text' => 'Aulas',
@@ -584,21 +602,37 @@ return [
         ],
 
         // ============================================================
-        //  PORTAL DEL REPRESENTANTE / PERSONAL
+        //  PORTAL DEL REPRESENTANTE
         // ============================================================
-        ['header' => 'PORTAL DEL REPRESENTANTE'],
+        ['header' => 'PORTAL DEL REPRESENTANTE', 'can' => 'portal-representante-menu'],
 
         [
-            'text' => 'Mi Carnet',
-            'url'  => 'portal-representante/carnet',
-            'icon' => 'fas fa-id-card',
-            'can'  => ['portal_carnets.ver_estudiante', 'portal_carnets.ver_docente'],
+            'text'   => 'Mis Representados',
+            'url'    => 'portal-representante/mis-representados',
+            'icon'   => 'fas fa-users',
+            'active' => ['portal-representante/mis-representados*'],
+            'can'    => 'portal-representante-menu',
         ],
         [
-            'text' => 'Inscripción por Prosecución',
-            'url'  => 'portal-representante/prosecucion',
-            'icon' => 'fas fa-graduation-cap',
-            'can'  => ['portal_prosecucion.registrar', 'portal_prosecucion.ver_planilla'],
+            'text'   => 'Inscripción por Prosecución',
+            'url'    => 'portal-representante/prosecucion',
+            'icon'   => 'fas fa-sync-alt',
+            'active' => ['portal-representante/prosecucion*'],
+            'can'    => ['portal_prosecucion.registrar', 'portal_prosecucion.ver_planilla'],
+        ],
+        [
+            'text'   => 'Grupos Estables',
+            'url'    => 'portal-representante/grupos-estables',
+            'icon'   => 'fas fa-futbol',
+            'active' => ['portal-representante/grupos-estables*'],
+            'can'    => ['portal_prosecucion.registrar', 'portal_prosecucion.ver_planilla'],
+        ],
+        [
+            'text'   => 'Mi Carnet',
+            'url'    => 'portal-representante/carnet',
+            'icon'   => 'fas fa-id-card',
+            'active' => ['portal-representante/carnet*'],
+            'can'    => ['portal_carnets.ver_estudiante'],
         ],
 
         // ============================================================
@@ -677,12 +711,12 @@ return [
                 [
                     'type' => 'js',
                     'asset' => false,
-                    'location' => '//cdnjs.cloudflare.com/ajax/libs/select2/4.0.3/js/select2.min.js',
+                    'location' => 'https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.3/js/select2.min.js',
                 ],
                 [
                     'type' => 'css',
                     'asset' => false,
-                    'location' => '//cdnjs.cloudflare.com/ajax/libs/select2/4.0.3/css/select2.css',
+                    'location' => 'https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.3/css/select2.css',
                 ],
             ],
         ],
@@ -692,7 +726,7 @@ return [
                 [
                     'type' => 'js',
                     'asset' => false,
-                    'location' => '//cdnjs.cloudflare.com/ajax/libs/Chart.js/2.7.0/Chart.bundle.min.js',
+                    'location' => 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.7.0/Chart.bundle.min.js',
                 ],
             ],
         ],
@@ -702,7 +736,7 @@ return [
                 [
                     'type' => 'js',
                     'asset' => false,
-                    'location' => '//cdn.jsdelivr.net/npm/sweetalert2@8',
+                    'location' => 'https://cdn.jsdelivr.net/npm/sweetalert2@8',
                 ],
             ],
         ],
@@ -712,23 +746,18 @@ return [
                 [
                     'type' => 'css',
                     'asset' => false,
-                    'location' => '//cdnjs.cloudflare.com/ajax/libs/pace/1.0.2/themes/blue/pace-theme-center-radar.min.css',
+                    'location' => 'https://cdnjs.cloudflare.com/ajax/libs/pace/1.0.2/themes/blue/pace-theme-center-radar.min.css',
                 ],
                 [
                     'type' => 'js',
                     'asset' => false,
-                    'location' => '//cdnjs.cloudflare.com/ajax/libs/pace/1.0.2/pace.min.js',
+                    'location' => 'https://cdnjs.cloudflare.com/ajax/libs/pace/1.0.2/pace.min.js',
                 ],
             ],
         ],
         'bootstrap' => [
             'active' => true,
             'files' => [
-                [
-                    'type' => 'js',
-                    'asset' => false,
-                    'location' => 'https://code.jquery.com/jquery-3.6.0.min.js',
-                ],
                 [
                     'type' => 'css',
                     'asset' => false,
@@ -737,17 +766,17 @@ return [
                 [
                     'type' => 'js',
                     'asset' => false,
-                    'location' => '//cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js',
+                    'location' => 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js',
                 ],
                 [
                     'type' => 'css',
                     'asset' => false,
-                    'location' => '//cdn.jsdelivr.net/npm/bootstrap-select@1.14.0-beta3/dist/css/bootstrap-select.min.css',
+                    'location' => 'https://cdn.jsdelivr.net/npm/bootstrap-select@1.14.0-beta3/dist/css/bootstrap-select.min.css',
                 ],
                 [
                     'type' => 'js',
                     'asset' => false,
-                    'location' => '//cdn.jsdelivr.net/npm/bootstrap-select@1.14.0-beta3/dist/js/bootstrap-select.min.js',
+                    'location' => 'https://cdn.jsdelivr.net/npm/bootstrap-select@1.14.0-beta3/dist/js/bootstrap-select.min.js',
                 ],
             ],
         ],
@@ -785,5 +814,5 @@ return [
     |--------------------------------------------------------------------------
     */
 
-    'livewire' => true,
+    'livewire' => false,
 ];

@@ -6,7 +6,65 @@
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
     <link rel="stylesheet" href="{{ asset('css/modal-styles.css') }}">
     <link rel="stylesheet" href="{{ asset('css/pagination.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/design-system.css') }}?v={{ @filemtime(public_path('css/design-system.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/maria-tablas.css') }}">
     <style>
+        .hero-header-modern {
+            background: linear-gradient(135deg, #4A6FC1 0%, #3B5BA5 100%) !important;
+            border: none !important;
+            border-radius: 14px !important;
+            box-shadow: 0 4px 14px rgba(74, 111, 193, 0.25) !important;
+            padding: 1.25rem 1.5rem !important;
+            margin-bottom: 1.5rem !important;
+            color: #FFFFFF !important;
+        }
+        .hero-header-modern .icon-wrapper {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.2) !important;
+            color: #FFFFFF !important;
+            border: 1px solid rgba(255, 255, 255, 0.25) !important;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+            flex-shrink: 0;
+            box-shadow: none !important;
+        }
+        .hero-header-modern .icon-wrapper i { color: #FFFFFF !important; }
+        .hero-header-modern .title-main {
+            color: #FFFFFF !important;
+            font-size: 1.45rem !important;
+            font-weight: 700 !important;
+            margin: 0 !important;
+        }
+        .hero-header-modern .title-subtitle {
+            color: rgba(255, 255, 255, 0.85) !important;
+            font-size: 0.88rem !important;
+            margin: 0.25rem 0 0 0 !important;
+        }
+        .btn-hero-white {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 0.5rem !important;
+            background-color: #FFFFFF !important;
+            color: #4A6FC1 !important;
+            border: 1px solid #FFFFFF !important;
+            padding: 0.55rem 1.15rem !important;
+            border-radius: 8px !important;
+            font-size: 0.9rem !important;
+            font-weight: 600 !important;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12) !important;
+            cursor: pointer !important;
+            transition: all 0.18s ease !important;
+        }
+        .btn-hero-white i { color: #4A6FC1 !important; }
+        .btn-hero-white:hover {
+            background-color: #F8FAFC !important;
+            color: #37549A !important;
+            transform: translateY(-1px);
+        }
         /* Validación en tiempo real de M3 */
         .form-control-modern.campo-invalido { border-color: #dc3545; }
         .mensaje-error { display: block; color: #dc3545; font-size: 0.8rem; margin-top: 4px; }
@@ -14,9 +72,9 @@
 @stop
 
 @section('content_header')
-    <div class="content-header-modern">
-        <div class="header-content">
-            <div class="header-title">
+    <div class="content-header-modern hero-header-modern">
+        <div class="header-content d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div class="header-title d-flex align-items-center gap-3">
                 <div class="icon-wrapper">
                     <i class="fas fa-sliders-h"></i>
                 </div>
@@ -28,7 +86,7 @@
             @can('configuracion_evaluacion.gestionar')
                 {{-- Solo para el año activo, y solo si todavía no tiene configuración --}}
                 @if (\App\Support\AnioEscolarSeleccionado::esActual() && $puedeCrear)
-                    <button type="button" class="btn-create" data-bs-toggle="modal" data-bs-target="#modalCrear">
+                    <button type="button" class="btn-hero-white" data-bs-toggle="modal" data-bs-target="#modalCrear">
                         <i class="fas fa-plus"></i> <span>Nueva configuración</span>
                     </button>
                 @endif
@@ -114,16 +172,17 @@
 
             <div class="card-body-modern">
                 <div class="table-wrapper">
-                    <table class="table-modern">
+                    <table class="table-modern table-ajustada">
                         <thead>
                             <tr>
                                 <th style="text-align: center">Año escolar</th>
                                 <th style="text-align: center">Escala</th>
                                 <th style="text-align: center">Aprueba con</th>
                                 <th style="text-align: center">Redondeo</th>
+                                <th style="text-align: center">Alerta reprob.</th>
                                 <th style="text-align: center">Máx. lapsos</th>
-
                                 <th style="text-align: center">Máx. pendientes</th>
+                                <th style="text-align: center">Meses momentos pend.</th>
                                 @can('configuracion_evaluacion.gestionar')
                                     <th style="text-align: center; width: 120px">Acciones</th>
                                 @endcan
@@ -138,8 +197,15 @@
                                     <td style="text-align: center">{{ $config->nota_minima }} a {{ $config->nota_maxima }}</td>
                                     <td style="text-align: center">{{ $config->nota_aprobatoria }}</td>
                                     <td style="text-align: center">{{ $config->regla_redondeo->label() }}</td>
+                                    <td style="text-align: center">{{ rtrim(rtrim(number_format((float) $config->porcentaje_alerta_reprobados, 2, '.', ''), '0'), '.') }}%</td>
                                     <td style="text-align: center">{{ $config->max_lapsos }}</td>
                                     <td style="text-align: center">{{ $config->max_areas_pendientes }}</td>
+                                    <td style="text-align: center; font-size: 0.82rem;">
+                                        M1: {{ \App\Models\ConfiguracionEvaluacion::nombreMes($config->mesDeMomento(1), true) }} ·
+                                        M2: {{ \App\Models\ConfiguracionEvaluacion::nombreMes($config->mesDeMomento(2), true) }} ·
+                                        M3: {{ \App\Models\ConfiguracionEvaluacion::nombreMes($config->mesDeMomento(3), true) }} ·
+                                        M4: {{ \App\Models\ConfiguracionEvaluacion::nombreMes($config->mesDeMomento(4), true) }}
+                                    </td>
                                     @can('configuracion_evaluacion.gestionar')
                                         <td style="text-align: center">
                                             {{-- Solo la del año activo se edita o elimina; las de años anteriores quedan como se usaron --}}
@@ -164,7 +230,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="7">
+                                    <td colspan="9">
                                         <div class="empty-state">
                                             <div class="empty-icon"><i class="fas fa-sliders-h"></i></div>
                                             <h4>No hay configuraciones registradas</h4>
@@ -201,20 +267,25 @@
         // Son las mismas reglas que ConfiguracionEvaluacionRequest: el servidor vuelve a validar al guardar.
         document.addEventListener('DOMContentLoaded', () => {
             const reglas = {
-                nota_minima:          { min: 0, max: 99,  nombre: 'La nota mínima' },
-                nota_maxima:          { min: 1, max: 100, nombre: 'La nota máxima' },
-                nota_aprobatoria:     { min: 1, max: 99,  nombre: 'La nota aprobatoria' },
-                max_lapsos:           { min: 1, max: 6,   nombre: 'El máximo de lapsos' },
-                momentos_quedada:     { min: 1, max: 6,   nombre: 'Los momentos para áreas quedadas' },
-                max_areas_pendientes: { min: 0, max: 5,   nombre: 'El máximo de áreas pendientes' },
+                nota_minima:                  { min: 0, max: 99,  nombre: 'La nota mínima', decimal: false },
+                nota_maxima:                  { min: 1, max: 100, nombre: 'La nota máxima', decimal: false },
+                nota_aprobatoria:             { min: 1, max: 99,  nombre: 'La nota aprobatoria', decimal: false },
+                porcentaje_alerta_reprobados: { min: 0, max: 100, nombre: 'El porcentaje de alerta', decimal: true },
+                max_lapsos:                   { min: 1, max: 6,   nombre: 'El máximo de lapsos', decimal: false },
+                momentos_quedada:             { min: 1, max: 6,   nombre: 'Los momentos para áreas quedadas', decimal: false },
+                max_areas_pendientes:         { min: 0, max: 5,   nombre: 'El máximo de áreas pendientes', decimal: false },
             };
 
             function errorDe(campo, form) {
                 const regla = reglas[campo.name];
                 const texto = campo.value.trim();
                 if (texto === '') return 'Este campo es obligatorio.';
-                if (!/^-?\d+$/.test(texto)) return 'Debe ser un número entero.';
-                const valor = parseInt(texto, 10);
+                if (regla.decimal) {
+                    if (isNaN(texto)) return 'Debe ser un número válido.';
+                } else if (!/^-?\d+$/.test(texto)) {
+                    return 'Debe ser un número entero.';
+                }
+                const valor = regla.decimal ? parseFloat(texto) : parseInt(texto, 10);
                 if (valor < regla.min) return `${regla.nombre} debe ser como mínimo ${regla.min}.`;
                 if (valor > regla.max) return `${regla.nombre} debe ser como máximo ${regla.max}.`;
 

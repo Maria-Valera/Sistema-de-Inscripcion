@@ -52,17 +52,20 @@ class GeneradorHorarioServiceTest extends TestCase
 
     public function test_calcular_max_bloques_usa_mitad_de_horas_y_tope_de_18(): void
     {
-        // 36 horas = 18 bloques
-        $this->assertEquals(18, $this->service->calcularMaxBloques(36));
+        // En modelo 90 min: 36 horas = 18 bloques
+        $this->assertEquals(18, $this->service->calcularMaxBloques(36, 45, 90));
 
         // 40 horas = 18 bloques (tope 18)
-        $this->assertEquals(18, $this->service->calcularMaxBloques(40));
+        $this->assertEquals(18, $this->service->calcularMaxBloques(40, 45, 90));
 
         // 12 horas = 6 bloques
-        $this->assertEquals(6, $this->service->calcularMaxBloques(12));
+        $this->assertEquals(6, $this->service->calcularMaxBloques(12, 45, 90));
 
         // 15 horas = 7 bloques (intdiv)
-        $this->assertEquals(7, $this->service->calcularMaxBloques(15));
+        $this->assertEquals(7, $this->service->calcularMaxBloques(15, 45, 90));
+
+        // En modelo 45 min: bloques directos con tope 26
+        $this->assertEquals(24, $this->service->calcularMaxBloques(24, 45, 45));
     }
 
     public function test_preparas_datos_usa_bloques_semanales_y_elimina_claves_obsoletas(): void
@@ -570,6 +573,12 @@ class GeneradorHorarioServiceTest extends TestCase
 
     public function test_determinar_tipo_conflicto_docente_saturado(): void
     {
+        ConfiguracionHorario::create([
+            'hora_inicio' => '07:00:00',
+            'numero_bloques' => 6,
+            'duracion_bloque_min' => 90,
+            'minutos_entre_bloques' => 0,
+        ]);
         $aula = Aula::create(['nombre_aula' => 'Aula 1', 'tipo_aula' => Aula::TIPO_REGULAR, 'capacidad_maxima' => 30, 'status' => 1]);
         $grado = Grado::create(['numero_grado' => '1', 'capacidad_max' => 30, 'min_seccion' => 1, 'max_seccion' => 3, 'status' => 1]);
         $seccion = Seccion::create(['nombre' => 'A', 'grado_id' => $grado->id, 'cantidad_actual' => 25, 'status' => 1]);
@@ -1372,6 +1381,78 @@ class GeneradorHorarioServiceTest extends TestCase
         foreach ($asignaciones as $asig) {
             $this->assertEquals($lab->id_aula, $asig->aula_id, 'La materia especializada debe asignarse al laboratorio.');
         }
+    }
+
+    public function test_generador_45_min_distribuye_sesiones_dobles_y_simples_en_dias_distintos_respetando_acto_civico_y_receso(): void
+    {
+        $config = ConfiguracionHorario::create([
+            'hora_inicio' => '07:00:00',
+            'numero_bloques' => 8,
+            'duracion_bloque_min' => 45,
+            'minutos_entre_bloques' => 0,
+        ]);
+        $config->recesos()->create(['despues_de_bloque' => 2, 'duracion_min' => 10]);
+
+        $anio = AnioEscolar::create([
+            'inicio_anio_escolar' => '2026-09-15',
+            'cierre_anio_escolar' => '2027-07-15',
+            'status' => 'Activo',
+        ]);
+        $cal = CalendarioAcademico::firstOrCreate(['anio_escolar_id' => $anio->id]);
+
+        BloqueReservado::create([
+            'anio_escolar_id' => $anio->id,
+            'dia' => Dia::Lunes,
+            'bloque' => 1,
+            'tipo' => BloqueReservado::TIPO_ACTO_CIVICO,
+        ]);
+
+        $aula = Aula::create([
+            'nombre_aula' => 'Aula Regular 45',
+            'tipo_aula' => Aula::TIPO_REGULAR,
+            'capacidad_maxima' => 40,
+            'status' => 1,
+        ]);
+        $grado = Grado::create(['numero_grado' => '1', 'capacidad_max' => 30, 'min_seccion' => 1, 'max_seccion' => 2, 'status' => 1]);
+        $sec = Seccion::create(['nombre' => 'A', 'grado_id' => $grado->id, 'cantidad_actual' => 20, 'status' => 1]);
+        \App\Models\seccion_aula::create(['id_seccion' => $sec->id, 'id_aula' => $aula->id_aula, 'status' => 1]);
+        $gs = GradoSeccion::firstOrCreate(['grado_id' => $grado->id, 'seccion_id' => $sec->id]);
+
+        $doc = $this->crearDocentePrueba('Docente 45', 36);
+
+        // Área par (4 bloques -> 2 sesiones de 2 bloques en días distintos)
+        $area4 = AreaFormacion::create(['nombre_area_formacion' => 'Matemáticas 45', 'codigo_area' => 'M45', 'siglas' => 'M45', 'bloques_semanales' => 4, 'status' => 1]);
+        // Área impar (3 bloques -> 1 doble + 1 simple en días distintos)
+        $area3 = AreaFormacion::create(['nombre_area_formacion' => 'Historia 45', 'codigo_area' => 'H45', 'siglas' => 'H45', 'bloques_semanales' => 3, 'status' => 1]);
+
+        $carga4 = CargaAcademica::create(['calendario_academico_id' => $cal->id, 'docente_id' => $doc->id, 'tipo' => 'area', 'area_formacion_id' => $area4->id, 'grado_seccion_id' => $gs->id]);
+        $carga3 = CargaAcademica::create(['calendario_academico_id' => $cal->id, 'docente_id' => $doc->id, 'tipo' => 'area', 'area_formacion_id' => $area3->id, 'grado_seccion_id' => $gs->id]);
+
+        $res = $this->service->generar($anio->id, totalDias: 5, totalBloques: 8);
+        $this->assertEmpty($res['conflictos']);
+
+        // Acto Cívico (Lunes B1) nunca se asigna
+        $this->assertDatabaseMissing('horario_asignaciones', [
+            'anio_escolar_id' => $anio->id,
+            'dia' => Dia::Lunes->value,
+            'bloque' => 1,
+        ]);
+
+        // Área 4: 2 sesiones de 2 bloques consecutivos en 2 días distintos
+        $asig4 = HorarioAsignacion::where('carga_academica_id', $carga4->id)->get()->groupBy('dia');
+        $this->assertCount(2, $asig4);
+        foreach ($asig4 as $grupo) {
+            $this->assertCount(2, $grupo);
+            $b = $grupo->pluck('bloque')->sort()->values()->all();
+            $this->assertSame($b[0] + 1, $b[1]);
+            $this->assertNotSame(2, $b[0], 'No debe cruzar receso B2-B3');
+        }
+
+        // Área 3: 1 sesión doble + 1 sesión simple en 2 días distintos
+        $asig3 = HorarioAsignacion::where('carga_academica_id', $carga3->id)->get()->groupBy('dia');
+        $this->assertCount(2, $asig3);
+        $conteos = $asig3->map->count()->sort()->values()->all();
+        $this->assertSame([1, 2], $conteos);
     }
 }
 

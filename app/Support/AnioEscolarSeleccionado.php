@@ -7,10 +7,38 @@ use App\Models\AnioEscolar;
 class AnioEscolarSeleccionado
 {
     /**
+     * Caché en memoria acotada al objeto Request actual para evitar
+     * consultas repetidas dentro de la misma petición sin afectar tests ni workers.
+     */
+    private static ?int $requestObjectId = null;
+    private static array $cacheModelos = [];
+    private static ?bool $cacheHayActivo = null;
+
+    /**
+     * Limpia la caché en memoria si el request actual cambió o se solicita explícitamente.
+     */
+    public static function limpiarCache(): void
+    {
+        self::$cacheModelos = [];
+        self::$cacheHayActivo = null;
+    }
+
+    private static function sincronizarScopeRequest(): void
+    {
+        $reqId = app()->bound('request') ? spl_object_id(request()) : 0;
+        if (self::$requestObjectId !== $reqId) {
+            self::$requestObjectId = $reqId;
+            self::limpiarCache();
+        }
+    }
+
+    /**
      * Retorna el ID del año escolar en sesión, o el ID del año escolar activo por defecto.
      */
     public static function id(): ?int
     {
+        self::sincronizarScopeRequest();
+
         $sessionId = session('anio_escolar_id');
         if ($sessionId !== null && $sessionId !== '') {
             return (int) $sessionId;
@@ -18,10 +46,14 @@ class AnioEscolarSeleccionado
 
         $activo = AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->first();
         if ($activo) {
-            session(['anio_escolar_id' => (int) $activo->id]);
-            return (int) $activo->id;
+            $id = (int) $activo->id;
+            session(['anio_escolar_id' => $id]);
+            self::$cacheModelos[$id] = $activo;
+            self::$cacheHayActivo = true;
+            return $id;
         }
 
+        self::$cacheHayActivo = false;
         return null;
     }
 
@@ -31,8 +63,15 @@ class AnioEscolarSeleccionado
     public static function modelo(): ?AnioEscolar
     {
         $id = self::id();
+        if (!$id) {
+            return null;
+        }
 
-        return $id ? AnioEscolar::find($id) : null;
+        if (!array_key_exists($id, self::$cacheModelos)) {
+            self::$cacheModelos[$id] = AnioEscolar::find($id);
+        }
+
+        return self::$cacheModelos[$id];
     }
 
     /**
@@ -44,8 +83,10 @@ class AnioEscolarSeleccionado
     {
         $modelo = self::modelo();
         if (!$modelo) {
-            $hayActivo = AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->exists();
-            return ! $hayActivo;
+            if (self::$cacheHayActivo === null) {
+                self::$cacheHayActivo = AnioEscolar::whereIn('status', ['Activo', 'Extendido'])->exists();
+            }
+            return ! self::$cacheHayActivo;
         }
 
         return in_array($modelo->status, ['Activo', 'Extendido']);

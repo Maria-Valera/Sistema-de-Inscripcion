@@ -1,5 +1,36 @@
-<div>
-    <div class="modal fade show d-block" tabindex="-1" style="background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(2px);">
+<div x-data="{ open: true }">
+    <style>
+        .mp-accordion-item { border: 1px solid #E2E8F0 !important; border-radius: 10px !important; transition: all 0.2s ease; }
+        .mp-accordion-btn { color: #1E293B !important; box-shadow: none !important; }
+        .mp-perm-grid { border-top: 1px solid #E2E8F0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+        .mp-perm-card { border-color: #E2E8F0 !important; border-radius: 8px; display: flex; align-items: center; gap: 8px; background-color: #FFFFFF; }
+        .mp-perm-card.is-role { background-color: #F8FAFC; }
+        .mp-badge-role { background-color: #FFFFFF; color: #64748B; border-color: #CBD5E1 !important; font-size: 0.65rem; font-weight: normal; border-radius: 4px; }
+        .mp-badge-cnt-rol { background-color: #F8FAFC; color: #64748B; border-color: #CBD5E1 !important; font-size: 0.68rem; font-weight: 500; border-radius: 6px; white-space: nowrap; }
+        .mp-badge-cnt-ext { background-color: #EFF6FF; color: #2563EB; border-color: #BFDBFE !important; font-size: 0.68rem; font-weight: 500; border-radius: 6px; white-space: nowrap; }
+    </style>
+    @php
+        $nombresAcciones = [
+            'ver' => 'Ver',
+            'crear' => 'Crear',
+            'editar' => 'Editar',
+            'eliminar' => 'Eliminar',
+            'gestionar' => 'Gestionar',
+            'gestionar_modulos' => 'Gestionar Módulos',
+            'reporte' => 'Reportes',
+            'descargar' => 'Descargar',
+            'exportar' => 'Exportar',
+            'importar' => 'Importar',
+            'auditar' => 'Auditar',
+            'generar' => 'Generar',
+            'asignar' => 'Asignar',
+            'inscribir' => 'Inscribir',
+            'prosecucion' => 'Prosecución',
+            'secciones' => 'Secciones',
+            'carnet' => 'Carnets',
+        ];
+    @endphp
+    <div class="modal fade show" x-show="open" :class="{ 'd-block': open }" tabindex="-1" style="background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(2px);">
         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable" style="max-width: 950px; width: 100%;">
             <div class="modal-content modal-modern shadow-lg" style="border: 1px solid #E2E8F0 !important; border-radius: 14px !important; overflow: hidden !important;">
                 
@@ -14,7 +45,7 @@
                             <p class="m-0 text-muted" style="font-size: 0.82rem;">Usuario: <strong class="text-dark">{{ $usuarioNombre }}</strong></p>
                         </div>
                     </div>
-                    <button type="button" class="btn-close" wire:click="cerrarModal" aria-label="Close" style="font-size: 0.85rem; box-shadow: none;"></button>
+                    <button type="button" class="btn-close" x-on:click="open = false; $wire.$parent.cerrarModalPermisos()" aria-label="Close" style="font-size: 0.85rem; box-shadow: none;"></button>
                 </div>
 
                 {{-- Cuerpo del modal: 100% ancho, columna vertical limpia --}}
@@ -42,7 +73,7 @@
                                     default => 'background-color: #F1F5F9; color: #475569; border: 1px solid #E2E8F0;'
                                 };
                             @endphp
-                            <div class="accordion-item mb-2 border rounded overflow-hidden {{ $tienePermisosInicial ? 'has-permissions' : '' }}" 
+                            <div class="accordion-item mp-accordion-item mb-2 border rounded overflow-hidden {{ $tienePermisosInicial ? 'has-permissions' : '' }}" 
                                  x-data="{ 
                                      hasPermissions: {{ $tienePermisosInicial ? 'true' : 'false' }},
                                      checkPermissions() {
@@ -50,87 +81,66 @@
                                      }
                                  }"
                                  :class="{ 'has-permissions': hasPermissions }"
-                                 style="border: 1px solid #E2E8F0 !important; border-radius: 10px !important; transition: all 0.2s ease;" 
                                  wire:key="modulo-{{ $claveModulo }}">
                                 
                                 {{-- Cabecera del acordeón de ancho completo --}}
                                 <h2 class="accordion-header" id="heading_{{ $claveModulo }}">
-                                    <button class="accordion-button collapsed py-2 px-3 border-0 d-flex justify-content-between align-items-center w-100" 
+                                    <button class="accordion-button mp-accordion-btn collapsed py-2 px-3 border-0 d-flex justify-content-between align-items-center w-100" 
                                             type="button" 
                                             data-bs-toggle="collapse" 
                                             data-bs-target="#collapse_{{ $claveModulo }}" 
                                             aria-expanded="false" 
                                             aria-controls="collapse_{{ $claveModulo }}" 
-                                            :style="hasPermissions ? 'background-color: #E2E8F0 !important; color: #1E293B !important; box-shadow: none;' : 'background-color: #FFFFFF !important; color: #1E293B !important; box-shadow: none;'"
-                                            style="color: #1E293B !important; box-shadow: none;">
+                                            :style="hasPermissions ? 'background-color: #E2E8F0 !important;' : 'background-color: #FFFFFF !important;'">
                                         {{-- Título y grupo a la izquierda --}}
                                         <div class="d-flex align-items-center gap-2 flex-grow-1 me-3" style="min-width: 0;">
                                             <i class="{{ $moduloData['icono'] ?? 'fas fa-cube' }}" style="color: #4A6FC1; width: 18px; flex-shrink: 0;"></i>
-                                            <span class="fw-semibold text-dark text-nowrap" style="white-space: nowrap;">{{ $moduloData['nombre'] ?? ucfirst($claveModulo) }}</span>
-                                            <span class="badge fw-medium px-2 py-1 ms-1 text-nowrap flex-shrink-0" style="{{ $badgeGrupoStyle }} font-size: 0.70rem; border-radius: 6px; white-space: nowrap;">
+                                            <span class="fw-semibold text-dark text-nowrap">{{ $moduloData['nombre'] ?? ucfirst($claveModulo) }}</span>
+                                            <span class="badge fw-medium px-2 py-1 ms-1 text-nowrap flex-shrink-0" style="{{ $badgeGrupoStyle }} font-size: 0.70rem; border-radius: 6px;">
                                                 {{ ucfirst($grupoRaw) }}
                                             </span>
                                         </div>
                                         {{-- Badges de conteo a la derecha --}}
                                         <div class="d-flex align-items-center gap-2 flex-shrink-0 me-2">
                                             @if ($cantPorRol > 0)
-                                                <span class="badge border text-nowrap" style="background-color: #F8FAFC; color: #64748B; border-color: #CBD5E1 !important; font-size: 0.68rem; font-weight: 500; border-radius: 6px; white-space: nowrap;"><i class="fas fa-lock me-1"></i>{{ $cantPorRol }} por rol</span>
+                                                <span class="badge border text-nowrap mp-badge-cnt-rol"><i class="fas fa-lock me-1"></i>{{ $cantPorRol }} por rol</span>
                                             @endif
                                             @if ($cantDirectos > 0)
-                                                <span class="badge border text-nowrap" style="background-color: #EFF6FF; color: #2563EB; border-color: #BFDBFE !important; font-size: 0.68rem; font-weight: 500; border-radius: 6px; white-space: nowrap;"><i class="fas fa-plus-circle me-1"></i>{{ $cantDirectos }} extra</span>
+                                                <span class="badge border text-nowrap mp-badge-cnt-ext"><i class="fas fa-plus-circle me-1"></i>{{ $cantDirectos }} extra</span>
                                             @endif
-                                            <span class="text-muted small text-nowrap" style="font-size: 0.72rem; white-space: nowrap;">({{ count($permisosDelModulo) }})</span>
+                                            <span class="text-muted small text-nowrap" style="font-size: 0.72rem;">({{ count($permisosDelModulo) }})</span>
                                         </div>
                                     </button>
                                 </h2>
 
                                 {{-- Contenido desplegable: Grid de 3 columnas para los checkboxes --}}
                                 <div id="collapse_{{ $claveModulo }}" class="accordion-collapse collapse" aria-labelledby="heading_{{ $claveModulo }}" data-bs-parent="#accordionModulosPermisos" wire:ignore.self>
-                                    <div class="p-3 bg-white" style="border-top: 1px solid #E2E8F0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;">
+                                    <div class="p-3 bg-white mp-perm-grid">
                                         @foreach ($permisosDelModulo as $permiso)
                                             @php
-                                                $esDeRol = in_array($permiso, $permisosPorRol);
+                                                $esDeRol = isset($permisosPorRolSet[$permiso]);
                                                 $partes = explode('.', $permiso);
                                                 $accionRaw = end($partes);
-                                                $nombresAcciones = [
-                                                    'ver' => 'Ver',
-                                                    'crear' => 'Crear',
-                                                    'editar' => 'Editar',
-                                                    'eliminar' => 'Eliminar',
-                                                    'gestionar' => 'Gestionar',
-                                                    'gestionar_modulos' => 'Gestionar Módulos',
-                                                    'reporte' => 'Reportes',
-                                                    'descargar' => 'Descargar',
-                                                    'exportar' => 'Exportar',
-                                                    'importar' => 'Importar',
-                                                    'auditar' => 'Auditar',
-                                                    'generar' => 'Generar',
-                                                    'asignar' => 'Asignar',
-                                                    'inscribir' => 'Inscribir',
-                                                    'prosecucion' => 'Prosecución',
-                                                    'secciones' => 'Secciones',
-                                                    'carnet' => 'Carnets',
-                                                ];
                                                 $verboLegible = $nombresAcciones[strtolower($accionRaw)] ?? ucfirst(str_replace('_', ' ', $accionRaw));
+                                                $permHash = md5($permiso);
                                             @endphp
-                                            <div class="permission-card p-2 border rounded" 
-                                                 style="background-color: {{ $esDeRol ? '#F8FAFC' : '#FFFFFF' }}; border-color: #E2E8F0 !important; border-radius: 8px; display: flex; align-items: center; gap: 8px;"
-                                                 wire:key="permiso-{{ md5($permiso) }}">
+                                            <div class="permission-card mp-perm-card {{ $esDeRol ? 'is-role' : '' }} p-2 border rounded"
+                                                 wire:key="permiso-{{ $permHash }}">
                                                 @if ($esDeRol)
-                                                    <input class="form-check-input mt-0" type="checkbox" checked disabled id="p_rol_{{ md5($permiso) }}" style="cursor: not-allowed; flex-shrink: 0;">
-                                                    <label class="form-check-label text-muted small user-select-none mb-0 d-flex align-items-center justify-content-between w-100" for="p_rol_{{ md5($permiso) }}" title="{{ $permiso }}" style="cursor: not-allowed;">
+                                                    <input class="form-check-input mt-0 flex-shrink-0" type="checkbox" checked disabled id="p_rol_{{ $permHash }}" style="cursor: not-allowed;">
+                                                    <label class="form-check-label text-muted small user-select-none mb-0 d-flex align-items-center justify-content-between w-100" for="p_rol_{{ $permHash }}" title="{{ $permiso }}" style="cursor: not-allowed;">
                                                         <span class="text-truncate">{{ $verboLegible }}</span>
-                                                        <span class="badge border ms-1 flex-shrink-0" style="background-color: #FFFFFF; color: #64748B; border-color: #CBD5E1 !important; font-size: 0.65rem; font-weight: normal; border-radius: 4px;">Por Rol</span>
+                                                        <span class="badge border ms-1 flex-shrink-0 mp-badge-role">Por Rol</span>
                                                     </label>
                                                 @else
-                                                    <input class="form-check-input mt-0" 
+                                                    <input class="form-check-input mt-0 flex-shrink-0" 
                                                            type="checkbox" 
                                                            value="{{ $permiso }}" 
                                                            wire:model="permisosSeleccionados" 
-                                                           id="p_chk_{{ md5($permiso) }}" 
-                                                           style="cursor: pointer; flex-shrink: 0;"
+                                                           id="p_chk_{{ $permHash }}" 
+                                                           style="cursor: pointer;"
                                                            x-on:change="checkPermissions()">
-                                                    <label class="form-check-label small text-dark user-select-none mb-0 w-100 text-truncate" for="p_chk_{{ md5($permiso) }}" title="{{ $permiso }}" style="cursor: pointer;">
+                                                    <label class="form-check-label small text-dark user-select-none mb-0 w-100 text-truncate" for="p_chk_{{ $permHash }}" title="{{ $permiso }}" style="cursor: pointer;">
                                                         {{ $verboLegible }}
                                                     </label>
                                                 @endif
@@ -144,7 +154,7 @@
                 </div>
 
                 <div class="modal-footer d-flex justify-content-end gap-2 p-3 px-4 border-top" style="background-color: #FFFFFF !important; border-top: 1px solid #E2E8F0 !important;">
-                    <button type="button" class="btn-secondary-modern" wire:click="cerrarModal">
+                    <button type="button" class="btn-secondary-modern" x-on:click="open = false; $wire.$parent.cerrarModalPermisos()">
                         Cancelar
                     </button>
                     <button type="button" class="btn-primary-modern" wire:click="guardarPermisos" wire:loading.attr="disabled" wire:target="guardarPermisos">

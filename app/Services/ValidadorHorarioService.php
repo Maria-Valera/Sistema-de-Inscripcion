@@ -99,6 +99,12 @@ class ValidadorHorarioService
 
         $posicionesTodas = AreaFormacionPosicion::all();
         $posicionesPorArea = $posicionesTodas->groupBy('area_formacion_id');
+        $posicionesIndex = [];
+        foreach ($posicionesTodas as $pos) {
+            $dVal = $pos->dia instanceof Dia ? $pos->dia->value : (int) $pos->dia;
+            $gKey = $pos->grado_id ?? 'null';
+            $posicionesIndex[$pos->area_formacion_id][$gKey][$dVal][(int) $pos->bloque] = $pos->tipo;
+        }
 
         foreach ($areasMap as $area) {
             $bloques = $area->bloques_semanales;
@@ -126,6 +132,8 @@ class ValidadorHorarioService
                         $gradosAEvaluar = collect([null]);
                     }
 
+                    $areaIdx = $posicionesIndex[$area->id] ?? [];
+
                     foreach ($gradosAEvaluar as $gId) {
                         $diasValidos = 0;
 
@@ -137,22 +145,10 @@ class ValidadorHorarioService
                                     continue;
                                 }
 
-                                $posRegla = null;
-                                if ($gId !== null) {
-                                    $posRegla = $posArea->first(function ($p) use ($gId, $dia, $bloque) {
-                                        $dVal = $p->dia instanceof Dia ? $p->dia->value : (int) $p->dia;
-                                        return $p->grado_id == $gId && $dVal === $dia && (int) $p->bloque === $bloque;
-                                    });
-                                }
+                                $tipoRegla = ($gId !== null ? ($areaIdx[$gId][$dia][$bloque] ?? null) : null)
+                                    ?? ($areaIdx['null'][$dia][$bloque] ?? null);
 
-                                if (!$posRegla) {
-                                    $posRegla = $posArea->first(function ($p) use ($dia, $bloque) {
-                                        $dVal = $p->dia instanceof Dia ? $p->dia->value : (int) $p->dia;
-                                        return $p->grado_id === null && $dVal === $dia && (int) $p->bloque === $bloque;
-                                    });
-                                }
-
-                                if (!$posRegla || $posRegla->tipo !== 'prohibido') {
+                                if ($tipoRegla !== 'prohibido') {
                                     $tieneBloqueLibre = true;
                                     break;
                                 }
@@ -368,6 +364,23 @@ class ValidadorHorarioService
                     $celdasBloqueadas[$d . '_' . $b] = true;
                 }
             }
+
+            $corteManana = $config->bloqueFinMananaEfectivo();
+            $tipoJornada = $dData['docente']->tipo_jornada ?? 'completo';
+            if ($tipoJornada === 'parcial_manana') {
+                for ($d = 1; $d <= $totalDias; $d++) {
+                    for ($b = $corteManana + 1; $b <= $numeroBloques; $b++) {
+                        $celdasBloqueadas[$d . '_' . $b] = true;
+                    }
+                }
+            } elseif ($tipoJornada === 'parcial_tarde') {
+                for ($d = 1; $d <= $totalDias; $d++) {
+                    for ($b = 1; $b <= min($corteManana, $numeroBloques); $b++) {
+                        $celdasBloqueadas[$d . '_' . $b] = true;
+                    }
+                }
+            }
+
             $espaciosLibres = max(0, $totalBloquesSemana - count($celdasBloqueadas));
 
             if ($bloquesReq > $espaciosLibres) {
@@ -411,8 +424,18 @@ class ValidadorHorarioService
             }
         }
 
+        if (!empty($demandaAulasEspeciales)) {
+            $conteosAulasPorTipo = Aula::whereIn('tipo_aula', array_keys($demandaAulasEspeciales))
+                ->where('status', true)
+                ->selectRaw('tipo_aula, COUNT(*) as total')
+                ->groupBy('tipo_aula')
+                ->pluck('total', 'tipo_aula');
+        } else {
+            $conteosAulasPorTipo = collect();
+        }
+
         foreach ($demandaAulasEspeciales as $tipoAula => $demanda) {
-            $aulasActivas = Aula::where('tipo_aula', $tipoAula)->where('status', true)->count();
+            $aulasActivas = (int) ($conteosAulasPorTipo->get($tipoAula, 0));
             $oferta = $bloquesDisponibles * $aulasActivas;
 
             if ($demanda > $oferta) {
@@ -421,6 +444,36 @@ class ValidadorHorarioService
                     'mensaje' => "La demanda del tipo de aula '{$tipoAula}' ({$demanda} bloques) supera la oferta disponible ({$oferta} bloques).",
                     'detalle' => "Hay {$aulasActivas} aula(s) activa(s) de tipo '{$tipoAula}' que ofrecen {$bloquesDisponibles} bloques útiles cada una (total {$oferta} bloques).",
                 ];
+            }
+        }
+
+        // 7b. Validar sesiones dobles consecutivas en asignaciones ya guardadas (sin cruzar receso)
+        $recesosBloques = $config->relationLoaded('recesos')
+            ? $config->recesos->pluck('despues_de_bloque')->map(fn ($b) => (int) $b)->all()
+            : $config->recesos()->pluck('despues_de_bloque')->map(fn ($b) => (int) $b)->all();
+
+        $asignacionesExistentes = \App\Models\HorarioAsignacion::where('anio_escolar_id', $anio)
+            ->with('cargaAcademica.areaFormacion')
+            ->get()
+            ->groupBy(fn ($a) => $a->carga_academica_id . '_' . ($a->dia instanceof Dia ? $a->dia->value : (int) $a->dia));
+
+        foreach ($asignacionesExistentes as $grupo) {
+            if ($grupo->count() < 2) {
+                continue;
+            }
+            $bloquesOrdenados = $grupo->pluck('bloque')->map(fn ($b) => (int) $b)->sort()->values()->all();
+            for ($i = 0; $i < count($bloquesOrdenados) - 1; $i++) {
+                $b1 = $bloquesOrdenados[$i];
+                $b2 = $bloquesOrdenados[$i + 1];
+                if ($b2 !== $b1 + 1 || in_array($b1, $recesosBloques, true)) {
+                    $areaNom = $grupo->first()->cargaAcademica?->areaFormacion?->nombre_area_formacion ?? 'Área';
+                    $errores[] = [
+                        'codigo' => 'sesion_doble_no_consecutiva',
+                        'mensaje' => "La sesión doble de {$areaNom} (bloques {$b1} y {$b2}) no es consecutiva o cruza un receso.",
+                        'detalle' => 'Las sesiones de 90 min deben ocupar 2 bloques consecutivos del mismo día sin cruzar un receso.',
+                    ];
+                    break;
+                }
             }
         }
 

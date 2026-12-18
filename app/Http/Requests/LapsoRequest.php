@@ -97,7 +97,18 @@ class LapsoRequest extends FormRequest
                 }
             }
 
-                        // Un lapso solo se abre si ya tiene sus cortes: con el lapso abierto ya no se agregan ni se borran.
+            // Regla TM4: un lapso cerrado tiene sus notas congeladas y no se edita.
+            if ($lapso && $lapso->estado === EstadoLapso::Cerrado) {
+                $validator->errors()->add('estado', 'Este lapso ya está cerrado y sus notas están congeladas: no se puede editar.');
+                return;
+            }
+
+            // Regla TM4: el cierre oficial debe hacerse desde la pantalla de Cierre de Lapso para calcular y congelar nota_lapsos.
+            if ($this->input('estado') === EstadoLapso::Cerrado->value) {
+                $validator->errors()->add('estado', 'Para cerrar el lapso usa la pantalla "Cierre de lapso", que calcula y congela las notas oficiales.');
+            }
+
+            // Un lapso solo se abre si ya tiene sus cortes: con el lapso abierto ya no se agregan ni se borran.
             if ($this->input('estado') === EstadoLapso::Abierto->value) {
                 $cortes = $lapso ? $lapso->cortes()->count() : 0;
 

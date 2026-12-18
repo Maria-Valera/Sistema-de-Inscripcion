@@ -44,14 +44,62 @@ return [
             'autoridad_firmante.gestionar',
         ],
     ],
-    'carga_academica' => [
-        'nombre' => 'Cargas Académicas',
-        'icono' => 'fas fa-chalkboard-teacher',
-        'ruta' => 'admin.cargas-academicas.index',
+    'inscripciones_listas' => [
+        'nombre' => 'Listas y Retiros',
+        'icono' => 'fas fa-list-ol',
+        'ruta' => 'admin.inscripciones.listas',
         'grupo' => 'notas',
         'permisos' => [
-            'carga_academica.ver',
-            'carga_academica.gestionar',
+            'inscripciones_listas.ver',
+            'inscripciones_listas.gestionar',
+        ],
+    ],
+    'secciones' => [
+        'nombre' => 'Gestión de Secciones',
+        'icono' => 'fas fa-chalkboard-teacher',
+        'ruta' => 'admin.secciones.index',
+        'grupo' => 'notas',
+        'permisos' => [
+            'secciones.ver',
+            'secciones.gestionar',
+        ],
+    ],
+    'mis_grupos' => [
+        'nombre' => 'Mis Grupos Estables',
+        'icono' => 'fas fa-futbol',
+        'ruta' => 'admin.mis-grupos.index',
+        'grupo' => 'notas',
+        'permisos' => [
+            'mis_grupos.ver',
+        ],
+    ],
+    'mi_disponibilidad' => [
+        'nombre' => 'Mi Disponibilidad',
+        'icono' => 'fas fa-calendar-times',
+        'ruta' => 'admin.mi-disponibilidad.index',
+        'grupo' => 'calendario',
+        'permisos' => [
+            'mi_disponibilidad.ver',
+        ],
+    ],
+    'solicitudes_disponibilidad' => [
+        'nombre' => 'Solicitudes de Disponibilidad',
+        'icono' => 'fas fa-user-clock',
+        'ruta' => 'admin.solicitudes-disponibilidad.index',
+        'grupo' => 'calendario',
+        'permisos' => [
+            'solicitudes_disponibilidad.ver',
+            'solicitudes_disponibilidad.gestionar',
+        ],
+    ],
+    'horario_laboral' => [
+        'nombre' => 'Horario Laboral',
+        'icono' => 'fas fa-user-clock',
+        'ruta' => 'admin.horario-laboral.index',
+        'grupo' => 'calendario',
+        'permisos' => [
+            'horario_laboral.ver',
+            'horario_laboral.gestionar',
         ],
     ],
 ];

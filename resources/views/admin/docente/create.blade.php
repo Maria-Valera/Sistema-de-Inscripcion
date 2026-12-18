@@ -401,6 +401,28 @@
                             </small>
                         </div>
 
+                        <div class="col-md-6 mb-3">
+                            <label for="tipo_jornada" class="form-label-modern fw-semibold" style="color: #1E293B;">
+                                <i class="fas fa-business-time text-primary me-1"></i>
+                                Tipo de jornada
+                            </label>
+                            @php $jornadaSeleccionada = old('tipo_jornada', 'parcial_manana'); @endphp
+                            <select name="tipo_jornada" id="tipo_jornada" required
+                                class="form-control @error('tipo_jornada') is-invalid @enderror">
+                                <option value="completo" {{ $jornadaSeleccionada === 'completo' ? 'selected' : '' }}>Completo (todos los bloques)</option>
+                                <option value="parcial_manana" {{ $jornadaSeleccionada === 'parcial_manana' ? 'selected' : '' }}>Parcial - Solo mañanas</option>
+                                <option value="parcial_tarde" {{ $jornadaSeleccionada === 'parcial_tarde' ? 'selected' : '' }}>Parcial - Solo tardes</option>
+                            </select>
+                            @error('tipo_jornada')
+                                <div class="invalid-feedback-modern d-block">
+                                    <i class="fas fa-exclamation-circle"></i> {{ $message }}
+                                </div>
+                            @enderror
+                            <small class="form-text-modern text-muted">
+                                <i class="fas fa-info-circle"></i> Un docente parcial solo recibirá clases en su franja horaria. La franja mañana/tarde se define en Configuración de Horario.
+                            </small>
+                        </div>
+
                         <div class="col-12 mb-3">
                             <label class="form-label-modern fw-semibold" style="color: #1E293B;">
                                 <i class="fas fa-map-marker-alt text-primary me-1"></i>

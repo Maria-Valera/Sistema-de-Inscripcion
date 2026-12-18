@@ -24,27 +24,25 @@
         </div>
     </div>
     <div class="posicion-card-body">
-        <div class="row g-3">
-            <div class="col-md-6">
-                <label class="form-label-modern" for="selectArea">
-                    <i class="fas fa-book text-muted"></i>
-                    <span>Área de Formación</span>
-                </label>
-                <select id="selectArea" class="form-select-modern">
-                    @foreach ($areas as $a)
-                        <option value="{{ $a->id }}" {{ $areaId == $a->id ? 'selected' : '' }}>
-                            {{ $a->nombre_area_formacion }} ({{ $a->codigo_area ?? 'S/C' }} - {{ $a->bloques_semanales ?? '?' }} bloques/sem)
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="col-md-6">
+        <style>
+            .posiciones-filtros-grid {
+                display: grid;
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            @media (min-width: 768px) {
+                .posiciones-filtros-grid {
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                }
+            }
+        </style>
+        <div class="posiciones-filtros-grid">
+            <div>
                 <label class="form-label-modern" for="selectGrado">
                     <i class="fas fa-layer-group text-muted"></i>
-                    <span>Nivel / Grado</span>
+                    <span>Nivel Académico / Grado</span>
                 </label>
-                <select id="selectGrado" class="form-select-modern">
+                <select id="selectGrado" class="form-select select-modern w-100">
                     <option value="0" {{ empty($gradoId) ? 'selected' : '' }}>
                         🌐 Todos los grados (Regla General)
                     </option>
@@ -57,6 +55,22 @@
                 <small class="text-muted d-block mt-1">
                     * Una regla específica de grado tiene prioridad sobre la regla general.
                 </small>
+            </div>
+
+            <div>
+                <label class="form-label-modern" for="selectArea">
+                    <i class="fas fa-book text-muted"></i>
+                    <span>Área de Formación</span>
+                </label>
+                <select id="selectArea" class="form-select select-modern w-100">
+                    @foreach ($areas as $a)
+                        <option value="{{ $a->id }}"
+                                data-grados='@json($a->grado_ids ?? [])'
+                                {{ $areaId == $a->id ? 'selected' : '' }}>
+                            {{ $a->nombre_area_formacion }}
+                        </option>
+                    @endforeach
+                </select>
             </div>
         </div>
     </div>

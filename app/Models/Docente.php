@@ -21,6 +21,7 @@ class Docente extends Model
         'codigo',
         'dependencia',
         'horas_academicas',
+        'tipo_jornada',
         'status',
         'persona_id',
     ];
@@ -31,6 +32,7 @@ class Docente extends Model
 
     protected $casts = [
         'status' => 'boolean',
+        'tipo_jornada' => 'string',
     ];
 
     public function scopeBuscar($query, $buscar)

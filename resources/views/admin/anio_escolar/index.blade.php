@@ -17,7 +17,7 @@
 @section('title', 'Gestión de Calendarios Escolares')
 
 @section('content_header')
-    <div class="content-header-modern">
+    <div class="content-header-modern hero-header-modern">
         <div class="header-content">
             <div class="header-title">
                 <div class="icon-wrapper">
@@ -28,12 +28,6 @@
                     <p class="title-subtitle">Administración de periodos académicos</p>
                 </div>
             </div>
-            @if (\App\Support\AnioEscolarSeleccionado::esActual())
-                <button type="button" id="btnNuevoAnioEscolar" class="btn-primary-modern">
-                    <i class="fas fa-plus me-1"></i>
-                    <span>Nuevo Calendario Escolar</span>
-                </button>
-            @endif
         </div>
     </div>
 @stop
@@ -160,7 +154,7 @@
                                         class="fw-semibold">{{ \Carbon\Carbon::parse($datos->cierre_anio_escolar)->format('d/m/Y') }}</span>
                                 </td>
                                 <td>
-                                    <span class="badge badgebg-info text-dark">
+                                    <span class="badge rounded-pill px-3 py-1" style="background-color: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; font-weight: 600;">
                                         {{ $datos->duracion_meses }} meses
                                     </span>
                                 </td>

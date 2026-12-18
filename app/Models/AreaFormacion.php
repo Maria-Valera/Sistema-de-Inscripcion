@@ -14,6 +14,7 @@ class AreaFormacion extends Model
         'nombre_area_formacion',
         'codigo_area',
         'siglas',
+        /** Número de bloques pedagógicos de 45 minutos por semana (ej. 4 = 2 sesiones de 90 min). */
         'bloques_semanales',
         'aula_id',
         'status',

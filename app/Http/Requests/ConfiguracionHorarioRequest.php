@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\AreaFormacion;
 use App\Models\Dia;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -24,6 +25,7 @@ class ConfiguracionHorarioRequest extends FormRequest
         return [
             'hora_inicio' => ['required', 'regex:/^\d{1,2}:\d{2}(:\d{2})?$/'],
             'numero_bloques' => ['required', 'integer', 'min:1', 'max:12'],
+            'bloque_fin_manana' => ['nullable', 'integer', 'min:1'],
             'duracion_bloque_min' => ['required', 'integer', 'min:1', 'max:300'],
             'minutos_entre_bloques' => ['nullable', 'integer', 'min:0', 'max:120'],
             'recesos' => ['nullable', 'array'],
@@ -34,6 +36,7 @@ class ConfiguracionHorarioRequest extends FormRequest
             'reservados.*.desde' => ['nullable', 'integer', 'min:1'],
             'reservados.*.hasta' => ['nullable', 'integer', 'min:1'],
             'reservados.*.bloque' => ['nullable', 'integer', 'min:1'],
+            'reservados.*.tipo' => ['nullable', 'in:orientacion,grupo_recreacion,acto_civico,general'],
         ];
     }
 
@@ -58,7 +61,52 @@ class ConfiguracionHorarioRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function ($validator) {
+            $bloqueFinManana = $this->input('bloque_fin_manana');
+            $numeroBloques = $this->input('numero_bloques');
+            if ($bloqueFinManana !== null && $bloqueFinManana !== '' && is_numeric($bloqueFinManana) && is_numeric($numeroBloques)) {
+                if ((int) $bloqueFinManana > (int) $numeroBloques) {
+                    $validator->errors()->add(
+                        'bloque_fin_manana',
+                        "El bloque de fin de mañana no puede ser mayor al número total de bloques ({$numeroBloques})."
+                    );
+                }
+            }
+
             $reservados = $this->input('reservados', []);
+            if (!is_array($reservados)) {
+                return;
+            }
+
+            $totalOrientacion = 0;
+            foreach ($reservados as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+                if (($item['tipo'] ?? 'general') !== 'orientacion') {
+                    continue;
+                }
+                $desde = isset($item['desde']) ? (int) $item['desde'] : (isset($item['bloque']) ? (int) $item['bloque'] : null);
+                $hasta = isset($item['hasta']) ? (int) $item['hasta'] : $desde;
+                if ($desde !== null && $hasta !== null && $hasta >= $desde) {
+                    $totalOrientacion += ($hasta - $desde + 1);
+                }
+            }
+
+            if ($totalOrientacion > 0) {
+                $orientacion = AreaFormacion::where('codigo_area', '13')
+                    ->orWhere('nombre_area_formacion', 'Orientación y Convivencia')
+                    ->first();
+
+                if ($orientacion && (int) $orientacion->bloques_semanales > 0) {
+                    $requeridos = (int) $orientacion->bloques_semanales;
+                    if ($totalOrientacion !== $requeridos) {
+                        $validator->errors()->add(
+                            'reservados',
+                            "Si marcas bloques como Orientación, debes seleccionar exactamente {$requeridos} bloque(s) de ese tipo (seleccionaste {$totalOrientacion})."
+                        );
+                    }
+                }
+            }
             if (!is_array($reservados)) {
                 return;
             }

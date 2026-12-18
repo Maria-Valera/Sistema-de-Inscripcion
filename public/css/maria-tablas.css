@@ -1,0 +1,53 @@
+/* Ajustes propios de vistas de Notas/Evaluación para que las tablas no colapsen ni corten columnas */
+.table-modern.table-ajustada {
+    width: 100% !important;
+    min-width: 0 !important;
+}
+
+.table-modern.table-ajustada > thead > tr > th,
+.table-modern.table-ajustada thead th {
+    white-space: normal !important;
+    padding: 0.65rem 0.6rem !important;
+    font-size: 0.78rem !important;
+    line-height: 1.25 !important;
+}
+
+.table-modern.table-ajustada > tbody > tr > td,
+.table-modern.table-ajustada tbody td {
+    white-space: normal !important;
+    padding: 0.65rem 0.6rem !important;
+    font-size: 0.84rem !important;
+    line-height: 1.3 !important;
+    overflow-wrap: break-word;
+}
+
+.table-modern.table-ajustada .celda-nowrap {
+    white-space: nowrap !important;
+}
+
+.table-modern.table-ajustada .action-buttons {
+    gap: 0.35rem;
+}
+
+.table-modern.table-ajustada .action-btn {
+    width: 32px;
+    height: 32px;
+    font-size: 0.82rem;
+}
+
+/* Alertas con texto fluido (evita que display:flex de modal-styles.css parta los <strong> en columnas) */
+.alert.alert-fluida {
+    align-items: flex-start !important;
+    gap: 0.75rem !important;
+}
+
+.alert.alert-fluida > i {
+    margin-top: 0.15rem;
+    flex-shrink: 0;
+}
+
+.alert.alert-fluida > .alert-cuerpo {
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.45;
+}

@@ -9,18 +9,21 @@
     $estadoActual = $valor('estado', $corte?->estado?->value ?? 'planificado');
     $error = fn ($campo) => $usarOld ? $errors->first($campo) : null;
     $peso = $corte ? rtrim(rtrim(number_format((float) $corte->peso_lapso, 2, '.', ''), '0'), '.') : $pesoPorDefecto;
+    $notaMin = $corte
+        ? ($corte->nota_minima_corte !== null ? rtrim(rtrim(number_format((float) $corte->nota_minima_corte, 2, '.', ''), '0'), '.') : '')
+        : 10;
 @endphp
 
 <input type="hidden" name="_modal" value="{{ $idModal }}">
 
 <div class="row">
-    <div class="col-md-3 form-group-modern">
+    <div class="col-md-2 form-group-modern">
         <label for="{{ $idModal }}_numero" class="form-label-modern">Número</label>
         <input type="number" class="form-control-modern" id="{{ $idModal }}_numero" name="numero" min="1"
             value="{{ $valor('numero', $corte?->numero ?? $numeroPorDefecto) }}" required>
         @if ($error('numero')) <small class="mensaje-error">{{ $error('numero') }}</small> @endif
     </div>
-    <div class="col-md-6 form-group-modern">
+    <div class="col-md-4 form-group-modern">
         <label for="{{ $idModal }}_nombre" class="form-label-modern">Nombre</label>
         <input type="text" class="form-control-modern" id="{{ $idModal }}_nombre" name="nombre" maxlength="50"
             value="{{ $valor('nombre', $corte?->nombre ?? ($numeroPorDefecto ? "Corte {$numeroPorDefecto}" : '')) }}" required>
@@ -31,6 +34,12 @@
         <input type="number" class="form-control-modern" id="{{ $idModal }}_peso_lapso" name="peso_lapso" min="0.01" step="0.01"
             value="{{ $valor('peso_lapso', $peso) }}" required>
         @if ($error('peso_lapso')) <small class="mensaje-error">{{ $error('peso_lapso') }}</small> @endif
+    </div>
+    <div class="col-md-3 form-group-modern">
+        <label for="{{ $idModal }}_nota_minima_corte" class="form-label-modern">Nota mín.</label>
+        <input type="number" class="form-control-modern" id="{{ $idModal }}_nota_minima_corte" name="nota_minima_corte" min="0" step="0.01"
+            value="{{ $valor('nota_minima_corte', $notaMin) }}">
+        @if ($error('nota_minima_corte')) <small class="mensaje-error">{{ $error('nota_minima_corte') }}</small> @endif
     </div>
 </div>
 
@@ -58,10 +67,16 @@
 <div class="form-group-modern">
     <label for="{{ $idModal }}_estado" class="form-label-modern">Estado</label>
     <select class="form-control-modern" id="{{ $idModal }}_estado" name="estado" required>
-        @foreach (\App\Enums\EstadoCorte::cases() as $estado)
-            <option value="{{ $estado->value }}" @selected($estadoActual === $estado->value)>{{ $estado->label() }}</option>
+        @foreach ([\App\Enums\EstadoCorte::Planificado, \App\Enums\EstadoCorte::Abierto] as $estado)
+            <option value="{{ $estado->value }}"
+                @selected($estadoActual === $estado->value)
+                @disabled($estado === \App\Enums\EstadoCorte::Abierto && $lapso->estado !== \App\Enums\EstadoLapso::Abierto)>
+                {{ $estado->label() }}
+            </option>
         @endforeach
     </select>
     @if ($error('estado')) <small class="mensaje-error">{{ $error('estado') }}</small> @endif
-    <small class="text-muted d-block mt-1">Abierto: los docentes pueden cargar notas de este corte. Cerrado: las notas quedan congeladas.</small>
+    <small class="text-muted d-block mt-1">
+        Solo se abre si el lapso está abierto. Para cerrar un corte y calcular sus notas usa el botón <strong>Cerrar corte</strong> en la tabla.
+    </small>
 </div>

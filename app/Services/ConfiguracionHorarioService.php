@@ -27,10 +27,15 @@ class ConfiguracionHorarioService
             $config = ConfiguracionHorario::create([
                 'hora_inicio' => '07:00:00',
                 'numero_bloques' => 8,
-                'duracion_bloque_min' => 90,
+                'bloque_fin_manana' => 8,
+                'duracion_bloque_min' => 45,
                 'minutos_entre_bloques' => 0,
             ]);
-            $config->setRelation('recesos', collect());
+            $receso = $config->recesos()->create([
+                'despues_de_bloque' => 2,
+                'duracion_min' => 10,
+            ]);
+            $config->setRelation('recesos', collect([$receso]));
         }
 
         return $config;
@@ -123,6 +128,13 @@ class ConfiguracionHorarioService
             throw new \InvalidArgumentException('El número de bloques debe ser mayor a 0.');
         }
 
+        $bloqueFinManana = (isset($datos['bloque_fin_manana']) && $datos['bloque_fin_manana'] !== '')
+            ? (int) $datos['bloque_fin_manana']
+            : null;
+        if ($bloqueFinManana !== null && ($bloqueFinManana < 1 || $bloqueFinManana > $numeroBloques)) {
+            throw new \InvalidArgumentException("El bloque de fin de mañana debe estar entre 1 y {$numeroBloques}.");
+        }
+
         $duracionBloqueMin = (int) ($datos['duracion_bloque_min'] ?? 0);
         if ($duracionBloqueMin <= 0) {
             throw new \InvalidArgumentException('La duración del bloque debe ser mayor a 0 minutos.');
@@ -178,6 +190,7 @@ class ConfiguracionHorarioService
             $dia = null;
             $desde = null;
             $hasta = null;
+            $tipo = BloqueReservado::TIPO_GENERAL;
 
             if (is_string($item) && str_contains($item, '_')) {
                 [$diaStr, $bloqueStr] = explode('_', $item, 2);
@@ -194,6 +207,14 @@ class ConfiguracionHorarioService
                 } elseif (isset($item['bloque'])) {
                     $desde = (int) $item['bloque'];
                     $hasta = $desde;
+                }
+                if (!empty($item['tipo']) && in_array($item['tipo'], [
+                    BloqueReservado::TIPO_ORIENTACION,
+                    BloqueReservado::TIPO_GRUPO_RECREACION,
+                    BloqueReservado::TIPO_ACTO_CIVICO,
+                    BloqueReservado::TIPO_GENERAL,
+                ], true)) {
+                    $tipo = $item['tipo'];
                 }
             }
 
@@ -218,7 +239,7 @@ class ConfiguracionHorarioService
                 if (isset($paresReservados["{$dia}_{$b}"])) {
                     throw new \InvalidArgumentException('El bloque reservado se cruza con uno existente.');
                 }
-                $paresReservados["{$dia}_{$b}"] = ['dia' => $dia, 'bloque' => $b];
+                $paresReservados["{$dia}_{$b}"] = ['dia' => $dia, 'bloque' => $b, 'tipo' => $tipo];
             }
         }
 
@@ -244,11 +265,12 @@ class ConfiguracionHorarioService
             }
         }
 
-        return DB::transaction(function () use ($anioEscolarId, $datos, $horaInicio, $numeroBloques, $duracionBloqueMin, $recesosData, $paresReservados) {
+        return DB::transaction(function () use ($anioEscolarId, $datos, $horaInicio, $numeroBloques, $bloqueFinManana, $duracionBloqueMin, $recesosData, $paresReservados) {
             $config = ConfiguracionHorario::first();
             $payload = [
                 'hora_inicio' => $horaInicio,
                 'numero_bloques' => $numeroBloques,
+                'bloque_fin_manana' => $bloqueFinManana,
                 'duracion_bloque_min' => $duracionBloqueMin,
                 'minutos_entre_bloques' => max(0, (int) ($datos['minutos_entre_bloques'] ?? 0)),
             ];
@@ -286,6 +308,7 @@ class ConfiguracionHorarioService
                         'anio_escolar_id' => $anioEscolarId,
                         'dia' => $par['dia'],
                         'bloque' => $par['bloque'],
+                        'tipo' => $par['tipo'] ?? BloqueReservado::TIPO_GENERAL,
                     ]);
                 }
             }
@@ -315,6 +338,7 @@ class ConfiguracionHorarioService
         $datos = [
             'hora_inicio' => $config->hora_inicio,
             'numero_bloques' => $config->numero_bloques,
+            'bloque_fin_manana' => $config->bloque_fin_manana,
             'duracion_bloque_min' => $config->duracion_bloque_min,
             'minutos_entre_bloques' => $config->minutos_entre_bloques,
             'recesos' => $config->recesos->map(fn($r) => [

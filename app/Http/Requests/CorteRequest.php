@@ -36,6 +36,7 @@ class CorteRequest extends FormRequest
             ],
             'nombre' => ['required', 'string', 'max:50'],
             'peso_lapso' => ['required', 'numeric', 'gt:0', "max:{$maxPuntos}"],
+            'nota_minima_corte' => ['nullable', 'numeric', 'min:0', 'lte:peso_lapso'],
             'fecha_inicio' => ['nullable', 'date', "after_or_equal:{$inicioLapso}", "before_or_equal:{$finLapso}"],
             'fecha_fin' => ['nullable', 'date', "after_or_equal:{$inicioLapso}", "before_or_equal:{$finLapso}"],
             'fecha_limite_carga' => ['required', 'date'],
@@ -55,10 +56,26 @@ class CorteRequest extends FormRequest
                 return;
             }
 
-                        // Con el lapso abierto ya no se agregan cortes: la nota del lapso se divide entre los que tiene.
+            // Regla TM1: un corte cerrado no se edita.
+            if ($corte && $corte->estado === EstadoCorte::Cerrado) {
+                $validator->errors()->add('estado', 'Este corte ya está cerrado y no se puede editar.');
+                return;
+            }
+
+            // Con el lapso abierto ya no se agregan cortes: la nota del lapso se divide entre los que tiene.
             if (! $corte && $lapso->estado !== EstadoLapso::Planificado) {
                 $validator->errors()->add('numero', 'El lapso ya está abierto: no se le pueden agregar cortes.');
                 return;
+            }
+
+            // Regla TM1: solo se abre un corte si su lapso está abierto.
+            if ($this->input('estado') === EstadoCorte::Abierto->value && $lapso->estado !== EstadoLapso::Abierto) {
+                $validator->errors()->add('estado', 'Solo se puede abrir un corte cuando su lapso está abierto.');
+            }
+
+            // Regla TM1: el cierre siempre pasa por el botón/servicio "Cerrar corte" para calcular corte_notas.
+            if ($this->input('estado') === EstadoCorte::Cerrado->value) {
+                $validator->errors()->add('estado', 'Para cerrar un corte usa el botón "Cerrar corte", así se calculan y congelan las notas.');
             }
 
             if ($validator->errors()->isNotEmpty()) {
@@ -73,8 +90,6 @@ class CorteRequest extends FormRequest
             if ($fin && $this->input('fecha_limite_carga') < $fin) {
                 $validator->errors()->add('fecha_limite_carga', 'La fecha límite de carga no puede ser anterior al fin del corte.');
             }
-
-
         });
     }
 
@@ -91,6 +106,9 @@ class CorteRequest extends FormRequest
             'peso_lapso.numeric' => 'Los puntos deben ser un número.',
             'peso_lapso.gt' => 'El corte debe valer más de 0 puntos.',
             'peso_lapso.max' => 'Un corte no puede valer más de :max puntos.',
+            'nota_minima_corte.numeric' => 'La nota mínima del corte debe ser un número.',
+            'nota_minima_corte.min' => 'La nota mínima del corte no puede ser negativa.',
+            'nota_minima_corte.lte' => 'La nota mínima del corte no puede superar los puntos que vale el corte.',
             'fecha_inicio.after_or_equal' => 'El corte no puede empezar antes que el lapso.',
             'fecha_inicio.before_or_equal' => 'El corte no puede empezar después de que termine el lapso.',
             'fecha_fin.after_or_equal' => 'El corte no puede terminar antes de que empiece el lapso.',

@@ -26,6 +26,7 @@ class InscripcionProsecucion extends Component
     public $secciones = [];
     public $gradoAnteriorId = null;
     public $gradoPromocionId = null;
+    public $pensumId = null;
     public $seccion_id = null;
     public $esPrimerGrado = false;
     public $gradosPermitidos = [];
@@ -616,6 +617,7 @@ class InscripcionProsecucion extends Component
                 'anio_escolar_id' => $anioActual->id,
                 'alumno_id' => $this->alumnoId,
                 'grado_id' => $this->gradoPromocionId,
+                'pensum_id' => $this->pensumId,
                 'seccion_id' => $this->seccion_id,
                 'status' => 'Activo',
                 'documentos' => $this->inscripcionAnterior->documentos ?? null,
@@ -633,6 +635,7 @@ class InscripcionProsecucion extends Component
                 'inscripcion_anterior_id' => $this->inscripcionAnterior->id,
                 'anio_escolar_id' => $anioActual->id,
                 'grado_id' => $this->gradoPromocionId,
+                'pensum_id' => $this->pensumId,
                 'seccion_id' => $this->seccion_id,
                 'promovido' => !$this->repite_grado,
                 'repite_grado' => $this->repite_grado,

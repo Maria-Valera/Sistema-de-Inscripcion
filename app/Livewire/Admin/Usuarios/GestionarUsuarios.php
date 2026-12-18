@@ -269,7 +269,11 @@ class GestionarUsuarios extends Component
         $this->passwordTemporalGenerada = $tempPass;
         $this->usuarioPasswordTemporal = $user->email;
 
-        session()->flash('success', "Se generó una nueva contraseña temporal y se envió a {$user->email}.");
+        if ($action->ultimoCorreoEnviado) {
+            session()->flash('success', "Se generó una nueva contraseña temporal y se envió a {$user->email}.");
+        } else {
+            session()->flash('warning', "Se generó una nueva contraseña temporal, pero no se pudo enviar el correo a {$user->email}. Entrégala manualmente.");
+        }
     }
 
 
@@ -360,6 +364,12 @@ class GestionarUsuarios extends Component
     {
         $this->verificarPermiso();
 
+        if (empty($this->rol_principal_crear) && !empty($this->roles_crear)) {
+            $this->rol_principal_crear = $this->roles_crear[0];
+        } elseif (!empty($this->roles_crear) && !in_array($this->rol_principal_crear, $this->roles_crear, true)) {
+            $this->rol_principal_crear = $this->roles_crear[0];
+        }
+
         $this->validate([
             'tipo_documento_id'   => 'required|exists:tipo_documentos,id',
             'numero_documento'    => 'required|string|max:9',
@@ -438,7 +448,13 @@ class GestionarUsuarios extends Component
                 return redirect()->route('representante.editar', ['id' => $representante->id]);
             }
 
-            session()->flash('success', "Usuario creado exitosamente con contraseña temporal para {$user->email}.");
+            $correoEnviado = $resultado['correo_enviado'] ?? true;
+
+            if ($correoEnviado === false) {
+                session()->flash('warning', "Usuario creado, pero no se pudo enviar el correo a {$user->email}. Entrega la contraseña temporal manualmente.");
+            } else {
+                session()->flash('success', "Usuario creado exitosamente con contraseña temporal para {$user->email}.");
+            }
             $this->cerrarModalCrear();
 
         } catch (\Illuminate\Validation\ValidationException $e) {
@@ -456,7 +472,7 @@ class GestionarUsuarios extends Component
     {
         $this->verificarPermiso();
 
-        $query = User::with(['roles.permissions', 'persona', 'permissions'])
+        $query = User::with(['roles:id,name', 'persona.tipoDocumento'])
             ->when($this->search, function ($q) {
                 $term = '%' . trim($this->search) . '%';
                 $q->where(function ($sub) use ($term) {
@@ -481,33 +497,11 @@ class GestionarUsuarios extends Component
         $roles = Cache::remember('roles_disponibles_all', 3600, fn () => Role::all());
         $rolesDisponibles = $roles->pluck('name');
 
-        // Mapeo en caché de módulos por rol para acelerar drásticamente el renderizado de la tabla
-        $modulosPorRolCache = Cache::remember('modulos_por_rol_map', 3600, function () {
-            $roles = Role::with('permissions')->get();
-            $modulosConfig = config('modulos', []);
-            $map = [];
-
-            foreach ($roles as $rol) {
-                $rolPerms = $rol->permissions->pluck('name')->flip();
-                $map[$rol->name] = [];
-                foreach ($modulosConfig as $clave => $cMod) {
-                    foreach ($cMod['permisos'] ?? [] as $p) {
-                        if (isset($rolPerms[$p])) {
-                            $map[$rol->name][] = $cMod['nombre'] ?? $clave;
-                            break;
-                        }
-                    }
-                }
-            }
-            return $map;
-        });
-
         return view('livewire.admin.usuarios.gestionar-usuarios', [
-            'usuarios'           => $usuarios,
-            'roles'              => $roles,
-            'rolesDisponibles'   => $rolesDisponibles,
-            'tipos_documentos'   => $this->tipos_documentos,
-            'modulosPorRolCache' => $modulosPorRolCache,
+            'usuarios'         => $usuarios,
+            'roles'            => $roles,
+            'rolesDisponibles' => $rolesDisponibles,
+            'tipos_documentos' => $this->tipos_documentos,
         ]);
     }
 }
