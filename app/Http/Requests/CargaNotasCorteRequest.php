@@ -28,15 +28,26 @@ class CargaNotasCorteRequest extends FormRequest
             return;
         }
 
+        $rellenarCero = $this->boolean('rellenar_vacios_cero');
         $filtradas = [];
+
         foreach ($notas as $fila) {
             if (! is_array($fila)) {
                 continue;
             }
             $val = $fila['nota'] ?? null;
-            if ($val === null || trim((string) $val) === '') {
-                continue;
+            $estaVacia = $val === null || trim((string) $val) === '';
+
+            if ($estaVacia) {
+                if (! $rellenarCero) {
+                    continue;
+                }
+                $fila['nota'] = 0;
+                if (empty(trim((string) ($fila['observacion'] ?? '')))) {
+                    $fila['observacion'] = 'Sin nota (0 automático)';
+                }
             }
+
             $filtradas[] = $fila;
         }
 
@@ -50,15 +61,17 @@ class CargaNotasCorteRequest extends FormRequest
         $anioId = $corte->lapso?->anio_escolar_id ?? AnioEscolarSeleccionado::id();
         $config = ConfiguracionEvaluacion::where('anio_escolar_id', $anioId)->first();
 
-        $min = (int) ($config?->nota_minima ?? 1);
+        $minConfig = (int) ($config?->nota_minima ?? 1);
+        $minNota = $this->boolean('rellenar_vacios_cero') ? 0 : $minConfig;
         $max = (int) ($config?->nota_maxima ?? 20);
 
         return [
+            'rellenar_vacios_cero' => ['nullable', 'boolean'],
             'clases_impartidas' => ['nullable', 'integer', 'min:1', 'max:300'],
             'notas' => ['required', 'array', 'min:1'],
             'notas.*.inscripcion_id' => ['required', 'integer', 'distinct', 'exists:inscripcions,id'],
-            'notas.*.nota' => ['required', 'integer', "min:{$min}", "max:{$max}"],
-            'notas.*.nota_art_112' => ['nullable', 'integer', "min:{$min}", "max:{$max}"],
+            'notas.*.nota' => ['required', 'integer', "min:{$minNota}", "max:{$max}"],
+            'notas.*.nota_art_112' => ['nullable', 'integer', "min:{$minConfig}", "max:{$max}"],
             'notas.*.inasistencias' => ['nullable', 'integer', 'min:0', 'max:255'],
             'notas.*.observacion' => ['nullable', 'string', 'max:500'],
             'notas.*.motivo' => ['nullable', 'string', 'max:500'],

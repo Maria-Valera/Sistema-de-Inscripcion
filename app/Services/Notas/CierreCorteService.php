@@ -2,6 +2,7 @@
 
 namespace App\Services\Notas;
 
+use App\Models\CargaAcademica;
 use App\Enums\EstadoCorte;
 use App\Enums\EstadoLapso;
 use App\Models\Corte;
@@ -62,6 +63,53 @@ class CierreCorteService
 
         return DB::transaction(function () use ($corte, $usuario): array {
             $ahora = now();
+            $anioId = (int) $corte->lapso->anio_escolar_id;
+
+            // Regla: no pueden quedar cortes con notas vacías -> toda celda vacía se registra como 0
+            $cargaService = new CargaNotasService();
+            $cargasActivas = CargaAcademica::with(['gradoSeccion', 'areaFormacion'])
+                ->where('activa', true)
+                ->whereHas('calendarioAcademico', fn ($q) => $q->where('anio_escolar_id', $anioId))
+                ->get();
+
+            $existentesMapa = CorteNota::where('corte_id', $corte->id)
+                ->get(['carga_academica_id', 'inscripcion_id'])
+                ->groupBy('carga_academica_id')
+                ->map(fn ($g) => $g->pluck('inscripcion_id')->flip());
+
+            $loteCeros = [];
+            foreach ($cargasActivas as $carga) {
+                if ($cargaService->esCargaCualitativa($carga)) {
+                    continue;
+                }
+                $yaCargados = $existentesMapa->get($carga->id) ?? collect();
+                $elegibles = $cargaService->estudiantesElegibles($carga, $anioId);
+
+                foreach ($elegibles as $insc) {
+                    if ($yaCargados->has($insc->id)) {
+                        continue;
+                    }
+                    $loteCeros[] = [
+                        'carga_academica_id' => $carga->id,
+                        'corte_id' => $corte->id,
+                        'lapso_id' => $corte->lapso_id,
+                        'inscripcion_id' => $insc->id,
+                        'nota_corte' => 0,
+                        'nota_art_112' => null,
+                        'inasistencias' => null,
+                        'observacion' => 'Sin nota al cerrar corte (0 automático)',
+                        'cargado_por_id' => $usuario->id,
+                        'cargado_at' => $ahora,
+                        'calculado_at' => $ahora,
+                        'created_at' => $ahora,
+                        'updated_at' => $ahora,
+                    ];
+                }
+            }
+
+            foreach (array_chunk($loteCeros, 500) as $bloque) {
+                CorteNota::insert($bloque);
+            }
 
             $cargasConNotas = CorteNota::where('corte_id', $corte->id)
                 ->distinct('carga_academica_id')

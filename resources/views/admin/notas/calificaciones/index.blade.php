@@ -92,11 +92,11 @@
                             </div>
                         @else
                             <div>
-                                <label for="filtro_corte" class="form-label-modern">Lapso y Corte (abiertos y cerrados)</label>
+                                <label for="filtro_corte" class="form-label-modern">Corte y Lapso (abiertos y cerrados)</label>
                                 <select id="filtro_corte" name="corte_id" class="form-control-modern w-100" onchange="this.form.submit()">
                                     @foreach ($cortes as $corte)
                                         <option value="{{ $corte->id }}" @selected($corteSeleccionado?->id === $corte->id)>
-                                            Lapso {{ $corte->lapso->numero }} · Corte {{ $corte->numero }} ({{ $corte->estado->label() }})
+                                            Corte {{ $corte->numero }} · Lapso {{ $corte->lapso->numero }} ({{ $corte->estado->label() }})
                                         </option>
                                     @endforeach
                                 </select>
@@ -106,21 +106,22 @@
                 </div>
             </div>
 
-            {{-- Indicador destacado de ubicación actual (Lapso y Corte) --}}
+            {{-- Indicador destacado de ubicación actual (Corte y Lapso) --}}
             @if ($lapsoSeleccionado)
                 <div class="alert alert-primary d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                     <div>
                         <i class="fas fa-calendar-check me-1"></i>
                         <strong>Ubicación actual:</strong>
-                        <span class="badge bg-primary ms-1">Lapso {{ $lapsoSeleccionado->numero }}</span>
                         @if (! $esCualitativa && $corteSeleccionado)
                             <span class="badge bg-info text-dark ms-1">Corte {{ $corteSeleccionado->numero }}</span>
-                            <span class="badge {{ $corteSeleccionado->estado === \App\Enums\EstadoCorte::Abierto ? 'bg-success' : 'bg-secondary' }} ms-1">
+                            <span class="badge bg-primary ms-1">Lapso {{ $lapsoSeleccionado->numero }}</span>
+                            <span class="badge {{ $corteSeleccionado->estado === \App\Enums\EstadoCorte::Abierto ? 'bg-success' : 'bg-warning text-dark' }} ms-1">
                                 {{ $corteSeleccionado->estado->label() }}
                             </span>
                         @else
+                            <span class="badge bg-primary ms-1">Lapso {{ $lapsoSeleccionado->numero }}</span>
                             <span class="badge bg-info text-dark ms-1">Escala cualitativa (A–E por lapso)</span>
-                            <span class="badge {{ $lapsoSeleccionado->estado === \App\Enums\EstadoLapso::Abierto ? 'bg-success' : 'bg-secondary' }} ms-1">
+                            <span class="badge {{ $lapsoSeleccionado->estado === \App\Enums\EstadoLapso::Abierto ? 'bg-success' : 'bg-warning text-dark' }} ms-1">
                                 {{ $lapsoSeleccionado->estado->label() }}
                             </span>
                         @endif
@@ -180,9 +181,10 @@
             @endif
 
             @if (! $puedeEditar)
-                <div class="alert alert-secondary">
-                    <i class="fas fa-lock me-1"></i>
-                    Modo solo lectura: solo puedes cargar notas cuando el año escolar está activo y el {{ $esCualitativa ? 'lapso' : 'corte' }} está abierto.
+                <div class="alert alert-warning alert-fluida">
+                    <i class="fas fa-exclamation-triangle me-1"></i>
+                    <strong>Carga bloqueada (solo lectura):</strong>
+                    solo puedes cargar o editar notas cuando el año escolar está activo y el {{ $esCualitativa ? 'lapso' : 'corte' }} está abierto.
                 </div>
             @endif
 
@@ -208,10 +210,10 @@
                             <div class="header-icon"><i class="fas fa-list-ol"></i></div>
                             <div>
                                 <h3 class="mb-0">
-                                    {{ $esCualitativa ? 'Planilla cualitativa · ' . $lapsoSeleccionado->nombre : 'Planilla de notas · ' . $corteSeleccionado->lapso->nombre . ' / ' . $corteSeleccionado->nombre }}
+                                    {{ $esCualitativa ? 'Planilla cualitativa · ' . $lapsoSeleccionado->nombre : 'Planilla de notas · ' . $corteSeleccionado->nombre . ' · ' . $corteSeleccionado->lapso->nombre }}
                                 </h3>
                                 <p class="mb-0 text-muted">
-                                    {{ $esCualitativa ? 'Calificación por letra (no entra al promedio numérico)' : "Enteros del {$notaMin} al {$notaMax} · Aprueba con {$notaAprobatoria}" }}
+                                    {{ $esCualitativa ? 'Calificación por letra (no entra al promedio numérico)' : "Enteros del {$notaMin} al {$notaMax} · Aprueba con {$notaAprobatoria} · Celdas vacías se guardan como 0" }}
                                 </p>
                             </div>
                         </div>
@@ -231,6 +233,9 @@
                         @else
                             <form action="{{ $formAction }}" method="POST" id="formNotasLote" novalidate>
                                 @csrf
+                                @if (! $esCualitativa)
+                                    <input type="hidden" name="rellenar_vacios_cero" value="1">
+                                @endif
 
                                 {{-- Total de clases impartidas por el docente en el Lapso (para % Ina. del boletín) --}}
                                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 p-3 mb-3 rounded"
@@ -320,11 +325,11 @@
                                                             <input type="number"
                                                                 class="form-control form-control-sm input-nota"
                                                                 name="notas[{{ $idx }}][nota]"
-                                                                min="{{ $notaMin }}"
+                                                                min="0"
                                                                 max="{{ $notaMax }}"
                                                                 step="1"
                                                                 value="{{ $notaMostrada }}"
-                                                                placeholder="—"
+                                                                placeholder="0"
                                                                 @disabled(! $puedeEditar || ! auth()->user()->can('calificaciones.gestionar'))>
                                                             <small class="mensaje-error"></small>
                                                         @endif
@@ -404,6 +409,7 @@
                 @foreach ($estudiantes as $inscripcion)
                     @php
                         $persona = $inscripcion->alumno?->persona;
+                        $cedula = $persona?->numero_documento ?? '—';
                         $nombreCompleto = trim(($persona?->primer_apellido ?? '') . ' ' . ($persona?->segundo_apellido ?? '') . ', ' . ($persona?->primer_nombre ?? '') . ' ' . ($persona?->segundo_nombre ?? ''));
                         $registro = $notasActuales->get($inscripcion->id);
                     @endphp
@@ -487,6 +493,7 @@
             const notaMin = {{ $notaMin }};
             const notaMax = {{ $notaMax }};
             const notaAprob = {{ $notaAprobatoria }};
+            const maxIna = {{ $config ? $config->porcentajeMaxInasistencias() : 70 }};
 
             const buscador = document.getElementById('buscarEstudiante');
             if (buscador) {
@@ -515,9 +522,10 @@
                 }
 
                 const val = parseInt(raw, 10);
-                if (val < notaMin || val > notaMax) {
+                const minPermitido = input.classList.contains('input-nota') ? 0 : notaMin;
+                if (val < minPermitido || val > notaMax) {
                     input.classList.add('campo-invalido');
-                    if (aviso) aviso.textContent = `Debe estar entre ${notaMin} y ${notaMax}.`;
+                    if (aviso) aviso.textContent = `Debe estar entre ${minPermitido} y ${notaMax}.`;
                     return false;
                 }
 
@@ -532,7 +540,7 @@
                     if (raw === '') { sin++; return; }
                     if (/^\d+$/.test(raw)) {
                         const val = parseInt(raw, 10);
-                        if (val >= notaMin && val <= notaMax) {
+                        if (val >= 0 && val <= notaMax) {
                             if (val >= notaAprob) aprob++; else reprob++;
                         }
                     }
@@ -601,11 +609,20 @@
                     const otros = parseInt(inp.dataset.otrosCortes || '0', 10) || 0;
                     const totalLapso = actual + otros;
 
+                    preview.classList.remove('text-danger', 'fw-bold');
+                    preview.classList.add('text-muted');
                     if (totalLapso <= 0) {
                         preview.textContent = '';
                     } else if (!isNaN(clases) && clases > 0) {
                         const pct = Math.min(100, Math.round((totalLapso * 10000) / clases) / 100);
-                        preview.textContent = `Ina. lapso: ${pct.toFixed(2).replace(/\.00$/, '')}% (${totalLapso}/${clases})`;
+                        const txt = `Ina. lapso: ${pct.toFixed(2).replace(/\.00$/, '')}% (${totalLapso}/${clases})`;
+                        if (maxIna > 0 && pct >= maxIna) {
+                            preview.textContent = `${txt} · Aplazado`;
+                            preview.classList.remove('text-muted');
+                            preview.classList.add('text-danger', 'fw-bold');
+                        } else {
+                            preview.textContent = txt;
+                        }
                     } else {
                         preview.textContent = `Total lapso: ${totalLapso}`;
                     }

@@ -131,7 +131,15 @@ class ReparacionService
                     (int) $config->nota_maxima
                 );
 
-                if ($df < $notaAprobatoria) {
+                $maxIna = $config->porcentajeMaxInasistencias();
+                $reprobadaPorIna = $maxIna > 0 && $grupo->contains(
+                    fn (NotaLapso $n) => ! (bool) $n->aprobada
+                        && $n->porcentaje_inasistencias !== null
+                        && (float) $n->porcentaje_inasistencias >= $maxIna
+                );
+
+                if ($df < $notaAprobatoria || $reprobadaPorIna) {
+                    $maxTxt = rtrim(rtrim(number_format($maxIna, 2, '.', ''), '0'), '.');
                     $rep = Reparacion::firstOrCreate(
                         [
                             'inscripcion_id' => $primero->inscripcion_id,
@@ -142,6 +150,9 @@ class ReparacionService
                             'nota_definitiva_previa' => $df,
                             'es_cualitativa' => false,
                             'estado' => Reparacion::ESTADO_CONVOCADO,
+                            'observacion' => $reprobadaPorIna
+                                ? "Convocado por superar el {$maxTxt}% de inasistencias"
+                                : null,
                             'registrado_por_id' => $usuario->id,
                             'registrado_at' => now(),
                         ]

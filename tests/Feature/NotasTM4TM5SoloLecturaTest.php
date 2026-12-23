@@ -616,4 +616,71 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
             ])
             ->assertForbidden();
     }
+
+        public function test_porcentaje_max_inasistencias_aplaza_estudiante_aunque_tenga_nota_aprobatoria(): void
+    {
+        $this->config->update(['porcentaje_max_inasistencias' => 70.00]);
+
+        $lapso = Lapso::create([
+            'anio_escolar_id' => $this->anioActivo->id,
+            'calendario_academico_id' => $this->calendario->id,
+            'numero' => 1,
+            'nombre' => 'Lapso 1',
+            'fecha_inicio' => '2026-09-15',
+            'fecha_fin' => '2026-12-15',
+            'fecha_limite_carga' => '2026-12-20 23:59:59',
+            'estado' => EstadoLapso::Abierto,
+        ]);
+        $corte = Corte::create([
+            'lapso_id' => $lapso->id,
+            'numero' => 1,
+            'nombre' => 'Corte 1',
+            'peso_lapso' => 20,
+            'nota_minima_corte' => 10,
+            'fecha_limite_carga' => '2026-10-20 23:59:59',
+            'estado' => EstadoCorte::Cerrado,
+        ]);
+
+        CargaLapso::create([
+            'carga_academica_id' => $this->carga->id,
+            'lapso_id' => $lapso->id,
+            'clases_impartidas' => 10,
+            'estado' => EstadoCarga::EnCarga,
+        ]);
+
+        // Est 0: 16 pts pero 7/10 inasistencias (70%) -> Aplazado por inasistencias
+        CorteNota::create([
+            'carga_academica_id' => $this->carga->id,
+            'corte_id' => $corte->id,
+            'lapso_id' => $lapso->id,
+            'inscripcion_id' => $this->inscripciones[0]->id,
+            'nota_corte' => 16,
+            'inasistencias' => 7,
+            'cargado_por_id' => $this->admin->id,
+            'cargado_at' => now(),
+        ]);
+
+        // Est 1: 16 pts y 2/10 inasistencias (20%) -> Aprobado
+        CorteNota::create([
+            'carga_academica_id' => $this->carga->id,
+            'corte_id' => $corte->id,
+            'lapso_id' => $lapso->id,
+            'inscripcion_id' => $this->inscripciones[1]->id,
+            'nota_corte' => 16,
+            'inasistencias' => 2,
+            'cargado_por_id' => $this->admin->id,
+            'cargado_at' => now(),
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.cierre_lapso.cerrar', $lapso))
+            ->assertSessionHas('success');
+
+        $nl0 = NotaLapso::where('lapso_id', $lapso->id)->where('inscripcion_id', $this->inscripciones[0]->id)->first();
+        $nl1 = NotaLapso::where('lapso_id', $lapso->id)->where('inscripcion_id', $this->inscripciones[1]->id)->first();
+
+        $this->assertFalse((bool) $nl0->aprobada);
+        $this->assertStringContainsString('70% de inasistencias', (string) $nl0->observacion_cualitativa);
+        $this->assertTrue((bool) $nl1->aprobada);
+    }
 }

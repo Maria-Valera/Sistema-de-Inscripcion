@@ -39,6 +39,7 @@ class ConfiguracionEvaluacion extends Model
         'nota_aprobatoria',
         'regla_redondeo',
         'porcentaje_alerta_reprobados',
+        'porcentaje_max_inasistencias',
         'max_lapsos',
         'momentos_quedada',
         'mes_momento_1',
@@ -51,6 +52,7 @@ class ConfiguracionEvaluacion extends Model
     protected $casts = [
         'regla_redondeo' => ReglaRedondeo::class,
         'porcentaje_alerta_reprobados' => 'decimal:2',
+        'porcentaje_max_inasistencias' => 'decimal:2',
         'mes_momento_1' => 'integer',
         'mes_momento_2' => 'integer',
         'mes_momento_3' => 'integer',
@@ -74,5 +76,10 @@ class ConfiguracionEvaluacion extends Model
         $nombre = self::MESES[$mes] ?? "Mes {$mes}";
 
         return $abreviado ? mb_substr($nombre, 0, 3) : $nombre;
+    }
+
+        public function porcentajeMaxInasistencias(): float
+    {
+        return (float) ($this->porcentaje_max_inasistencias ?? 70.00);
     }
 }

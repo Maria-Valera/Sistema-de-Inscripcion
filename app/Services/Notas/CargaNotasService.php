@@ -161,7 +161,8 @@ class CargaNotasService
         array $items,
         User $usuario,
         ?string $ip,
-        ?int $clasesImpartidas = null
+        ?int $clasesImpartidas = null,
+        bool $permitirCero = false
     ): array {
         $corte->loadMissing('lapso.anioEscolar');
         $carga->loadMissing('calendarioAcademico');
@@ -178,11 +179,12 @@ class CargaNotasService
 
         $config = ConfiguracionEvaluacion::where('anio_escolar_id', $corte->lapso->anio_escolar_id)->first();
         $notaMin = (int) ($config?->nota_minima ?? 1);
+        $notaMinEfectiva = $permitirCero ? 0 : $notaMin;
         $notaMax = (int) ($config?->nota_maxima ?? 20);
 
         $elegiblesIds = $this->estudiantesElegibles($carga, $corte->lapso->anio_escolar_id)->pluck('id')->flip();
 
-        return DB::transaction(function () use ($carga, $corte, $items, $usuario, $ip, $notaMin, $notaMax, $elegiblesIds, $clasesImpartidas): array {
+        return DB::transaction(function () use ($carga, $corte, $items, $usuario, $ip, $notaMin, $notaMinEfectiva, $notaMax, $elegiblesIds, $clasesImpartidas): array {
             $cargaLapso = $this->marcarCargaEnCarga($carga->id, $corte->lapso_id, $clasesImpartidas);
             $clasesEfectivas = $cargaLapso->clases_impartidas;
 
@@ -198,8 +200,8 @@ class CargaNotasService
                 }
 
                 $notaNueva = (int) $item['nota'];
-                if ($notaNueva < $notaMin || $notaNueva > $notaMax) {
-                    throw new DomainException("Las notas de corte deben ser enteros entre {$notaMin} y {$notaMax}.");
+                if ($notaNueva < $notaMinEfectiva || $notaNueva > $notaMax) {
+                    throw new DomainException("Las notas de corte deben ser enteros entre {$notaMinEfectiva} y {$notaMax}.");
                 }
 
                 $art112Raw = $item['nota_art_112'] ?? null;

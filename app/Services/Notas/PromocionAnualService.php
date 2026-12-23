@@ -228,10 +228,17 @@ class PromocionAnualService
                 (int) $config->nota_maxima
             );
 
+            $maxIna = $config->porcentajeMaxInasistencias();
+            $reprobadaPorIna = $maxIna > 0 && $grupo->contains(
+                fn (NotaLapso $n) => ! (bool) $n->aprobada
+                    && $n->porcentaje_inasistencias !== null
+                    && (float) $n->porcentaje_inasistencias >= $maxIna
+            );
+
             $rep = $repPorArea->get($areaIdInt);
             $notaFinalEfectiva = $df;
 
-            if ($df >= $notaAprobatoria) {
+            if ($df >= $notaAprobatoria && ! $reprobadaPorIna) {
                 $areasAprobadas++;
             } elseif ($rep && $rep->estado === Reparacion::ESTADO_APROBADA && $rep->nota_reparacion !== null) {
                 $notaFinalEfectiva = (int) $rep->nota_reparacion;
@@ -247,16 +254,19 @@ class PromocionAnualService
                     'motivo' => $rep->etiquetaEstado(),
                 ];
             } else {
-                // Reprobó en lapsos y aún no concluye su reparación (convocado o sin registrar)
+                // Reprobó por nota o por superar el % máximo de inasistencias
                 $tieneReparacionPendiente = true;
                 $areasReprobadasFinal++;
+                $maxTxt = rtrim(rtrim(number_format($maxIna, 2, '.', ''), '0'), '.');
                 $detalleReprobadas[] = [
                     'area_id' => $areaIdInt,
                     'area' => $nombreArea,
                     'tipo' => 'numerica',
                     'nota_previa' => $df,
                     'reparacion' => 'Pendiente',
-                    'motivo' => 'Requiere evaluación de reparación',
+                    'motivo' => $reprobadaPorIna
+                        ? "Aplazado por superar el {$maxTxt}% de inasistencias · Requiere reparación"
+                        : 'Requiere evaluación de reparación',
                 ];
             }
 

@@ -92,7 +92,7 @@
                                 <th style="text-align: center">Límite de carga</th>
                                 <th style="text-align: center">Cortes</th>
                                 <th style="text-align: center">Estado</th>
-                                <th style="text-align: center; width: 160px">Acciones</th>
+                                <th style="text-align: center; width: 230px">Acciones</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -127,6 +127,35 @@
                                             @endcan
                                             @can('lapsos.gestionar')
                                                 @if (\App\Support\AnioEscolarSeleccionado::esActual() && $lapso->estado !== \App\Enums\EstadoLapso::Cerrado)
+                                                    @if ($lapso->estado === \App\Enums\EstadoLapso::Planificado)
+                                                        @if ($lapso->cortes_count > 0)
+                                                            <form action="{{ route('admin.lapsos.abrir', $lapso) }}" method="POST" class="d-inline">
+                                                                @csrf
+                                                                <button type="submit" class="action-btn"
+                                                                    style="background: #dcfce7; color: #15803d;"
+                                                                    title="Aperturar {{ $lapso->nombre }} y abrir su 1er corte">
+                                                                    <i class="fas fa-lock-open"></i>
+                                                                </button>
+                                                            </form>
+                                                        @else
+                                                            <span class="d-inline-block" tabindex="0" data-bs-toggle="tooltip"
+                                                                title="Crea primero los cortes para poder aperturar este lapso">
+                                                                <button type="button" class="action-btn" disabled
+                                                                    style="opacity: 0.45; pointer-events: none;">
+                                                                    <i class="fas fa-lock-open"></i>
+                                                                </button>
+                                                            </span>
+                                                        @endif
+                                                    @endif
+                                                    @if ($lapso->estado === \App\Enums\EstadoLapso::Abierto)
+                                                        <button type="button" class="action-btn"
+                                                            style="background: #dbeafe; color: #1d4ed8;"
+                                                            data-bs-toggle="modal"
+                                                            data-bs-target="#extenderLapso{{ $lapso->id }}"
+                                                            title="Extender fechas del lapso">
+                                                            <i class="fas fa-calendar-plus"></i>
+                                                        </button>
+                                                    @endif
                                                     <button class="action-btn btn-edit" data-bs-toggle="modal"
                                                         data-bs-target="#editarLapso{{ $lapso->id }}" title="Editar">
                                                         <i class="fas fa-pen"></i>
@@ -165,6 +194,9 @@
                 @foreach ($lapsos as $lapso)
                     @include('admin.lapsos.modales.editModal')
                     @include('admin.lapsos.modales.deleteModal')
+                    @if ($lapso->estado === \App\Enums\EstadoLapso::Abierto)
+                        @include('admin.lapsos.modales.extenderModal')
+                    @endif
                 @endforeach
             @endcan
         </div>

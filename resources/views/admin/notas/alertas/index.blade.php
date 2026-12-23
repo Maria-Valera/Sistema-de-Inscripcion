@@ -66,9 +66,9 @@
                 </div>
                 <div class="d-flex gap-2 flex-wrap">
                     <select id="filtroTipoAlerta" class="form-select form-select-sm" style="width: 220px;">
-                        <option value="">Todos los tipos</option>
-                        <option value="seccion_corte">Sección / Corte (grupal)</option>
+                        <option value="seccion_corte" selected>Sección / Corte (grupal)</option>
                         <option value="estudiante_cortes">Estudiante (&ge; 2 cortes)</option>
+                        <option value="">Todos los tipos</option>
                     </select>
                     <input type="search" id="buscarAlerta" class="form-control form-control-sm" style="min-width: 240px;"
                         placeholder="Buscar por estudiante, docente, área, sección...">
@@ -236,6 +236,7 @@
 
             buscador?.addEventListener('input', aplicarFiltros);
             filtroTipo?.addEventListener('change', aplicarFiltros);
+            aplicarFiltros();
 
             document.querySelectorAll('.btn-ver-alerta').forEach((btn) => {
                 btn.addEventListener('click', () => {

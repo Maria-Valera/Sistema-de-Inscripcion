@@ -33,6 +33,10 @@ class ConfiguracionEvaluacionRequest extends FormRequest
                 'porcentaje_alerta_reprobados',
                 $actual?->porcentaje_alerta_reprobados ?? 30
             ),
+            'porcentaje_max_inasistencias' => $this->input(
+                'porcentaje_max_inasistencias',
+                $actual?->porcentaje_max_inasistencias ?? 70
+            ),
             'mes_momento_1' => $this->input('mes_momento_1', $actual?->mes_momento_1 ?? 11),
             'mes_momento_2' => $this->input('mes_momento_2', $actual?->mes_momento_2 ?? 1),
             'mes_momento_3' => $this->input('mes_momento_3', $actual?->mes_momento_3 ?? 2),
@@ -55,6 +59,7 @@ class ConfiguracionEvaluacionRequest extends FormRequest
             'nota_aprobatoria' => ['required', 'integer', 'gt:nota_minima', 'lt:nota_maxima'],
             'regla_redondeo' => ['required', Rule::enum(ReglaRedondeo::class)],
             'porcentaje_alerta_reprobados' => ['required', 'numeric', 'min:0', 'max:100'],
+            'porcentaje_max_inasistencias' => ['required', 'numeric', 'min:0', 'max:100'],
             'max_lapsos' => ['required', 'integer', 'min:1', 'max:6'],
             'momentos_quedada' => ['required', 'integer', 'min:1', 'max:6'],
             'mes_momento_1' => ['required', 'integer', 'min:1', 'max:12'],
@@ -78,6 +83,9 @@ class ConfiguracionEvaluacionRequest extends FormRequest
             'porcentaje_alerta_reprobados.numeric' => 'El porcentaje de alerta debe ser un número.',
             'porcentaje_alerta_reprobados.min' => 'El porcentaje de alerta no puede ser menor a 0%.',
             'porcentaje_alerta_reprobados.max' => 'El porcentaje de alerta no puede superar el 100%.',
+            'porcentaje_max_inasistencias.numeric' => 'El porcentaje máximo de inasistencias debe ser un número.',
+            'porcentaje_max_inasistencias.min' => 'El porcentaje máximo de inasistencias no puede ser menor a 0%.',
+            'porcentaje_max_inasistencias.max' => 'El porcentaje máximo de inasistencias no puede superar el 100%.',
             'max_lapsos.min' => 'El año debe permitir al menos 1 lapso.',
             'max_lapsos.max' => 'No se pueden permitir más de 6 lapsos.',
             'max_areas_pendientes.max' => 'No pueden ser más de 5 áreas pendientes.',

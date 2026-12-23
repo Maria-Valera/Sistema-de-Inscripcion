@@ -187,7 +187,8 @@ class CalificacionController extends Controller
                 $datos['notas'],
                 auth()->user(),
                 $request->ip(),
-                $clases
+                $clases,
+                $request->boolean('rellenar_vacios_cero')
             );
 
             return redirect()

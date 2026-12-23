@@ -269,7 +269,23 @@ class CierreLapsoService
                         (int) $config->nota_maxima
                     );
 
-                    $aprobada = $notaDefinitiva >= (int) $config->nota_aprobatoria;
+                    $maxIna = $config->porcentajeMaxInasistencias();
+                    $porcIna = $calificacion->porcentaje_inasistencias !== null
+                        ? (float) $calificacion->porcentaje_inasistencias
+                        : 0.0;
+                    $aplazadoPorIna = $maxIna > 0 && $porcIna >= $maxIna;
+
+                    $aprobada = $aplazadoPorIna
+                        ? false
+                        : ($notaDefinitiva >= (int) $config->nota_aprobatoria);
+
+                    $obsOficial = $calificacion->observacion;
+                    if ($aplazadoPorIna) {
+                        $maxTxt = rtrim(rtrim(number_format($maxIna, 2, '.', ''), '0'), '.');
+                        $notaIna = "Aplazado por superar el {$maxTxt}% de inasistencias (" . number_format($porcIna, 1) . '%)';
+                        $obsOficial = $obsOficial ? "{$obsOficial} · {$notaIna}" : $notaIna;
+                    }
+
                     $existente = $notasActualesMapa->get($clave);
                     $notaAnterior = $existente?->nota_lapso;
 
@@ -286,7 +302,7 @@ class CierreLapsoService
                             'nota_lapso' => $notaLapsoValor,
                             'nota_definitiva' => $notaDefinitiva,
                             'aprobada' => $aprobada,
-                            'observacion_cualitativa' => $calificacion->observacion,
+                            'observacion_cualitativa' => $obsOficial,
                             'origen' => OrigenNotaLapso::Docente,
                             'estado' => EstadoNotaLapso::Definitiva,
                             'cargado_por_id' => $usuario->id,

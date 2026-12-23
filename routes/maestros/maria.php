@@ -67,6 +67,8 @@ Route::get('lapsos', [LapsoController::class, 'index'])
 Route::middleware(['permission:lapsos.gestionar'])->group(function () {
     Route::post('lapsos', [LapsoController::class, 'store'])->name('lapsos.store');
     Route::put('lapsos/{lapso}', [LapsoController::class, 'update'])->name('lapsos.update');
+    Route::post('lapsos/{lapso}/abrir', [LapsoController::class, 'abrir'])->name('lapsos.abrir');
+    Route::post('lapsos/{lapso}/extender', [LapsoController::class, 'extender'])->name('lapsos.extender');
     Route::delete('lapsos/{lapso}', [LapsoController::class, 'destroy'])->name('lapsos.destroy');
 });
 
