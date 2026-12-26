@@ -188,6 +188,7 @@ Route::prefix('reportes_notas')->name('reportes_notas.')->group(function () {
 // ===== Reparaciones y Listado Oficial de Reparación y Áreas Pendientes =====
 Route::middleware(['permission:reparaciones.ver'])->prefix('reparaciones')->name('reparaciones.')->group(function () {
     Route::get('/', [ReparacionController::class, 'index'])->name('index');
+    Route::get('listado', [ReparacionController::class, 'listado'])->name('listado');
     Route::get('listado-pdf', [ReparacionController::class, 'listadoPdf'])->name('listado_pdf');
 });
 

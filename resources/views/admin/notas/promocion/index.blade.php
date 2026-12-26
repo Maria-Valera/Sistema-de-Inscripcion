@@ -52,6 +52,7 @@
 @section('content')
     <div class="main-container">
         @include('partials.alerta-modo-consulta')
+        @include('partials.alerta-cierre-en-proceso')
         @include('admin.lapsos._mensajes')
 
         @if (! $anio || $secciones->isEmpty())
@@ -85,13 +86,10 @@
                                     Procesar {{ $seccionSeleccionada->grado?->nombre_grado }} {{ $seccionSeleccionada->nombre }}
                                 </button>
                             </form>
-                            <form method="POST" action="{{ route('admin.promocion_anual.procesar_todo') }}"
-                                onsubmit="return confirm('¿Ejecutar la promoción automática para TODAS las secciones con notas cerradas del año escolar?');">
-                                @csrf
-                                <button type="submit" class="btn btn-success fw-bold px-3" style="border-radius: 10px;">
-                                    <i class="fas fa-bolt me-1"></i> Procesar todo el año (Automático)
-                                </button>
-                            </form>
+                            <button type="button" class="btn btn-success fw-bold px-3" style="border-radius: 10px;"
+                                data-bs-toggle="modal" data-bs-target="#modalConfirmarProcesarTodo">
+                                <i class="fas fa-bolt me-1"></i> Procesar todo el año (Automático)
+                            </button>
                         </div>
                     @endif
                 </div>
@@ -125,8 +123,8 @@
                                 <button type="submit" name="seccion_id" value="{{ $seccionSeleccionada?->id }}" class="btn btn-outline-success fw-bold">
                                     <i class="fas fa-user-check me-1"></i> Pasar esta sección
                                 </button>
-                                <button type="submit" name="seccion_id" value="" class="btn btn-success fw-bold"
-                                    onclick="return confirm('¿Inscribir automáticamente a todos los promovidos dictaminados de TODAS las secciones en el año escolar destino?');">
+                                <button type="button" class="btn btn-success fw-bold" id="btnAbrirModalPasarTodo"
+                                    data-bs-toggle="modal" data-bs-target="#modalConfirmarPasarTodo">
                                     <i class="fas fa-users me-1"></i> Pasar todo el año (Automático)
                                 </button>
                             </form>
@@ -159,7 +157,7 @@
                 </div>
             </div>
 
-            {{-- Tabla de resultados --}}
+                        {{-- Tabla de resultados (sin columna Año Destino; por defecto muestra solo pendientes / reparación / reprobados) --}}
             <div class="card-modern">
                 <div class="card-header-modern d-flex align-items-center justify-content-between flex-wrap gap-3">
                     <div class="header-left d-flex align-items-center gap-3">
@@ -168,10 +166,25 @@
                             <h3 class="mb-0">
                                 Estatus de Promoción · {{ $seccionSeleccionada?->grado?->nombre_grado }} {{ $seccionSeleccionada?->nombre }}
                             </h3>
-                            <p class="mb-0 text-muted">{{ $kpis['total'] }} estudiante(s) procesado(s)</p>
+                            <p class="mb-0 text-muted">
+                                Mostrando {{ $promocionesVisibles->count() }} de {{ $kpis['total'] }} estudiante(s) procesado(s)
+                                @if ($filtroEstatus === 'pendientes')
+                                    · Los estudiantes ya promovidos se ocultan por defecto
+                                @endif
+                            </p>
                         </div>
                     </div>
-                    <input type="search" id="buscarProm" class="form-control form-control-sm" style="max-width: 260px;" placeholder="Buscar estudiante o estatus...">
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        <form method="GET" action="{{ route('admin.promocion_anual.index') }}" class="d-inline">
+                            <input type="hidden" name="seccion_id" value="{{ $seccionSeleccionada?->id }}">
+                            <select name="filtro_estatus" class="form-select form-select-sm" style="width: 235px;" onchange="this.form.submit()">
+                                <option value="pendientes" @selected($filtroEstatus === 'pendientes')>Pendientes / Reparación / Reprobados</option>
+                                <option value="promovidos" @selected($filtroEstatus === 'promovidos')>Solo Promovidos</option>
+                                <option value="todos" @selected($filtroEstatus === 'todos')>Todos los estudiantes</option>
+                            </select>
+                        </form>
+                        <input type="search" id="buscarProm" class="form-control form-control-sm" style="max-width: 220px;" placeholder="Buscar estudiante o estatus...">
+                    </div>
                 </div>
 
                 <div class="card-body-modern">
@@ -184,12 +197,11 @@
                                     <th style="text-align: center">Numéricas (A / R)</th>
                                     <th style="text-align: center">Cualit. (A / R)</th>
                                     <th style="text-align: center">Estatus Final</th>
-                                    <th style="text-align: center">Año Destino</th>
                                     <th style="text-align: center; width: 120px">Detalle</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @forelse ($promociones as $prom)
+                                @forelse ($promocionesVisibles as $prom)
                                     @php
                                         $p = $prom->inscripcion?->alumno?->persona;
                                         $nom = trim(($p?->primer_apellido ?? '') . ' ' . ($p?->primer_nombre ?? ''));
@@ -205,11 +217,6 @@
                                             'promovido', 'promovido_materia_pendiente' => 'dest-sube',
                                             'reprobado' => 'dest-repite',
                                             default => 'dest-pend',
-                                        };
-                                        $icoDest = match ($prom->estatus) {
-                                            'promovido', 'promovido_materia_pendiente' => 'fa-arrow-right',
-                                            'reprobado' => 'fa-undo-alt',
-                                            default => 'fa-clock',
                                         };
                                     @endphp
                                     <tr class="fila-prom" data-texto="{{ strtolower($ced . ' ' . $nom . ' ' . $prom->etiquetaEstatus() . ' ' . $destinoLbl) }}">
@@ -227,18 +234,6 @@
                                             <span class="text-danger fw-bold">{{ $prom->areas_cualitativas_reprobadas }}</span>
                                         </td>
                                         <td style="text-align: center"><span class="badge-prom {{ $cls }}">{{ $prom->etiquetaEstatus() }}</span></td>
-                                        <td style="text-align: center">
-                                            <span class="destino-pill {{ $clsDest }}">
-                                                <i class="fas {{ $icoDest }}"></i> {{ $destinoLbl }}
-                                            </span>
-                                            @if ($prom->inscripcion_destino_id && $prom->anioDestino)
-                                                <small class="d-block text-success mt-1 fw-semibold">
-                                                    <i class="fas fa-check-circle"></i>
-                                                    En {{ $prom->anioDestino->inicio_anio_escolar->format('Y') }}-{{ $prom->anioDestino->cierre_anio_escolar->format('Y') }}
-                                                    ({{ $prom->seccionDestino?->grado?->nombre_grado }} {{ $prom->seccionDestino?->nombre }})
-                                                </small>
-                                            @endif
-                                        </td>
                                         <td class="celda-nowrap" style="text-align: center">
                                             <button type="button" class="btn btn-sm btn-outline-primary btn-det-prom"
                                                 data-bs-toggle="modal" data-bs-target="#modalDetalleProm"
@@ -258,11 +253,16 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="7">
+                                        <td colspan="6">
                                             <div class="empty-state">
                                                 <div class="empty-icon"><i class="fas fa-graduation-cap"></i></div>
-                                                <h4>Promoción aún no procesada para esta sección</h4>
-                                                <p>Haz clic en "Procesar Promoción" para calcular automáticamente el estatus final de todos los estudiantes.</p>
+                                                @if ($promociones->isNotEmpty() && $filtroEstatus === 'pendientes')
+                                                    <h4>Todos los estudiantes de esta sección están promovidos</h4>
+                                                    <p>No hay estudiantes pendientes ni en reparación. Cambia el filtro a "Solo Promovidos" o "Todos" si deseas consultarlos.</p>
+                                                @else
+                                                    <h4>Promoción aún no procesada para esta sección</h4>
+                                                    <p>Haz clic en "Procesar" para calcular automáticamente el estatus final de todos los estudiantes.</p>
+                                                @endif
                                             </div>
                                         </td>
                                     </tr>
@@ -314,6 +314,71 @@
             </div>
         </div>
     </div>
+
+        @if ($puedeProcesar ?? false)
+        {{-- Modal de confirmación: Procesar todo el año (Automático) --}}
+        <div class="modal fade" id="modalConfirmarProcesarTodo" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content modal-modern">
+                    <div class="modal-header-create">
+                        <div class="modal-icon-create"><i class="fas fa-bolt"></i></div>
+                        <h5 class="modal-title-create">Confirmar Promoción Automática</h5>
+                        <button type="button" class="btn-close-modal" data-bs-dismiss="modal" aria-label="Cerrar">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <form method="POST" action="{{ route('admin.promocion_anual.procesar_todo') }}">
+                        @csrf
+                        <div class="modal-body-create">
+                            <p class="mb-2">¿Deseas ejecutar la <strong>promoción anual automática</strong> para todas las secciones con notas cerradas del año escolar?</p>
+                            <small class="text-muted">Se evaluarán todas las definitivas numéricas, cualitativas, reparaciones y materias pendientes en lote.</small>
+                        </div>
+                        <div class="modal-footer-create">
+                            <div class="footer-buttons">
+                                <button type="button" class="btn-modal-cancel" data-bs-dismiss="modal">Cancelar</button>
+                                <button type="submit" class="btn-modal-create"><i class="fas fa-bolt me-1"></i> Sí, procesar todo</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    @can('promocion_anual.gestionar')
+        @if ($aniosDestino->isNotEmpty())
+            {{-- Modal de confirmación: Pasar todo el año al siguiente año escolar --}}
+            <div class="modal fade" id="modalConfirmarPasarTodo" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content modal-modern">
+                        <div class="modal-header-create">
+                            <div class="modal-icon-create"><i class="fas fa-forward"></i></div>
+                            <h5 class="modal-title-create">Confirmar Paso al Nuevo Año Escolar</h5>
+                            <button type="button" class="btn-close-modal" data-bs-dismiss="modal" aria-label="Cerrar">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <form method="POST" action="{{ route('admin.promocion_anual.promover_siguiente_anio') }}">
+                            @csrf
+                            <input type="hidden" name="anio_destino_id" id="modalPasarAnioDestId" value="{{ $aniosDestino->first()?->id }}">
+                            <input type="hidden" name="seccion_id" value="">
+                            <div class="modal-body-create">
+                                <p class="mb-2">¿Confirmas inscribir automáticamente a todos los estudiantes dictaminados de <strong>todas las secciones</strong> en el año escolar <strong id="modalPasarAnioDestTxt">—</strong>?</p>
+                                <small class="text-muted">Los registros, inscripciones y notas del año anterior se conservarán 100% intactos como historial académico.</small>
+                            </div>
+                            <div class="modal-footer-create">
+                                <div class="footer-buttons">
+                                    <button type="button" class="btn-modal-cancel" data-bs-dismiss="modal">Cancelar</button>
+                                    <button type="submit" class="btn-modal-create"><i class="fas fa-users me-1"></i> Sí, inscribir todos</button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        @endif
+    @endcan
+
 @stop
 
 @section('js')
@@ -373,6 +438,14 @@
                         trayWrap.classList.add('d-none');
                     }
                 });
+            });
+                        document.getElementById('btnAbrirModalPasarTodo')?.addEventListener('click', () => {
+                const sel = document.getElementById('anio_dest_sel');
+                if (!sel) return;
+                const hid = document.getElementById('modalPasarAnioDestId');
+                const txt = document.getElementById('modalPasarAnioDestTxt');
+                if (hid) hid.value = sel.value;
+                if (txt) txt.textContent = sel.options[sel.selectedIndex]?.text?.trim() || 'destino';
             });
         });
     </script>

@@ -60,10 +60,8 @@ class NotaMateriaPendienteController extends Controller
                 ->values()
             : collect();
 
-        // Filtro por tanda (Año y Sección + Área de Formación) para evitar cuello de botella con cientos de estudiantes
-        $seccionId = $request->has('seccion_id')
-            ? ($request->query('seccion_id') ? (int) $request->query('seccion_id') : null)
-            : $secciones->first()?->id;
+        // Por defecto muestra todas las secciones y todas las áreas; el usuario puede acotar por tanda cuando lo necesite
+        $seccionId = $request->query('seccion_id') ? (int) $request->query('seccion_id') : null;
         $areaId = $request->query('area_id') ? (int) $request->query('area_id') : null;
 
         $inscripciones = $anio

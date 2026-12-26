@@ -32,6 +32,54 @@ class ReparacionService
         private readonly PromocionAnualService $promocionService
     ) {}
 
+        /**
+     * Valida si el módulo de Reparaciones está habilitado:
+     * exige año escolar activo y el último lapso del año (3er lapso por defecto) en estado Cerrado.
+     *
+     * @return array{habilitado: bool, motivo: ?string, ultimo_lapso: int, tercer_lapso_cerrado: bool}
+     */
+    public function estadoHabilitacion(AnioEscolar $anio): array
+    {
+        $config = ConfiguracionEvaluacion::where('anio_escolar_id', $anio->id)->first();
+        $ultimoNumero = (int) ($config?->max_lapsos ?? 3);
+
+        $esActivo = in_array($anio->status, ['Activo', 'Extendido'], true);
+
+        $ultimoLapso = Lapso::where('anio_escolar_id', $anio->id)
+            ->where('numero', $ultimoNumero)
+            ->first();
+
+        $tercerCerrado = $ultimoLapso !== null && $ultimoLapso->estado === EstadoLapso::Cerrado;
+        $hayLapsosAbiertos = Lapso::where('anio_escolar_id', $anio->id)
+            ->where('estado', EstadoLapso::Abierto->value)
+            ->exists();
+
+        if (! $esActivo) {
+            return [
+                'habilitado' => false,
+                'motivo' => 'El año escolar seleccionado no está activo (modo solo consulta).',
+                'ultimo_lapso' => $ultimoNumero,
+                'tercer_lapso_cerrado' => $tercerCerrado,
+            ];
+        }
+
+        if (! $tercerCerrado || $hayLapsosAbiertos) {
+            return [
+                'habilitado' => false,
+                'motivo' => "El módulo de Reparaciones se habilita únicamente después de cerrar el {$ultimoNumero}° lapso del año escolar activo.",
+                'ultimo_lapso' => $ultimoNumero,
+                'tercer_lapso_cerrado' => false,
+            ];
+        }
+
+        return [
+            'habilitado' => true,
+            'motivo' => null,
+            'ultimo_lapso' => $ultimoNumero,
+            'tercer_lapso_cerrado' => true,
+        ];
+    }
+
     /**
      * Detecta y convoca automáticamente a todos los estudiantes de una sección
      * que cerraron el año con áreas reprobadas (numéricas < nota_aprobatoria o cualitativas E).
@@ -40,6 +88,10 @@ class ReparacionService
      */
     public function convocarDesdeSeccion(AnioEscolar $anio, Seccion $seccion, User $usuario): array
     {
+                $hab = $this->estadoHabilitacion($anio);
+        if (! $hab['habilitado']) {
+            throw new DomainException($hab['motivo']);
+        }
         $config = ConfiguracionEvaluacion::where('anio_escolar_id', $anio->id)->first()
             ?? new ConfiguracionEvaluacion([
                 'nota_minima' => 1,
@@ -205,6 +257,11 @@ class ReparacionService
     ): Reparacion {
         $inscripcion->loadMissing(['anioEscolar', 'seccion']);
         $anio = $inscripcion->anioEscolar;
+
+                $hab = $this->estadoHabilitacion($anio);
+        if (! $hab['habilitado']) {
+            throw new DomainException($hab['motivo']);
+        }
 
         $config = ConfiguracionEvaluacion::where('anio_escolar_id', $anio->id)->first();
         $notaAprobatoria = (int) ($config?->nota_aprobatoria ?? 10);

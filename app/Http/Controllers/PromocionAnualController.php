@@ -78,12 +78,25 @@ class PromocionAnualController extends Controller
             'reprobados' => $promociones->where('estatus', PromocionAnual::ESTATUS_REPROBADO)->count(),
         ];
 
+        // Por defecto se ocultan los estudiantes ya promovidos y se muestran solo pendientes / en reparación / reprobados
+        $filtroEstatus = in_array($request->query('filtro_estatus'), ['pendientes', 'promovidos', 'todos'], true)
+            ? (string) $request->query('filtro_estatus')
+            : 'pendientes';
+
+        $promocionesVisibles = match ($filtroEstatus) {
+            'promovidos' => $promociones->where('estatus', PromocionAnual::ESTATUS_PROMOVIDO)->values(),
+            'todos' => $promociones,
+            default => $promociones->where('estatus', '!=', PromocionAnual::ESTATUS_PROMOVIDO)->values(),
+        };
+
         return view('admin.notas.promocion.index', compact(
             'anio',
             'config',
             'secciones',
             'seccionSeleccionada',
             'promociones',
+            'promocionesVisibles',
+            'filtroEstatus',
             'trayectorias',
             'aniosDestino',
             'kpis'

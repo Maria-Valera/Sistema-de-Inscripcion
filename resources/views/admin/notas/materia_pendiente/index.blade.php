@@ -53,6 +53,7 @@
 @section('content')
     <div class="main-container">
         @include('partials.alerta-modo-consulta')
+                @include('partials.alerta-cierre-en-proceso')
         @include('admin.lapsos._mensajes')
 
         {{-- Alerta especial cuando el estudiante aprueba (promovida + *) o reprueba definitivamente (repite el año) --}}
@@ -213,14 +214,29 @@
                                         @endif
                                     </td>
                                     <td style="text-align: center">
-                                        @can('materia_pendiente.gestionar')
-                                            @if (\App\Support\AnioEscolarSeleccionado::esActual())
-                                                <button class="action-btn btn-edit" data-bs-toggle="modal"
-                                                    data-bs-target="#editarPendiente{{ $idx }}" title="Cargar / editar momentos">
-                                                    <i class="fas fa-pen"></i>
+                                        @php
+                                            $esCerradaMp = in_array($fila['estado'], [
+                                                \App\Models\NotaMateriaPendiente::ESTADO_APROBADA,
+                                                \App\Models\NotaMateriaPendiente::ESTADO_REPROBADA,
+                                            ], true);
+                                        @endphp
+                                        <div class="action-buttons">
+                                            @if ($esCerradaMp)
+                                                <button type="button" class="action-btn btn-view" data-bs-toggle="modal"
+                                                    data-bs-target="#verPendiente{{ $idx }}" title="Ver detalles (solo consulta)">
+                                                    <i class="fas fa-eye"></i>
                                                 </button>
+                                            @else
+                                                @can('materia_pendiente.gestionar')
+                                                    @if (\App\Support\AnioEscolarSeleccionado::esActual())
+                                                        <button type="button" class="action-btn btn-edit" data-bs-toggle="modal"
+                                                            data-bs-target="#editarPendiente{{ $idx }}" title="Cargar / editar momentos">
+                                                            <i class="fas fa-pen"></i>
+                                                        </button>
+                                                    @endif
+                                                @endcan
                                             @endif
-                                        @endcan
+                                        </div>
                                     </td>
                                 </tr>
                             @empty
@@ -239,11 +255,25 @@
                 </div>
             </div>
 
+            @foreach ($filas as $idx => $fila)
+                @php
+                    $esCerradaMp = in_array($fila['estado'], [
+                        \App\Models\NotaMateriaPendiente::ESTADO_APROBADA,
+                        \App\Models\NotaMateriaPendiente::ESTADO_REPROBADA,
+                    ], true);
+                @endphp
+                @if ($esCerradaMp)
+                    @include('admin.notas.materia_pendiente.modales.verModal', ['idx' => $idx, 'fila' => $fila])
+                @endif
+            @endforeach
+
             @can('materia_pendiente.gestionar')
                 @if ($anio && \App\Support\AnioEscolarSeleccionado::esActual())
                     @include('admin.notas.materia_pendiente.modales.cargarModal', ['modalId' => 'cargarMateriaPendiente', 'fila' => null])
                     @foreach ($filas as $idx => $fila)
-                        @include('admin.notas.materia_pendiente.modales.cargarModal', ['modalId' => 'editarPendiente' . $idx, 'fila' => $fila])
+                        @if (! in_array($fila['estado'], [\App\Models\NotaMateriaPendiente::ESTADO_APROBADA, \App\Models\NotaMateriaPendiente::ESTADO_REPROBADA], true))
+                            @include('admin.notas.materia_pendiente.modales.cargarModal', ['modalId' => 'editarPendiente' . $idx, 'fila' => $fila])
+                        @endif
                     @endforeach
                 @endif
             @endcan
