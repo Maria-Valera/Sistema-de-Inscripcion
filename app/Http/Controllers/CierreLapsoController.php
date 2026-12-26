@@ -12,16 +12,18 @@ use App\Models\CargaLapso;
 use App\Models\ConfiguracionEvaluacion;
 use App\Models\Lapso;
 use App\Models\NotaLapso;
+use App\Models\ProcesoCierreLapso;
 use App\Services\Notas\CierreLapsoService;
 use App\Services\Notas\PromedioEstudianteService;
 use App\Services\Notas\SincronizacionCronogramaService;
 use App\Support\AnioEscolarSeleccionado;
 use DomainException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-// TM4. Cierre de lapso por tanda (Año y Sección + Grupos Estables), notas oficiales y promedios para boletín.
+// TM4. Cierre completo de lapso en el servidor (segundo plano), notas oficiales y promedios.
 class CierreLapsoController extends Controller
 {
     public function index(
@@ -60,9 +62,8 @@ class CierreLapsoController extends Controller
             ->get()
             ->keyBy('carga_academica_id');
 
-        // Construir las tandas ordenadas estrictamente por Año (1er Año -> 5to Año) y Sección (A, B, ...) + Grupos Estables
+        // Filtro de consulta por Año y Sección (solo visualización, el cierre siempre es completo)
         $tandas = collect();
-
         $porSeccion = $todasLasCargas
             ->filter(fn (CargaAcademica $c) => $c->tipo !== TipoAsignacionNota::GrupoEstable && $c->gradoSeccion !== null)
             ->groupBy('grado_seccion_id');
@@ -104,13 +105,9 @@ class CierreLapsoController extends Controller
             ]);
         }
 
-        // Seleccionar tanda pedida o la primera tanda pendiente en orden (1er Año A -> 1er Año B -> ...)
         $tandaParam = $request->query('tanda');
-        $tandaActual = $tandas->firstWhere('clave', $tandaParam)
-            ?? $tandas->first(fn ($t) => ! $t['completa'])
-            ?? $tandas->first();
+        $tandaActual = $tandas->firstWhere('clave', $tandaParam) ?? $tandas->first();
 
-        // Filtrar cargas, notas oficiales y promedios a la tanda seleccionada para evitar cuellos de botella
         $cargas = match ($tandaActual['tipo'] ?? null) {
             'seccion' => $todasLasCargas->where('grado_seccion_id', $tandaActual['grado_seccion_id'])->values(),
             'grupos' => $cargasGrupos->values(),
@@ -122,9 +119,24 @@ class CierreLapsoController extends Controller
         $cortesCerrados = $lapso->cortes->isNotEmpty()
             && $lapso->cortes->every(fn ($c) => $c->estado === EstadoCorte::Cerrado);
 
+        // Validación en 2 pasos: Paso 1 es la fecha límite de carga; Paso 2 (cierre) se habilita después
+        $ahoraVe = now('America/Caracas')->format('Y-m-d H:i:s');
+        $paso1Finalizado = ! $lapso->fecha_limite_carga
+            || $ahoraVe > $lapso->fecha_limite_carga->format('Y-m-d H:i:s');
+
+        $procesoActual = ProcesoCierreLapso::with('iniciadoPor')
+            ->where('lapso_id', $lapso->id)
+            ->latest('id')
+            ->first();
+
+        $hayCierreEnProceso = ProcesoCierreLapso::hayCierreEnProceso();
+        $docentesPendientesCierre = $procesoActual?->docentes_pendientes_json ?? [];
+
         $puedeCerrarLapso = $config !== null
             && $lapso->estado === EstadoLapso::Abierto
             && $cortesCerrados
+            && $paso1Finalizado
+            && ! $hayCierreEnProceso
             && AnioEscolarSeleccionado::esActual();
 
         $notasOficiales = NotaLapso::with([
@@ -159,6 +171,10 @@ class CierreLapsoController extends Controller
             'cargas',
             'cargaLapsos',
             'cortesCerrados',
+            'paso1Finalizado',
+            'procesoActual',
+            'hayCierreEnProceso',
+            'docentesPendientesCierre',
             'puedeCerrarLapso',
             'notasOficiales',
             'promedios',
@@ -167,59 +183,97 @@ class CierreLapsoController extends Controller
         ));
     }
 
-    public function cerrarTanda(
-        CerrarLapsoRequest $request,
-        Lapso $lapso,
-        CierreLapsoService $service
-    ): RedirectResponse {
-        $clave = (string) $request->input('tanda', '');
-        $soloGrupos = $clave === 'grupos';
-        $gradoSeccionId = str_starts_with($clave, 'gs_') ? (int) substr($clave, 3) : null;
-
-        if (! $soloGrupos && ! $gradoSeccionId) {
-            return redirect()
-                ->route('admin.cierre_lapso.index', $lapso)
-                ->with('error', 'Debes seleccionar una tanda válida (Año y Sección o Grupos Estables).');
-        }
-
-        try {
-            $resumen = $service->cerrarTanda($lapso, $gradoSeccionId, $soloGrupos, auth()->user(), $request->ip());
-
-            $extra = $resumen['lapso_cerrado']
-                ? " Todas las tandas del año quedaron cerradas: Lapso {$lapso->numero} pasó automáticamente a Cerrado."
-                : ' Continúa con la siguiente sección en orden.';
-
-            return redirect()
-                ->route('admin.cierre_lapso.index', ['lapso' => $lapso->id, 'tanda' => $clave])
-                ->with(
-                    'success',
-                    "Tanda procesada correctamente en Lapso {$lapso->numero}. Cargas cerradas: {$resumen['cargas_cerradas']}, calificaciones: {$resumen['calificaciones']}, notas oficiales congeladas: {$resumen['notas_oficiales']}.{$extra}"
-                );
-        } catch (DomainException $e) {
-            return redirect()
-                ->route('admin.cierre_lapso.index', ['lapso' => $lapso->id, 'tanda' => $clave])
-                ->with('error', $e->getMessage());
-        }
-    }
-
+    /**
+     * Inicia el cierre completo del lapso en el servidor (en segundo plano, independiente de la sesión).
+     */
     public function cerrar(
         CerrarLapsoRequest $request,
         Lapso $lapso,
         CierreLapsoService $service
     ): RedirectResponse {
         try {
-            $resumen = $service->cerrarLapso($lapso, auth()->user(), $request->ip());
+            $proceso = $service->iniciarProcesoCierre($lapso, auth()->user(), $request->ip());
+
+            if (app()->runningUnitTests()) {
+                $resultado = $service->ejecutarProcesoCierre($proceso);
+                if ($resultado->estado === ProcesoCierreLapso::ESTADO_FALLIDO) {
+                    return redirect()
+                        ->route('admin.cierre_lapso.index', $lapso)
+                        ->with('error', $resultado->error_detalle ?: 'No se pudo completar el cierre del lapso.');
+                }
+
+                return redirect()
+                    ->route('admin.cierre_lapso.index', $lapso)
+                    ->with(
+                        'success',
+                        "Lapso {$lapso->numero} ({$lapso->nombre}) cerrado oficialmente. Cargas cerradas: {$resultado->cargas_procesadas}, calificaciones: {$resultado->total_calificaciones}, notas oficiales congeladas: {$resultado->total_notas_oficiales}."
+                    );
+            }
+
+            // Lanzar proceso independiente en el servidor para que siga aunque se cierre sesión o navegador
+            $this->lanzarProcesoEnSegundoPlano($proceso->id);
 
             return redirect()
                 ->route('admin.cierre_lapso.index', $lapso)
                 ->with(
                     'success',
-                    "Lapso {$lapso->numero} ({$lapso->nombre}) cerrado oficialmente. Cargas cerradas: {$resumen['cargas_cerradas']}, calificaciones: {$resumen['calificaciones']}, notas oficiales congeladas: {$resumen['notas_oficiales']}."
+                    "Cierre completo de {$lapso->nombre} iniciado en el servidor. Puedes cerrar sesión o cambiar de pestaña y el proceso continuará ejecutándose hasta finalizar."
                 );
         } catch (DomainException $e) {
             return redirect()
                 ->route('admin.cierre_lapso.index', $lapso)
                 ->with('error', $e->getMessage());
+        }
+    }
+
+    /** Devuelve en tiempo real el progreso del cierre en el servidor (JSON para la barra de progreso). */
+    public function estadoProceso(Lapso $lapso): JsonResponse
+    {
+        $proceso = ProcesoCierreLapso::where('lapso_id', $lapso->id)->latest('id')->first();
+
+        if (! $proceso) {
+            return response()->json([
+                'existe' => false,
+                'estado' => null,
+                'porcentaje' => 0,
+            ]);
+        }
+
+        $faltanTandas = max(0, (int) $proceso->total_tandas - (int) $proceso->tandas_procesadas);
+
+        return response()->json([
+            'existe' => true,
+            'id' => $proceso->id,
+            'estado' => $proceso->estado,
+            'activo' => $proceso->estaActivo(),
+            'porcentaje' => (float) $proceso->porcentaje,
+            'tandas_procesadas' => (int) $proceso->tandas_procesadas,
+            'total_tandas' => (int) $proceso->total_tandas,
+            'faltan_tandas' => $faltanTandas,
+            'cargas_procesadas' => (int) $proceso->cargas_procesadas,
+            'total_cargas' => (int) $proceso->total_cargas,
+            'total_notas_oficiales' => (int) $proceso->total_notas_oficiales,
+            'mensaje_actual' => $proceso->mensaje_actual,
+            'docentes_pendientes_count' => count($proceso->docentes_pendientes_json ?? []),
+            'error_detalle' => $proceso->error_detalle,
+        ]);
+    }
+
+    /** Ejecuta `php artisan notas:ejecutar-cierre {id}` desacoplado del proceso web HTTP. */
+    private function lanzarProcesoEnSegundoPlano(int $procesoId): void
+    {
+        $php = PHP_BINARY;
+        $artisan = base_path('artisan');
+
+        if (PHP_OS_FAMILY === 'Windows') {
+            $cmd = 'start /B "" "' . $php . '" "' . $artisan . '" notas:ejecutar-cierre ' . $procesoId . ' > NUL 2>&1';
+            $handle = @popen($cmd, 'r');
+            if (is_resource($handle)) {
+                pclose($handle);
+            }
+        } else {
+            $cmd = escapeshellarg($php) . ' ' . escapeshellarg($artisan) . ' notas:ejecutar-cierre ' . $procesoId . ' > /dev/null 2>&1 &';
+            exec($cmd);
         }
     }
 }

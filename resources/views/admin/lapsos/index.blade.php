@@ -50,6 +50,7 @@
 @section('content')
     <div class="main-container">
         @include('partials.alerta-modo-consulta')
+        @include('partials.alerta-cierre-en-proceso')
         @include('admin.lapsos._mensajes')
 
         @if ($anio && ! $config)

@@ -15,8 +15,9 @@
                 <ul class="text-muted small mb-0 ps-3">
                     <li>Se calculará la <strong>nota del lapso</strong> (promedio de cortes redondeado con la regla <strong>{{ $config?->regla_redondeo?->label() }}</strong>).</li>
                     <li>Se calculará la <strong>nota definitiva acumulada</strong> y condición de aprobación (&ge; {{ $config?->nota_aprobatoria ?? 10 }}).</li>
-                    <li>Las notas oficiales se copiarán y <strong>congelarán en <code>nota_lapsos</code></strong> para el boletín.</li>
-                    <li>El lapso pasará a estado <strong>Cerrado</strong> y no podrá editarse directamente.</li>
+                    <li>Las notas oficiales se copiarán y <strong>congelarán en <code>nota_lapsos</code></strong> para el boletín (en todos los años y secciones).</li>
+                    <li>El proceso correrá <strong>en segundo plano en el servidor</strong> (puedes cerrar sesión y continuará ejecutándose) y activará temporalmente el <strong>modo solo consulta</strong> para todos los usuarios.</li>
+                    <li>Cualquier celda vacía quedará con <strong>0</strong> y los docentes sin cargar aparecerán en la <strong>lista de alerta</strong>.</li>
                 </ul>
             </div>
             <div class="modal-footer-delete">

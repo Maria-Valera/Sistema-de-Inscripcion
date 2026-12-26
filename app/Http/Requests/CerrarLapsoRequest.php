@@ -6,6 +6,7 @@ use App\Enums\EstadoCorte;
 use App\Enums\EstadoLapso;
 use App\Models\ConfiguracionEvaluacion;
 use App\Models\Lapso;
+use App\Models\ProcesoCierreLapso;
 use App\Support\AnioEscolarSeleccionado;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -19,9 +20,7 @@ class CerrarLapsoRequest extends FormRequest
 
     public function rules(): array
     {
-        return [
-            'tanda' => ['nullable', 'string', 'max:40'],
-        ];
+        return [];
     }
 
     public function withValidator(Validator $validator): void
@@ -29,6 +28,11 @@ class CerrarLapsoRequest extends FormRequest
         $validator->after(function (Validator $validator) {
             /** @var Lapso $lapso */
             $lapso = $this->route('lapso');
+
+            if (ProcesoCierreLapso::hayCierreEnProceso()) {
+                $validator->errors()->add('lapso', 'Ya existe un cierre de lapso en ejecución en el servidor. Espera a que finalice.');
+                return;
+            }
 
             $anioId = AnioEscolarSeleccionado::id();
             if ($anioId && (int) $lapso->anio_escolar_id !== $anioId) {
@@ -43,6 +47,18 @@ class CerrarLapsoRequest extends FormRequest
 
             if (! ConfiguracionEvaluacion::where('anio_escolar_id', $lapso->anio_escolar_id)->exists()) {
                 $validator->errors()->add('lapso', 'El año escolar no tiene configuración de evaluación.');
+                return;
+            }
+
+            // Validación en 2 pasos: Paso 1 es la ventana de carga de notas; Paso 2 (cierre) se habilita después de fecha_limite_carga
+            $ahoraVe = now('America/Caracas')->format('Y-m-d H:i:s');
+            if ($lapso->fecha_limite_carga && $ahoraVe <= $lapso->fecha_limite_carga->format('Y-m-d H:i:s')) {
+                $validator->errors()->add(
+                    'lapso',
+                    'Paso 1 en curso (carga de notas): aún está vigente el plazo de carga hasta el '
+                    . $lapso->fecha_limite_carga->format('d/m/Y H:i')
+                    . '. El cierre del lapso se habilita al concluir esa fecha.'
+                );
                 return;
             }
 

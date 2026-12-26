@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ProcesoCierreLapso;
 use App\Enums\EstadoCorte;
 use App\Enums\EstadoLapso;
 use App\Http\Requests\CargaNotasCorteRequest;
@@ -140,6 +141,8 @@ class CalificacionController extends Controller
                     && $corteSeleccionado->lapso->estado === EstadoLapso::Abierto
                     && AnioEscolarSeleccionado::esActual();
             }
+        }        if (ProcesoCierreLapso::hayCierreEnProceso()) {
+            $puedeEditar = false;
         }
 
         $estadoPlanilla = ($cargaSeleccionada && $lapsoSeleccionado)
