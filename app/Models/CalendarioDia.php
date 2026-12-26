@@ -12,6 +12,7 @@ class CalendarioDia extends Model
 {
     protected $fillable = [
         'calendario_id',
+        'evento_anual_id',
         'texto_extraido',
         'programacion',
         'fecha',

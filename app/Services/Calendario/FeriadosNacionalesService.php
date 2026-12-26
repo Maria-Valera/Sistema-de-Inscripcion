@@ -18,45 +18,7 @@ class FeriadosNacionalesService
      */
     public function poblarFeriadosPorDefecto(CalendarioAcademico $calendario): int
     {
-        $calendario->loadMissing('anioEscolar');
-        $anio = $calendario->anioEscolar;
-
-        if (! $anio || ! $anio->inicio_anio_escolar || ! $anio->cierre_anio_escolar) {
-            return 0;
-        }
-
-        $feriados = $this->feriadosEntre($anio->inicio_anio_escolar, $anio->cierre_anio_escolar);
-        $existentes = CalendarioDia::where('calendario_id', $calendario->id)
-            ->get(['fecha', 'texto_extraido'])
-            ->mapWithKeys(fn (CalendarioDia $dia) => [
-                $dia->fecha->toDateString() . '|' . $dia->texto_extraido => true,
-            ]);
-
-        $creados = 0;
-
-        foreach ($feriados as $fecha => $nombre) {
-            $clave = $fecha . '|' . $nombre;
-
-            if ($existentes->has($clave)) {
-                continue;
-            }
-
-            CalendarioDia::create([
-                'calendario_id' => $calendario->id,
-                'fecha' => $fecha,
-                'texto_extraido' => $nombre,
-                'categoria' => CategoriaDia::NoLaborable,
-                'es_efemeride' => false,
-                'aplica_personal' => true,
-                'aplica_estudiantes' => true,
-                'color' => CalendarioDia::determinarColor(true, true, true, false, null),
-            ]);
-
-            $existentes->put($clave, true);
-            $creados++;
-        }
-
-        return $creados;
+        return (new EventoAnualService())->sincronizarCalendario($calendario);
     }
 
     /**

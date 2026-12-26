@@ -3,6 +3,7 @@
 // Maestros de María Valera. Solo María edita este archivo.
 // Se carga dentro del grupo admin de routes/web.php: prefijo /admin, nombre admin.*,
 // auth, verified y forzar.cambio.password.
+
 use App\Http\Middleware\BloquearDuranteCierreLapso;
 use App\Http\Controllers\PromocionAnualController;
 use App\Http\Controllers\ReparacionController;
@@ -19,6 +20,7 @@ use App\Http\Controllers\NotaMateriaPendienteController;
 use App\Http\Controllers\ReporteNotasController;
 use App\Http\Controllers\TituloSerialController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\EventoAnualController;
 use App\Http\Controllers\ControlDocentesController;
 use App\Http\Controllers\ReporteAplazadosController;
 use App\Http\Controllers\ReporteInstitucionalController;
@@ -27,9 +29,15 @@ use App\Http\Controllers\ReporteInstitucionalController;
 // Sin verificar.anio.escolar: se puede cargar el calendario de un año que todavía no esté activo.
 Route::middleware(['permission:calendario_academico.ver'])->group(function () {
     Route::get('calendario_academico', [CalendarioAcademicoController::class, 'index'])->name('calendario_academico.index');
+    Route::get('calendario_academico/eventos-anuales', [EventoAnualController::class, 'index'])->name('calendario_academico.eventos_anuales.index');
 });
 
 Route::middleware(['permission:calendario_academico.gestionar'])->group(function () {
+    Route::post('calendario_academico/eventos-anuales', [EventoAnualController::class, 'store'])->name('calendario_academico.eventos_anuales.store');
+    Route::put('calendario_academico/eventos-anuales/{eventoAnual}', [EventoAnualController::class, 'update'])->name('calendario_academico.eventos_anuales.update');
+    Route::delete('calendario_academico/eventos-anuales/{eventoAnual}', [EventoAnualController::class, 'destroy'])->name('calendario_academico.eventos_anuales.destroy');
+    Route::post('calendario_academico/eventos-anuales/restaurar', [EventoAnualController::class, 'restaurar'])->name('calendario_academico.eventos_anuales.restaurar');
+
     Route::get('calendario_academico/nuevo/manual', [CalendarioAcademicoController::class, 'createManual'])->name('calendario_academico.create_manual');
     Route::post('calendario_academico/manual', [CalendarioAcademicoController::class, 'storeManual'])->name('calendario_academico.store_manual');
     Route::put('calendario_academico/{calendarioAcademico}', [CalendarioAcademicoController::class, 'update'])->name('calendario_academico.update');
