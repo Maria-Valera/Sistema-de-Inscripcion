@@ -80,6 +80,85 @@ class CalificacionController extends Controller
                 ->get()
             : collect();
 
+        $esSoloDocente = $user->esSoloDocente();
+        $cargasTotales = $cargas;
+
+        // 1. Filtro por Docente (por Cédula o selección directa; si entra como Docente ya viene acotado a sí mismo)
+        $cedulaDocenteBuscada = trim((string) $request->query('cedula_docente', ''));
+        $docenteFiltroId = $request->query('docente_id') ? (int) $request->query('docente_id') : null;
+
+        if (! $esSoloDocente && $cedulaDocenteBuscada !== '') {
+            $cedLimpia = preg_replace('/\D+/', '', $cedulaDocenteBuscada);
+            $docMatch = $cargasTotales->first(function (CargaAcademica $c) use ($cedLimpia, $cedulaDocenteBuscada) {
+                $ced = (string) ($c->docente?->persona?->numero_documento ?? '');
+                $nom = mb_strtolower((string) ($c->docente?->nombre_completo ?? ''));
+
+                return ($cedLimpia !== '' && str_contains(preg_replace('/\D+/', '', $ced), $cedLimpia))
+                    || str_contains($nom, mb_strtolower($cedulaDocenteBuscada));
+            });
+            if ($docMatch) {
+                $docenteFiltroId = (int) $docMatch->docente_id;
+            }
+        }
+
+        // Si viene carga_id directo (ej. enlace desde Control de Docentes), respetar su docente y sección
+        $cargaDirecta = $request->query('carga_id') ? $cargasTotales->firstWhere('id', (int) $request->query('carga_id')) : null;
+        if ($cargaDirecta && ! $request->has('docente_id') && ! $request->has('seccion_filtro')) {
+            $docenteFiltroId = (int) $cargaDirecta->docente_id;
+        }
+
+        $docentesFiltro = $cargasTotales
+            ->pluck('docente')
+            ->filter()
+            ->unique('id')
+            ->sortBy(fn ($d) => mb_strtolower($d->nombre_completo ?? ''))
+            ->values();
+
+        if ($esSoloDocente) {
+            $docenteFiltroId = $user->docente?->id;
+        }
+
+        $cargasPorDocente = $docenteFiltroId
+            ? $cargasTotales->where('docente_id', $docenteFiltroId)->values()
+            : $cargasTotales;
+
+        // 2. Filtro en cascada por Año y Sección (o Grupos Estables) del docente elegido
+        $seccionesFiltro = $cargasPorDocente->map(function (CargaAcademica $c) {
+            if ($c->tipo === \App\Enums\TipoAsignacionNota::GrupoEstable || ! $c->gradoSeccion) {
+                return ['clave' => 'grupos', 'etiqueta' => 'Grupos Estables / de Interés', 'orden' => '99_grupos'];
+            }
+            $numG = (int) preg_replace('/\D+/', '', (string) ($c->gradoSeccion->grado?->numero_grado ?? '99'));
+            $nomS = (string) ($c->gradoSeccion->seccion?->nombre ?? '');
+
+            return [
+                'clave' => 'gs_' . $c->grado_seccion_id,
+                'etiqueta' => trim(($c->gradoSeccion->grado?->nombre_grado ?? '') . ' ' . $nomS),
+                'orden' => sprintf('%02d_%s', $numG, mb_strtolower($nomS)),
+            ];
+        })->unique('clave')->sortBy('orden')->values();
+
+        $seccionFiltroKey = (string) $request->query('seccion_filtro', '');
+        if ($seccionFiltroKey === '' && $cargaDirecta) {
+            $seccionFiltroKey = ($cargaDirecta->tipo === \App\Enums\TipoAsignacionNota::GrupoEstable || ! $cargaDirecta->gradoSeccion)
+                ? 'grupos'
+                : 'gs_' . $cargaDirecta->grado_seccion_id;
+        }
+        if ($seccionFiltroKey !== '' && ! $seccionesFiltro->contains('clave', $seccionFiltroKey)) {
+            $seccionFiltroKey = '';
+        }
+
+        // 3. Cargas filtradas (Áreas de Formación / Grupos de ese docente y esa sección)
+        $cargas = $cargasPorDocente->filter(function (CargaAcademica $c) use ($seccionFiltroKey) {
+            if ($seccionFiltroKey === '') {
+                return true;
+            }
+            if ($seccionFiltroKey === 'grupos') {
+                return $c->tipo === \App\Enums\TipoAsignacionNota::GrupoEstable || ! $c->gradoSeccion;
+            }
+
+            return 'gs_' . $c->grado_seccion_id === $seccionFiltroKey;
+        })->values();
+
         $cargaSeleccionada = $cargas->firstWhere('id', (int) $request->query('carga_id'))
             ?? $cargas->first();
 
@@ -168,7 +247,13 @@ class CalificacionController extends Controller
             'inasistenciasOtrosCortes',
             'clasesImpartidas',
             'puedeEditar',
-            'estadoPlanilla'
+            'estadoPlanilla',
+            'esSoloDocente',
+            'docentesFiltro',
+            'docenteFiltroId',
+            'cedulaDocenteBuscada',
+            'seccionesFiltro',
+            'seccionFiltroKey',
         ));
     }
 

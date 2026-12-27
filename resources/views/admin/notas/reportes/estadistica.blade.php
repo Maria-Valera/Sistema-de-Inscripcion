@@ -188,13 +188,18 @@
                     </div>
                 </div>
                 <div class="card-body-modern">
+                    @php
+                        $mostrarColEstArea = collect($datos['detalle_seccion_area'])->pluck('estudiantes')->unique()->count() > 1;
+                    @endphp
                     <div class="table-wrapper">
                         <table class="table-modern">
                             <thead>
                                 <tr>
                                     <th>Sección</th>
                                     <th>Área de Formación</th>
-                                    <th style="text-align: center">Estudiantes</th>
+                                    @if ($mostrarColEstArea)
+                                        <th style="text-align: center">Estudiantes</th>
+                                    @endif
                                     <th style="text-align: center">Prom. Lapso</th>
                                     <th style="text-align: center">Prom. Final</th>
                                     <th style="width: 190px">Desempeño (sobre 20)</th>
@@ -209,7 +214,9 @@
                                     <tr>
                                         <td>{{ $da['seccion'] }}</td>
                                         <td><strong>{{ $da['area_nombre'] }}</strong></td>
-                                        <td style="text-align: center">{{ $da['estudiantes'] }}</td>
+                                        @if ($mostrarColEstArea)
+                                            <td style="text-align: center">{{ $da['estudiantes'] }}</td>
+                                        @endif
                                         <td style="text-align: center">{{ number_format($da['promedio_lapso'], 2, ',', '.') }}</td>
                                         <td style="text-align: center"><strong class="text-primary">{{ number_format($da['promedio_final'], 2, ',', '.') }}</strong></td>
                                         <td>
@@ -223,7 +230,7 @@
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="6">
+                                        <td colspan="{{ $mostrarColEstArea ? 6 : 5 }}">
                                             <div class="empty-state">
                                                 <h4>Sin áreas evaluadas todavía</h4>
                                             </div>

@@ -26,32 +26,6 @@
                     </p>
                 </div>
             </div>
-            @if (! $esSoloDocente)
-                <div class="d-flex flex-wrap gap-2">
-                    <a href="{{ route('admin.reportes_notas.estadistica', ['lapso' => $hastaLapso ?? 1]) }}" class="btn btn-outline-primary">
-                        <i class="fas fa-chart-bar me-1"></i> Reporte Estadístico de Promedios
-                    </a>
-                    <a href="{{ route('admin.reportes_notas.aplazados') }}" class="btn btn-outline-danger">
-                        <i class="fas fa-user-times me-1"></i> Reporte de Aplazados
-                    </a>
-                    <a href="{{ route('admin.reportes_notas.demografica') }}" class="btn btn-outline-info">
-                        <i class="fas fa-users me-1"></i> Estadística Demográfica
-                    </a>
-                    @can('reparaciones.ver')
-                        <a href="{{ route('admin.reparaciones.listado_pdf') }}" target="_blank" class="btn btn-outline-warning">
-                            <i class="fas fa-redo-alt me-1"></i> Listado Reparación y Pendientes (PDF)
-                        </a>
-                    @endcan
-                    <a href="{{ route('admin.reportes_notas.configuracion.index') }}" class="btn btn-dark" title="Personalizar diseño, hoja, logo, textos y campos de todos los reportes PDF">
-                        <i class="fas fa-sliders-h me-1"></i> Configurar Reportes PDF
-                    </a>
-                    @can('institucion.ver')
-                        <a href="{{ route('admin.institucion.index') }}" class="btn btn-outline-secondary" title="Configurar nombre, dirección y teléfono del plantel para los boletines">
-                            <i class="fas fa-phone-alt me-1"></i> Teléfono / Datos del Plantel
-                        </a>
-                    @endcan
-                </div>
-            @endif
         </div>
     </div>
 @stop
@@ -60,17 +34,24 @@
     <div class="main-container">
         @include('partials.alerta-modo-consulta')
 
-        @if ($secciones->isEmpty())
-            <div class="alert alert-info alert-fluida">
-                <i class="fas fa-info-circle"></i>
-                <div class="alert-cuerpo">No hay secciones con estudiantes inscritos activos en el año escolar seleccionado.</div>
-            </div>
-        @else
-            <div class="card-modern mb-4">
-                <div class="card-body-modern p-3">
+        <div class="card-modern mb-4">
+            <div class="card-body-modern p-3">
                     <form method="GET" action="{{ route('admin.reportes_notas.index') }}" class="d-flex flex-wrap gap-3 align-items-end justify-content-between">
                         <div class="d-flex flex-wrap gap-3 align-items-end">
-                            <div style="min-width: 240px;">
+                            <div style="min-width: 195px;">
+                                <label for="filtro_anio_rep" class="form-label-modern">Año Escolar</label>
+                                <select id="filtro_anio_rep" name="anio_escolar_id" class="form-control-modern"
+                                    onchange="document.getElementById('filtro_seccion').value=''; const fl=document.getElementById('filtro_lapso_boletin'); if(fl) fl.value=''; this.form.submit()">
+                                    @foreach ($anios as $a)
+                                        <option value="{{ $a->id }}" @selected($anio?->id === $a->id)>
+                                            {{ $a->inicio_anio_escolar->format('Y') }} - {{ $a->cierre_anio_escolar->format('Y') }}
+                                            {{ in_array($a->status, ['Activo', 'Extendido']) ? '(Activo)' : '' }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div style="min-width: 210px;">
                                 <label for="filtro_seccion" class="form-label-modern">Año y Sección</label>
                                 <select id="filtro_seccion" name="seccion_id" class="form-control-modern" onchange="this.form.submit()">
                                     @foreach ($secciones as $sec)
@@ -82,7 +63,7 @@
                             </div>
 
                             @if (! $esSoloDocente)
-                                <div style="min-width: 240px;">
+                                <div style="min-width: 230px;">
                                     <label for="filtro_lapso_boletin" class="form-label-modern">Boletín hasta el Lapso (solo cerrados)</label>
                                     <select id="filtro_lapso_boletin" name="lapso" class="form-control-modern" onchange="this.form.submit()" @disabled($lapsosCerrados->isEmpty())>
                                         @forelse ($lapsosCerrados as $lapC)
@@ -101,7 +82,7 @@
                             @if ($seccionSeleccionada)
                                 @if (! $esSoloDocente)
                                     @if ($hastaLapso !== null)
-                                        <a href="{{ route('admin.reportes_notas.boletin_seccion', ['seccion' => $seccionSeleccionada->id, 'lapso' => $hastaLapso]) }}"
+                                        <a href="{{ route('admin.reportes_notas.boletin_seccion', ['seccion' => $seccionSeleccionada->id, 'lapso' => $hastaLapso, 'anio_escolar_id' => $anio?->id]) }}"
                                             target="_blank" class="btn btn-primary">
                                             <i class="fas fa-layer-group me-1"></i> Boletines de toda la sección (PDF)
                                         </a>
@@ -114,7 +95,7 @@
                                         </span>
                                     @endif
                                 @endif
-                                <a href="{{ route('admin.reportes_notas.sabana', $seccionSeleccionada) }}"
+                                <a href="{{ route('admin.reportes_notas.sabana', ['seccion' => $seccionSeleccionada->id, 'anio_escolar_id' => $anio?->id]) }}"
                                     target="_blank" class="btn btn-danger">
                                     <i class="fas fa-table me-1"></i> Sábana de Notas (PDF)
                                 </a>
@@ -124,6 +105,12 @@
                 </div>
             </div>
 
+        @if ($secciones->isEmpty())
+            <div class="alert alert-info alert-fluida">
+                <i class="fas fa-info-circle"></i>
+                <div class="alert-cuerpo">No hay secciones con estudiantes inscritos activos en el año escolar seleccionado.</div>
+            </div>
+        @else
             @if (! $esSoloDocente)
                 @if ($lapsosCerrados->isEmpty())
                     <div class="alert alert-warning alert-fluida">

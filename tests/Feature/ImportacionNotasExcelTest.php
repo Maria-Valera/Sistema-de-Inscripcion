@@ -217,6 +217,62 @@ class ImportacionNotasExcelTest extends TestCase
         @unlink($tmpOf);
     }
 
+        public function test_importacion_rechaza_materia_seccion_o_cedula_docente_equivocadas_y_filtra_por_cedula(): void
+    {
+        // 1. Rechaza Excel de OTRA MATERIA (Matemáticas en vez de Castellano)
+        $xlsxOtraMateria = app(ExcelNativoService::class)->generarXlsx('Corte1', [
+            ['PLANTILLA DE IMPORTACION DE NOTAS'],
+            ['Area de Formacion:', 'Matemáticas', 'Seccion:', '1er Año A'],
+            ['Periodo:', 'Lapso 1 - Corte 1', 'Docente:', 'Carolina Ramos', 'Cedula Docente:', '15111222'],
+            [],
+            ['N°', 'CEDULA', 'APELLIDOS Y NOMBRES', 'NOTA (1-20)'],
+            [1, '35126547', 'Mujica Wilbelis', 18],
+        ]);
+        $tmpMat = tempnam(sys_get_temp_dir(), 'mat_') . '.xlsx';
+        file_put_contents($tmpMat, $xlsxOtraMateria);
+        $fileMat = new UploadedFile($tmpMat, 'otra_materia.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+
+        $this->actingAs($this->docenteUser)
+            ->post(route('admin.calificaciones.importar_corte', [$this->carga, $this->corte1]), [
+                'archivo_excel' => $fileMat,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        // 2. Rechaza Excel de OTRA CÉDULA DE DOCENTE
+        $xlsxOtroDoc = app(ExcelNativoService::class)->generarXlsx('Corte1', [
+            ['PLANTILLA DE IMPORTACION DE NOTAS'],
+            ['Area de Formacion:', 'Castellano', 'Seccion:', '1er Año A'],
+            ['Periodo:', 'Lapso 1 - Corte 1', 'Docente:', 'Otro Docente', 'Cedula Docente:', '99888777'],
+            [],
+            ['N°', 'CEDULA', 'APELLIDOS Y NOMBRES', 'NOTA (1-20)'],
+            [1, '35126547', 'Mujica Wilbelis', 18],
+        ]);
+        $tmpDoc = tempnam(sys_get_temp_dir(), 'doc_') . '.xlsx';
+        file_put_contents($tmpDoc, $xlsxOtroDoc);
+        $fileDoc = new UploadedFile($tmpDoc, 'otro_docente.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+
+        $this->actingAs($this->docenteUser)
+            ->post(route('admin.calificaciones.importar_corte', [$this->carga, $this->corte1]), [
+                'archivo_excel' => $fileDoc,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        // 3. No se guardó ninguna nota de los archivos rechazados
+        $this->assertSame(0, CorteNota::where('corte_id', $this->corte1->id)->count());
+
+        // 4. Filtro en cascada por cédula docente y sección carga OK
+        $this->actingAs($this->docenteUser)
+            ->get(route('admin.calificaciones.index', ['cedula_docente' => '15111222']))
+            ->assertOk()
+            ->assertSee('Castellano')
+            ->assertSee('15111222');
+
+        @unlink($tmpMat);
+        @unlink($tmpDoc);
+    }
+
     private function crearEst(int $anioId, int $gradoId, int $secId, string $nom, string $ape, string $ced, int $docId, int $genId, int $locId): Inscripcion
     {
         $p = Persona::create([

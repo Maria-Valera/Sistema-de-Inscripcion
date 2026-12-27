@@ -418,6 +418,9 @@
                 @endif
 
                 @if ($promediosPorArea->isNotEmpty())
+                    @php
+                        $mostrarColEstArea = $promediosPorArea->pluck('cantidad_estudiantes')->unique()->count() > 1;
+                    @endphp
                     <div class="mb-4 p-3 rounded" style="background: #f8fafc; border: 1px solid #e2e8f0;">
                         <h6 class="fw-bold mb-2" style="color: #1e293b;">
                             <i class="fas fa-book-open text-primary me-1"></i>
@@ -428,7 +431,9 @@
                                 <thead class="table-light">
                                     <tr>
                                         <th>Área de Formación</th>
-                                        <th class="text-center">Estudiantes</th>
+                                        @if ($mostrarColEstArea)
+                                            <th class="text-center">Estudiantes</th>
+                                        @endif
                                         <th class="text-center">Promedio Lapso {{ $lapso->numero }} (Sección)</th>
                                         <th class="text-center">Promedio Final (Sección)</th>
                                     </tr>
@@ -437,7 +442,9 @@
                                     @foreach ($promediosPorArea as $pa)
                                         <tr>
                                             <td><strong>{{ $pa['area_nombre'] }}</strong></td>
-                                            <td class="text-center">{{ $pa['cantidad_estudiantes'] }}</td>
+                                            @if ($mostrarColEstArea)
+                                                <td class="text-center">{{ $pa['cantidad_estudiantes'] }}</td>
+                                            @endif
                                             <td class="text-center">{{ number_format($pa['promedio_lapso'], 2, ',', '.') }}</td>
                                             <td class="text-center"><strong class="text-primary">{{ number_format($pa['promedio_final'], 2, ',', '.') }}</strong></td>
                                         </tr>

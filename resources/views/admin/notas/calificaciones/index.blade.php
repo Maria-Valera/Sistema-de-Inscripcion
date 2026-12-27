@@ -57,54 +57,97 @@
                 No hay lapsos ni cortes <strong>abiertos o cerrados</strong> disponibles todavía para este año escolar (los planificados se habilitarán automáticamente en su fecha de inicio).
             </div>
         @else
-            {{-- Selectores de Carga y Corte/Lapso --}}
+            {{-- Filtros en cascada: Cédula / Docente -> Año y Sección -> Área de Formación -> Corte y Lapso --}}
             <div class="card-modern mb-3">
                 <div class="card-body-modern p-3">
-                    <form method="GET" action="{{ route('admin.calificaciones.index') }}" class="filtros-grid">
-                        <div>
-                            <label for="filtro_carga" class="form-label-modern">
-                                {{ auth()->user()->esSoloDocente() ? 'Mis áreas de formación y grupos estables' : 'Carga académica (área o grupo estable)' }}
-                            </label>
-                            <select id="filtro_carga" name="carga_id" class="form-control-modern w-100" onchange="this.form.submit()">
-                                @foreach ($cargas as $carga)
-                                    @php
-                                        $esGrupo = $carga->tipo === \App\Enums\TipoAsignacionNota::GrupoEstable;
-                                        $etiqueta = $esGrupo
-                                            ? '[Grupo Estable] ' . ($carga->grupoEstable?->nombre_grupo_estable ?? 'Sin nombre')
-                                            : ($carga->areaFormacion?->nombre_area_formacion ?? 'Área') . ' · ' . ($carga->gradoSeccion?->grado?->nombre_grado ?? '') . ' ' . ($carga->gradoSeccion?->seccion?->nombre ?? '');
-                                    @endphp
-                                    <option value="{{ $carga->id }}" @selected($cargaSeleccionada?->id === $carga->id)>
-                                        {{ $etiqueta }} — {{ $carga->docente?->nombre_completo }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        @if ($esCualitativa)
-                            <div>
-                                <label for="filtro_lapso" class="form-label-modern">Lapso (escala cualitativa directa)</label>
-                                <select id="filtro_lapso" name="lapso_id" class="form-control-modern w-100" onchange="this.form.submit()">
-                                    @foreach ($lapsos as $lapso)
-                                        <option value="{{ $lapso->id }}" @selected($lapsoSeleccionado?->id === $lapso->id)>
-                                            {{ $lapso->nombre }} ({{ $lapso->estado->label() }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        @else
-                            <div>
-                                <label for="filtro_corte" class="form-label-modern">Corte y Lapso (abiertos y cerrados)</label>
-                                <select id="filtro_corte" name="corte_id" class="form-control-modern w-100" onchange="this.form.submit()">
-                                    @foreach ($cortes as $corte)
-                                        <option value="{{ $corte->id }}" @selected($corteSeleccionado?->id === $corte->id)>
-                                            Corte {{ $corte->numero }} · Lapso {{ $corte->lapso->numero }} ({{ $corte->estado->label() }})
-                                        </option>
-                                    @endforeach
-                                </select>
+                    <form method="GET" action="{{ route('admin.calificaciones.index') }}" id="formFiltrosCarga">
+                        @if (! $esSoloDocente)
+                            <div class="filtros-grid mb-3">
+                                <div>
+                                    <label for="filtro_ced_doc" class="form-label-modern">Buscar docente por Cédula o Nombre</label>
+                                    <div class="input-group input-group-sm">
+                                        <input type="search" id="filtro_ced_doc" name="cedula_docente"
+                                            class="form-control"
+                                            value="{{ $cedulaDocenteBuscada }}"
+                                            placeholder="Ej: 15111222 o Carolina Ramos...">
+                                        <button type="submit" class="btn btn-outline-primary" title="Filtrar por cédula de docente">
+                                            <i class="fas fa-search"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label for="filtro_docente" class="form-label-modern">Docente (Cédula · Nombre)</label>
+                                    <select id="filtro_docente" name="docente_id" class="form-control-modern w-100"
+                                        onchange="document.getElementById('filtro_ced_doc').value=''; document.getElementById('filtro_sec_carga').value=''; document.getElementById('filtro_carga').value=''; this.form.submit()">
+                                        <option value="">Todos los docentes</option>
+                                        @foreach ($docentesFiltro as $doc)
+                                            <option value="{{ $doc->id }}" @selected($docenteFiltroId === $doc->id)>
+                                                C.I. {{ $doc->persona?->numero_documento ?? '—' }} — {{ $doc->nombre_completo }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
                             </div>
                         @endif
+
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-4">
+                                <label for="filtro_sec_carga" class="form-label-modern">Año y Sección</label>
+                                <select id="filtro_sec_carga" name="seccion_filtro" class="form-control-modern w-100"
+                                    onchange="document.getElementById('filtro_carga').value=''; this.form.submit()">
+                                    <option value="">Todas las secciones / grupos</option>
+                                    @foreach ($seccionesFiltro as $sf)
+                                        <option value="{{ $sf['clave'] }}" @selected($seccionFiltroKey === $sf['clave'])>
+                                            {{ $sf['etiqueta'] }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="col-md-5">
+                                <label for="filtro_carga" class="form-label-modern">
+                                    {{ $esSoloDocente ? 'Área de Formación / Grupo Estable' : 'Área de Formación / Grupo Estable' }}
+                                </label>
+                                <select id="filtro_carga" name="carga_id" class="form-control-modern w-100" onchange="this.form.submit()">
+                                    @foreach ($cargas as $carga)
+                                        @php
+                                            $esGrupo = $carga->tipo === \App\Enums\TipoAsignacionNota::GrupoEstable;
+                                            $etiqueta = $esGrupo
+                                                ? '[Grupo Estable] ' . ($carga->grupoEstable?->nombre_grupo_estable ?? 'Sin nombre')
+                                                : ($carga->areaFormacion?->nombre_area_formacion ?? 'Área') . ' · ' . ($carga->gradoSeccion?->grado?->nombre_grado ?? '') . ' ' . ($carga->gradoSeccion?->seccion?->nombre ?? '');
+                                        @endphp
+                                        <option value="{{ $carga->id }}" @selected($cargaSeleccionada?->id === $carga->id)>
+                                            {{ $etiqueta }} — {{ $carga->docente?->nombre_completo }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="col-md-3">
+                                @if ($esCualitativa)
+                                    <label for="filtro_lapso" class="form-label-modern">Lapso (cualitativa)</label>
+                                    <select id="filtro_lapso" name="lapso_id" class="form-control-modern w-100" onchange="this.form.submit()">
+                                        @foreach ($lapsos as $lapso)
+                                            <option value="{{ $lapso->id }}" @selected($lapsoSeleccionado?->id === $lapso->id)>
+                                                {{ $lapso->nombre }} ({{ $lapso->estado->label() }})
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                @else
+                                    <label for="filtro_corte" class="form-label-modern">Corte y Lapso</label>
+                                    <select id="filtro_corte" name="corte_id" class="form-control-modern w-100" onchange="this.form.submit()">
+                                        @foreach ($cortes as $corte)
+                                            <option value="{{ $corte->id }}" @selected($corteSeleccionado?->id === $corte->id)>
+                                                Corte {{ $corte->numero }} · Lapso {{ $corte->lapso->numero }} ({{ $corte->estado->label() }})
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                @endif
+                            </div>
+                        </div>
                     </form>
                 </div>
+            </div>
             </div>
 
             {{-- Indicador destacado de ubicación actual (Corte y Lapso) --}}
@@ -144,6 +187,7 @@
                                 ])) }}" class="btn btn-sm btn-outline-success">
                                     <i class="fas fa-file-excel me-1"></i> Plantilla Excel
                                 </a>
+
                                 <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#modalImportarExcel">
                                     <i class="fas fa-file-upload me-1"></i> Importar Excel
                                 </button>
@@ -442,8 +486,22 @@
                                     enctype="multipart/form-data">
                                     @csrf
                                     <div class="modal-body-edit">
+                                        @php
+                                            $impAreaNom = $cargaSeleccionada->tipo === \App\Enums\TipoAsignacionNota::GrupoEstable
+                                                ? '[Grupo Estable] ' . ($cargaSeleccionada->grupoEstable?->nombre_grupo_estable ?? '—')
+                                                : ($cargaSeleccionada->areaFormacion?->nombre_area_formacion ?? '—');
+                                            $impSecNom = $cargaSeleccionada->gradoSeccion
+                                                ? trim(($cargaSeleccionada->gradoSeccion->grado?->nombre_grado ?? '') . ' ' . ($cargaSeleccionada->gradoSeccion->seccion?->nombre ?? ''))
+                                                : 'Grupo Estable';
+                                        @endphp
+                                        <div class="p-2 px-3 mb-3 rounded small" style="background: #f8fafc; border: 1px solid #cbd5e1;">
+                                            <div><strong>Docente:</strong> {{ $cargaSeleccionada->docente?->nombre_completo ?? '—' }} (<strong>C.I. {{ $cargaSeleccionada->docente?->persona?->numero_documento ?? '—' }}</strong>)</div>
+                                            <div><strong>Año y Sección:</strong> {{ $impSecNom }} · <strong>Materia:</strong> {{ $impAreaNom }}</div>
+                                            <div><strong>Destino:</strong> {{ $esCualitativa ? $lapsoSeleccionado->nombre : "Corte {$corteSeleccionado->numero} · {$lapsoSeleccionado->nombre}" }}</div>
+                                        </div>
+
                                         <div class="alert alert-info mb-3" style="display: block;">
-                                            <strong>Formatos compatibles (.xlsx o .csv):</strong>
+                                            <strong>Formatos compatibles (.xlsx o .csv) con validación automática de Materia, Sección y Cédula del Docente:</strong>
                                             <ul class="mb-0 mt-1 ps-3 small">
                                                 <li>La <strong>Plantilla Excel</strong> descargada aquí (con las cédulas ya precargadas).</li>
                                                 <li>El formato oficial <strong>Registro Informativo de los Procesos de Aprendizaje</strong> (incluso multi-hoja: detecta automáticamente las cédulas de esta sección y el <strong>{{ $esCualitativa ? "Lapso {$lapsoSeleccionado->numero}" : "Corte {$corteSeleccionado->numero}" }}</strong>).</li>

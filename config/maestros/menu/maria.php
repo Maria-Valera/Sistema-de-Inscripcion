@@ -9,7 +9,14 @@ return [
             'text' => 'Calendario Académico',
             'url' => 'admin/calendario_academico',
             'icon' => 'fas fa-fw fa-calendar-alt',
-            'active' => ['admin/calendario_academico*'],
+            'active' => ['admin/calendario_academico', 'admin/calendario_academico/nuevo*', 'regex:@^admin/calendario_academico/\d+@'],
+            'can' => 'calendario_academico.ver',
+        ],
+        [
+            'text' => 'Eventos Anuales y Feriados',
+            'url' => 'admin/calendario_academico/eventos-anuales',
+            'icon' => 'fas fa-fw fa-sync-alt',
+            'active' => ['admin/calendario_academico/eventos-anuales*'],
             'can' => 'calendario_academico.ver',
         ],
         [
@@ -19,7 +26,7 @@ return [
             'active' => ['admin/configuracion_evaluacion*'],
             'can' => 'configuracion_evaluacion.ver',
         ],
-                [
+        [
             'text' => 'Lapsos y Cortes',
             'url' => 'admin/lapsos',
             'icon' => 'fas fa-fw fa-layer-group',
@@ -42,11 +49,11 @@ return [
             'active' => ['admin/materia_pendiente*'],
             'can' => 'materia_pendiente.ver',
         ],
-                [
+        [
             'text' => 'Reparaciones',
             'url' => 'admin/reparaciones',
             'icon' => 'fas fa-fw fa-redo-alt',
-            'active' => ['admin/reparaciones*'],
+            'active' => ['admin/reparaciones'],
             'can' => 'reparaciones.ver',
         ],
         [
@@ -71,11 +78,60 @@ return [
             'can' => 'control_docentes.ver',
         ],
         [
-            'text' => 'Boletines y Sábana',
-            'url' => 'admin/reportes_notas',
+            'text' => 'Reportes',
             'icon' => 'fas fa-fw fa-file-pdf',
-            'active' => ['admin/reportes_notas*'],
             'can' => 'reportes_notas.ver',
+            'submenu' => [
+                [
+                    'text' => 'Boletines y Sábana',
+                    'url' => 'admin/reportes_notas',
+                    'icon' => 'fas fa-fw fa-file-alt',
+                    'active' => ['admin/reportes_notas'],
+                    'can' => 'reportes_notas.ver',
+                ],
+                [
+                    'text' => 'Estadística de Promedios',
+                    'url' => 'admin/reportes_notas/estadistica',
+                    'icon' => 'fas fa-fw fa-chart-bar',
+                    'active' => ['admin/reportes_notas/estadistica*'],
+                    'can' => 'control_docentes.ver',
+                ],
+                [
+                    'text' => 'Reporte de Aplazados',
+                    'url' => 'admin/reportes_notas/aplazados',
+                    'icon' => 'fas fa-fw fa-user-times',
+                    'active' => ['admin/reportes_notas/aplazados*'],
+                    'can' => 'control_docentes.ver',
+                ],
+                [
+                    'text' => 'Estadística Demográfica',
+                    'url' => 'admin/reportes_notas/demografica',
+                    'icon' => 'fas fa-fw fa-users',
+                    'active' => ['admin/reportes_notas/demografica*'],
+                    'can' => 'control_docentes.ver',
+                ],
+                [
+                    'text' => 'Listado Reparación y Pend.',
+                    'url' => 'admin/reparaciones/listado',
+                    'icon' => 'fas fa-fw fa-list-alt',
+                    'active' => ['admin/reparaciones/listado*'],
+                    'can' => 'reparaciones.ver',
+                ],
+                [
+                    'text' => 'Configurar Reportes PDF',
+                    'url' => 'admin/reportes_notas/configuracion',
+                    'icon' => 'fas fa-fw fa-sliders-h',
+                    'active' => ['admin/reportes_notas/configuracion*'],
+                    'can' => 'control_docentes.ver',
+                ],
+                [
+                    'text' => 'Datos del Plantel',
+                    'url' => 'admin/institucion',
+                    'icon' => 'fas fa-fw fa-school',
+                    'active' => ['admin/institucion*'],
+                    'can' => 'institucion.ver',
+                ],
+            ],
         ],
         [
             'text' => 'Seriales de Título',

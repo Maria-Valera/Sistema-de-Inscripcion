@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\EstadoLapso;
+use App\Models\AnioEscolar;
 use App\Models\CargaAcademica;
 use App\Models\Inscripcion;
 use App\Models\Lapso;
@@ -21,7 +22,11 @@ class ReporteNotasController extends Controller
 {
     public function index(Request $request, ReporteNotasService $service): View
     {
-        $anio = AnioEscolarSeleccionado::modelo();
+        $anios = AnioEscolar::orderByDesc('inicio_anio_escolar')->get();
+        $anioIdParam = $request->query('anio_escolar_id') ? (int) $request->query('anio_escolar_id') : null;
+        $anio = $anioIdParam
+            ? ($anios->firstWhere('id', $anioIdParam) ?? AnioEscolarSeleccionado::modelo())
+            : (AnioEscolarSeleccionado::modelo() ?? $anios->first());
         $user = auth()->user();
 
         $secciones = $anio
@@ -98,6 +103,7 @@ class ReporteNotasController extends Controller
             : [];
 
         return view('admin.notas.reportes.index', compact(
+            'anios',
             'anio',
             'esSoloDocente',
             'secciones',
@@ -141,7 +147,9 @@ class ReporteNotasController extends Controller
     {
         abort_if(auth()->user()->esSoloDocente(), 403, 'Los docentes no tienen acceso a los boletines de calificaciones.');
 
-        $anio = AnioEscolarSeleccionado::modelo();
+        $anio = $request->query('anio_escolar_id')
+            ? AnioEscolar::findOrFail((int) $request->query('anio_escolar_id'))
+            : AnioEscolarSeleccionado::modelo();
         abort_if(! $anio, 404, 'No hay un año escolar seleccionado.');
 
         $hastaLapso = $this->validarLapsoCerrado($anio->id, (int) $request->query('lapso', 0));
@@ -186,9 +194,11 @@ class ReporteNotasController extends Controller
     }
 
     /** Sábana de Notas PDF horizontal por Año y Sección. */
-    public function sabana(Seccion $seccion, ReporteNotasService $service,ConfiguracionReporteService $cfgService): Response
+    public function sabana(Request $request, Seccion $seccion, ReporteNotasService $service, ConfiguracionReporteService $cfgService): Response
     {
-        $anio = AnioEscolarSeleccionado::modelo();
+        $anio = $request->query('anio_escolar_id')
+            ? AnioEscolar::findOrFail((int) $request->query('anio_escolar_id'))
+            : AnioEscolarSeleccionado::modelo();
         abort_if(! $anio, 404, 'No hay un año escolar seleccionado.');
 
         $datos = $service->datosSabanaSeccion($anio, $seccion);
