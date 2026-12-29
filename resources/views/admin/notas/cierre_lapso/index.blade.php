@@ -122,7 +122,19 @@
                             <i class="fas {{ $procesoActual->estaActivo() ? 'fa-spinner fa-spin text-primary' : 'fa-times-circle text-danger' }} me-1"></i>
                             {{ $procesoActual->mensaje_actual }}
                         </strong>
-                        <span class="badge bg-primary" id="txtPctCierre">{{ number_format((float) $procesoActual->porcentaje, 0) }}%</span>
+                                                <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-primary" id="txtPctCierre">{{ number_format((float) $procesoActual->porcentaje, 0) }}%</span>
+                            @can('cierre_lapso.gestionar')
+                                @if ($procesoActual->estaActivo())
+                                    <form action="{{ route('admin.cierre_lapso.cancelar', $lapso) }}" method="POST" class="d-inline">
+                                        @csrf
+                                        <button type="submit" class="btn btn-xs btn-outline-danger" title="Liberar si el servidor se interrumpió">
+                                            <i class="fas fa-stop-circle me-1"></i> Liberar proceso
+                                        </button>
+                                    </form>
+                                @endif
+                            @endcan
+                        </div>
                     </div>
                     <div class="progress mb-2" style="height: 16px; border-radius: 999px;">
                         <div id="barraProgresoCierre"

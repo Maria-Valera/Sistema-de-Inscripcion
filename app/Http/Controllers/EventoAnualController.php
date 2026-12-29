@@ -116,7 +116,6 @@ class EventoAnualController extends Controller
             $rules['clave_movil'] = [
                 'required',
                 Rule::in(array_keys(EventoAnual::CLAVES_MOVILES)),
-                Rule::unique('eventos_anuales', 'clave_movil')->ignore($actual?->id),
             ];
         } else {
             $rules['mes'] = ['required', 'integer', 'min:1', 'max:12'];

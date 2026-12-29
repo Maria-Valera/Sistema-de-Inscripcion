@@ -146,6 +146,9 @@ Route::get('lapsos/{lapso}/cierre/estado', [CierreLapsoController::class, 'estad
 Route::post('lapsos/{lapso}/cerrar', [CierreLapsoController::class, 'cerrar'])
     ->middleware('permission:cierre_lapso.gestionar')->name('cierre_lapso.cerrar');
 
+Route::post('lapsos/{lapso}/cierre/cancelar', [CierreLapsoController::class, 'cancelarProceso'])
+    ->middleware('permission:cierre_lapso.gestionar')->name('cierre_lapso.cancelar');
+
 
 // ===== TM5: Alertas de rendimiento (solo consulta) =====
 Route::get('alertas_rendimiento', [AlertaRendimientoController::class, 'index'])

@@ -56,21 +56,35 @@ class ProcesoCierreLapso extends Model
         return in_array($this->estado, [self::ESTADO_PENDIENTE, self::ESTADO_EN_PROCESO], true);
     }
 
-    /** Devuelve el cierre que está corriendo ahora mismo en el servidor, si existe. */
-    public static function activoActual(): ?self
+        /**
+     * Devuelve el cierre que está corriendo ahora mismo en el servidor, si existe.
+     * Si algún proceso quedó colgado más de 10 min sin actualizar progreso, lo libera automáticamente.
+     */
+    public static function activoActual(?int $anioEscolarId = null): ?self
     {
         if (! Schema::hasTable('proceso_cierre_lapsos')) {
             return null;
         }
 
+        // Auto-recuperación anti-zombie: ningún proceso sin latido por > 10 min puede bloquear el sistema
+        self::whereIn('estado', [self::ESTADO_PENDIENTE, self::ESTADO_EN_PROCESO])
+            ->where('updated_at', '<', now()->subMinutes(10))
+            ->update([
+                'estado' => self::ESTADO_FALLIDO,
+                'mensaje_actual' => 'Proceso interrumpido y liberado automáticamente.',
+                'error_detalle' => 'El proceso superó el tiempo de inactividad sin actualizar progreso.',
+                'finalizado_at' => now(),
+            ]);
+
         return self::with('lapso')
             ->whereIn('estado', [self::ESTADO_PENDIENTE, self::ESTADO_EN_PROCESO])
+            ->when($anioEscolarId !== null, fn ($q) => $q->whereHas('lapso', fn ($lq) => $lq->where('anio_escolar_id', $anioEscolarId)))
             ->latest('id')
             ->first();
     }
 
-    public static function hayCierreEnProceso(): bool
+    public static function hayCierreEnProceso(?int $anioEscolarId = null): bool
     {
-        return self::activoActual() !== null;
+        return self::activoActual($anioEscolarId) !== null;
     }
 }

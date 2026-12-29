@@ -259,21 +259,65 @@ class CierreLapsoController extends Controller
         ]);
     }
 
+    /** Permite a un administrador liberar un proceso de cierre atascado si se interrumpió el servidor. */
+    public function cancelarProceso(Lapso $lapso): RedirectResponse
+    {
+        $liberados = ProcesoCierreLapso::where('lapso_id', $lapso->id)
+            ->whereIn('estado', [ProcesoCierreLapso::ESTADO_PENDIENTE, ProcesoCierreLapso::ESTADO_EN_PROCESO])
+            ->update([
+                'estado' => ProcesoCierreLapso::ESTADO_FALLIDO,
+                'mensaje_actual' => 'Proceso cancelado manualmente por un administrador.',
+                'error_detalle' => 'Cancelado manualmente desde la pantalla de cierre.',
+                'finalizado_at' => now(),
+            ]);
+
+        return redirect()
+            ->route('admin.cierre_lapso.index', $lapso)
+            ->with(
+                'success',
+                $liberados > 0
+                    ? 'Proceso de cierre liberado. El modo solo consulta ha sido desactivado.'
+                    : 'No había procesos activos para liberar.'
+            );
+    }
+
     /** Ejecuta `php artisan notas:ejecutar-cierre {id}` desacoplado del proceso web HTTP. */
     private function lanzarProcesoEnSegundoPlano(int $procesoId): void
     {
-        $php = PHP_BINARY;
+        $php = $this->resolverBinarioPhpCli();
         $artisan = base_path('artisan');
+        $log = storage_path('logs/cierre_lapso.log');
 
         if (PHP_OS_FAMILY === 'Windows') {
-            $cmd = 'start /B "" "' . $php . '" "' . $artisan . '" notas:ejecutar-cierre ' . $procesoId . ' > NUL 2>&1';
+            $cmd = 'cmd /c start /B "" "' . $php . '" "' . $artisan . '" notas:ejecutar-cierre ' . $procesoId . ' >> "' . $log . '" 2>&1';
             $handle = @popen($cmd, 'r');
             if (is_resource($handle)) {
                 pclose($handle);
             }
         } else {
-            $cmd = escapeshellarg($php) . ' ' . escapeshellarg($artisan) . ' notas:ejecutar-cierre ' . $procesoId . ' > /dev/null 2>&1 &';
+            $cmd = escapeshellarg($php) . ' ' . escapeshellarg($artisan) . ' notas:ejecutar-cierre ' . $procesoId . ' >> ' . escapeshellarg($log) . ' 2>&1 &';
             exec($cmd);
         }
+    }
+
+    private function resolverBinarioPhpCli(): string
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            return PHP_BINARY;
+        }
+
+        $bin = PHP_BINARY;
+        $base = strtolower(basename($bin));
+        if ($base === 'php.exe') {
+            return $bin;
+        }
+
+        // Bajo Apache/Laragon PHP_BINARY puede apuntar a httpd.exe o php-cgi.exe -> buscar php.exe real
+        $candidato = dirname($bin) . DIRECTORY_SEPARATOR . 'php.exe';
+        if (is_file($candidato)) {
+            return $candidato;
+        }
+
+        return 'php';
     }
 }
