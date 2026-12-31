@@ -69,11 +69,19 @@
                                         <input type="search" id="filtro_ced_doc" name="cedula_docente"
                                             class="form-control"
                                             value="{{ $cedulaDocenteBuscada }}"
-                                            placeholder="Ej: 15111222 o Carolina Ramos...">
-                                        <button type="submit" class="btn btn-outline-primary" title="Filtrar por cédula de docente">
+                                            placeholder="Ej: 21000048 o Carolina Ramos..."
+                                            onkeydown="if(event.key==='Enter'){document.getElementById('filtro_docente').value='';document.getElementById('filtro_sec_carga').value='';document.getElementById('filtro_carga').value='';}">
+                                        <button type="submit" class="btn btn-outline-primary" title="Filtrar por cédula o nombre del docente"
+                                            onclick="document.getElementById('filtro_docente').value=''; document.getElementById('filtro_sec_carga').value=''; document.getElementById('filtro_carga').value='';">
                                             <i class="fas fa-search"></i>
                                         </button>
                                     </div>
+                                    @if (! empty($busquedaDocenteSinResultado))
+                                        <small class="text-danger d-block mt-1">
+                                            <i class="fas fa-exclamation-circle me-1"></i>
+                                            No se encontró ningún docente con cargas activas para «{{ $cedulaDocenteBuscada }}».
+                                        </small>
+                                    @endif
                                 </div>
                                 <div>
                                     <label for="filtro_docente" class="form-label-modern">Docente (Cédula · Nombre)</label>
@@ -82,7 +90,7 @@
                                         <option value="">Todos los docentes</option>
                                         @foreach ($docentesFiltro as $doc)
                                             <option value="{{ $doc->id }}" @selected($docenteFiltroId === $doc->id)>
-                                                C.I. {{ $doc->persona?->numero_documento ?? '—' }} — {{ $doc->nombre_completo }}
+                                                C.I. {{ $doc->persona?->numero_documento ?? '—' }} — {{ preg_replace('/\s+/', ' ', trim($doc->nombre_completo ?? '')) }}
                                             </option>
                                         @endforeach
                                     </select>
@@ -470,11 +478,13 @@
             @can('calificaciones.gestionar')
                 @if ($cargaSeleccionada && $lapsoSeleccionado && $puedeEditar && ($esCualitativa || $corteSeleccionado))
                     <div class="modal fade" id="modalImportarExcel" tabindex="-1" aria-hidden="true">
-                        <div class="modal-dialog modal-dialog-centered">
-                            <div class="modal-content modal-modern">
-                                <div class="modal-header-edit">
-                                    <div class="modal-icon-edit"><i class="fas fa-file-excel"></i></div>
-                                    <h5 class="modal-title-edit">Importar Notas desde Excel</h5>
+                        <div class="modal-dialog modal-dialog-centered modal-lg">
+                            <div class="modal-content modal-modern" style="overflow: hidden;">
+                                <div class="modal-header-edit" style="padding: 1.25rem 1.5rem;">
+                                    <div class="modal-icon-edit" style="width: 48px; height: 48px; font-size: 1.35rem; margin-bottom: 0.5rem;">
+                                        <i class="fas fa-file-excel"></i>
+                                    </div>
+                                    <h5 class="modal-title-edit" style="font-size: 1.25rem;">Importar Notas desde Excel</h5>
                                     <button type="button" class="btn-close-modal" data-bs-dismiss="modal" aria-label="Cerrar">
                                         <i class="fas fa-times"></i>
                                     </button>
@@ -485,7 +495,7 @@
                                         : route('admin.calificaciones.importar_corte', [$cargaSeleccionada, $corteSeleccionado]) }}"
                                     enctype="multipart/form-data">
                                     @csrf
-                                    <div class="modal-body-edit">
+                                    <div class="modal-body-edit" style="overflow-y: auto; max-height: 60vh; padding: 1.25rem 1.5rem;">
                                         @php
                                             $impAreaNom = $cargaSeleccionada->tipo === \App\Enums\TipoAsignacionNota::GrupoEstable
                                                 ? '[Grupo Estable] ' . ($cargaSeleccionada->grupoEstable?->nombre_grupo_estable ?? '—')
@@ -525,8 +535,8 @@
                                             <small class="text-muted">Se usa con las inasistencias del archivo para el % Ina. del boletín.</small>
                                         </div>
                                     </div>
-                                    <div class="modal-footer-edit">
-                                        <div class="footer-buttons">
+                                    <div class="modal-footer-edit" style="padding: 1rem 1.5rem; background: #ffffff;">
+                                        <div class="footer-buttons d-flex justify-content-end gap-2">
                                             <button type="button" class="btn-modal-cancel" data-bs-dismiss="modal">Cancelar</button>
                                             <button type="submit" class="btn btn-success fw-bold px-4">
                                                 <i class="fas fa-upload me-1"></i> Importar Notas

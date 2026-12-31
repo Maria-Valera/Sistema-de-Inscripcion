@@ -49,7 +49,7 @@ class NotaMateriaPendienteRequest extends FormRequest
             }
 
             $anioId = AnioEscolarSeleccionado::id();
-            $inscripcion = Inscripcion::with('grado')->find($this->input('inscripcion_id'));
+            $inscripcion = Inscripcion::with(['grado', 'seccion'])->find($this->input('inscripcion_id'));
             if (! $inscripcion || ($anioId && (int) $inscripcion->anio_escolar_id !== $anioId)) {
                 $validator->errors()->add('inscripcion_id', 'El estudiante no pertenece al año escolar seleccionado.');
                 return;
@@ -94,6 +94,12 @@ class NotaMateriaPendienteRequest extends FormRequest
 
             if ($areasPermitidas !== null && ! in_array($areaId, $areasPermitidas, true)) {
                 $validator->errors()->add('area_formacion_id', 'Solo puedes cargar notas de materia pendiente en tus propias áreas de formación.');
+                return;
+            }
+
+            $gradoOrigenInt = ($gradoOrigenId !== null && $gradoOrigenId !== '') ? (int) $gradoOrigenId : null;
+            if ($errorPensum = $service->errorAreaFueraDePensum($inscripcion, $areaId, $gradoOrigenInt)) {
+                $validator->errors()->add('area_formacion_id', $errorPensum);
                 return;
             }
 

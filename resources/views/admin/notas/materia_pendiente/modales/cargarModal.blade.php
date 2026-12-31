@@ -66,11 +66,20 @@
                         <div class="row">
                             <div class="col-md-5 form-group-modern">
                                 <label for="{{ $idModal }}_inscripcion_id" class="form-label-modern">Estudiante</label>
-                                <select class="form-control-modern" id="{{ $idModal }}_inscripcion_id" name="inscripcion_id" required>
+                                <select class="form-control-modern mp-select-estudiante" id="{{ $idModal }}_inscripcion_id" name="inscripcion_id" required>
                                     <option value="">Seleccione un estudiante...</option>
                                     @foreach ($inscripciones as $insc)
-                                        @php $p = $insc->alumno?->persona; @endphp
-                                        <option value="{{ $insc->id }}" @selected((string) $inscSel === (string) $insc->id)>
+                                        @php
+                                            $p = $insc->alumno?->persona;
+                                            $numGradoEst = (int) preg_replace('/\D+/', '', (string) ($insc->grado?->numero_grado ?? '0'));
+                                            $gradoAntId = $gradoIdPorNumero[$numGradoEst - 1] ?? '';
+                                            $pensumEstId = $insc->seccion?->pensum_id ?? '';
+                                        @endphp
+                                        <option value="{{ $insc->id }}"
+                                            data-grado-num="{{ $numGradoEst }}"
+                                            data-grado-anterior-id="{{ $gradoAntId }}"
+                                            data-pensum-id="{{ $pensumEstId }}"
+                                            @selected((string) $inscSel === (string) $insc->id)>
                                             {{ trim(($p?->primer_apellido ?? '') . ' ' . ($p?->primer_nombre ?? '')) }} · {{ $p?->numero_documento }}
                                             ({{ $insc->grado?->nombre_grado }} {{ $insc->seccion?->nombre }})
                                         </option>
@@ -81,9 +90,25 @@
                                 @endif
                             </div>
 
+                            <div class="col-md-3 form-group-modern">
+                                <label for="{{ $idModal }}_grado_origen_id" class="form-label-modern">Año de origen</label>
+                                <select class="form-control-modern mp-select-grado-origen" id="{{ $idModal }}_grado_origen_id" name="grado_origen_id">
+                                    <option value="">Automático (año ant.)</option>
+                                    @foreach ($grados as $g)
+                                        @php $numG = (int) preg_replace('/\D+/', '', (string) $g->numero_grado); @endphp
+                                        <option value="{{ $g->id }}" data-grado-num="{{ $numG }}" @selected((string) $gradoOrigenSel === (string) $g->id)>
+                                            {{ $g->nombre_grado }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @if ($usarOld && $errors->first('grado_origen_id'))
+                                    <small class="mensaje-error">{{ $errors->first('grado_origen_id') }}</small>
+                                @endif
+                            </div>
+
                             <div class="col-md-4 form-group-modern">
-                                <label for="{{ $idModal }}_area_formacion_id" class="form-label-modern">Área pendiente</label>
-                                <select class="form-control-modern" id="{{ $idModal }}_area_formacion_id" name="area_formacion_id" required>
+                                <label for="{{ $idModal }}_area_formacion_id" class="form-label-modern">Área pendiente (según pensum)</label>
+                                <select class="form-control-modern mp-select-area" id="{{ $idModal }}_area_formacion_id" name="area_formacion_id" required>
                                     <option value="">Seleccione un área...</option>
                                     @foreach ($areas as $area)
                                         <option value="{{ $area->id }}" @selected((string) $areaSel === (string) $area->id)>
@@ -91,23 +116,9 @@
                                         </option>
                                     @endforeach
                                 </select>
+                                <small class="text-muted mp-aviso-pensum d-block mt-1" style="font-size: 0.72rem;"></small>
                                 @if ($usarOld && $errors->first('area_formacion_id'))
                                     <small class="mensaje-error">{{ $errors->first('area_formacion_id') }}</small>
-                                @endif
-                            </div>
-
-                            <div class="col-md-3 form-group-modern">
-                                <label for="{{ $idModal }}_grado_origen_id" class="form-label-modern">Año de origen</label>
-                                <select class="form-control-modern" id="{{ $idModal }}_grado_origen_id" name="grado_origen_id">
-                                    <option value="">Automático (año ant.)</option>
-                                    @foreach ($grados as $g)
-                                        <option value="{{ $g->id }}" @selected((string) $gradoOrigenSel === (string) $g->id)>
-                                            {{ $g->nombre_grado }}
-                                        </option>
-                                    @endforeach
-                                </select>
-                                @if ($usarOld && $errors->first('grado_origen_id'))
-                                    <small class="mensaje-error">{{ $errors->first('grado_origen_id') }}</small>
                                 @endif
                             </div>
                         </div>

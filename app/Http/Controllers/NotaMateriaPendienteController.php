@@ -133,6 +133,11 @@ class NotaMateriaPendienteController extends Controller
             })
             ->values();
 
+        $mapaPensum = $service->mapaPensumPorGrado();
+        $gradoIdPorNumero = $grados->mapWithKeys(function (Grado $g) {
+            return [(int) preg_replace('/\D+/', '', (string) $g->numero_grado) => $g->id];
+        })->all();
+
         return view('admin.notas.materia_pendiente.index', compact(
             'anio',
             'notaMin',
@@ -149,7 +154,9 @@ class NotaMateriaPendienteController extends Controller
             'areas',
             'grados',
             'inscripciones',
-            'filas'
+            'filas',
+            'mapaPensum',
+            'gradoIdPorNumero'
         ));
     }
 

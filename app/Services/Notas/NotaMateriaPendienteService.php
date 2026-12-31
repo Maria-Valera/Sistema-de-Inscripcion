@@ -3,8 +3,10 @@
 namespace App\Services\Notas;
 
 use App\Models\CargaAcademica;
+use App\Models\AreaFormacion;
 use App\Models\ConfiguracionEvaluacion;
 use App\Models\Grado;
+use App\Models\GradoAreaFormacion;
 use App\Models\Inscripcion;
 use App\Models\NotaMateriaPendiente;
 use App\Models\User;
@@ -41,6 +43,114 @@ class NotaMateriaPendienteService
             ->unique()
             ->values()
             ->all();
+    }
+
+    /**
+     * Devuelve los IDs de áreas de formación que pertenecen al Pensum de un grado dado.
+     * Si el grado tiene malla configurada para ese pensum, retorna esa lista;
+     * si no tiene malla cargada aún (ej. entornos mínimos de prueba), retorna null.
+     *
+     * @return array<int, int>|null
+     */
+    public function areasDelPensumParaGrado(int $gradoId, ?int $pensumId = null): ?array
+    {
+        if ($gradoId <= 0) {
+            return null;
+        }
+
+        if ($pensumId) {
+            $delPensum = GradoAreaFormacion::where('grado_id', $gradoId)
+                ->where('pensum_id', $pensumId)
+                ->where('status', true)
+                ->pluck('area_formacion_id')
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($delPensum !== []) {
+                return $delPensum;
+            }
+        }
+
+        $delGrado = GradoAreaFormacion::where('grado_id', $gradoId)
+            ->where('status', true)
+            ->pluck('area_formacion_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        return $delGrado !== [] ? $delGrado : null;
+    }
+
+    /**
+     * Resuelve el grado de origen efectivo (el elegido o el año inmediatamente anterior al cursado).
+     */
+    public function resolverGradoOrigen(Inscripcion $inscripcion, ?int $gradoOrigenId = null): ?int
+    {
+        $inscripcion->loadMissing('grado');
+
+        return $gradoOrigenId ?: $this->inferirGradoAnterior($inscripcion);
+    }
+
+    /**
+     * Valida que el área de formación pertenezca a la malla curricular (pensum) del año de origen.
+     * Retorna el mensaje de error si no corresponde, o null si es válida.
+     */
+    public function errorAreaFueraDePensum(Inscripcion $inscripcion, int $areaFormacionId, ?int $gradoOrigenId = null): ?string
+    {
+        $inscripcion->loadMissing(['grado', 'seccion']);
+        $gradoOrigenFinal = $this->resolverGradoOrigen($inscripcion, $gradoOrigenId);
+
+        if (! $gradoOrigenFinal) {
+            return null;
+        }
+
+        $pensumId = $inscripcion->seccion?->pensum_id ? (int) $inscripcion->seccion->pensum_id : null;
+        $areasPensum = $this->areasDelPensumParaGrado($gradoOrigenFinal, $pensumId);
+
+        if ($areasPensum === null || in_array($areaFormacionId, $areasPensum, true)) {
+            return null;
+        }
+
+        $gradoObj = Grado::find($gradoOrigenFinal);
+        $areaObj = AreaFormacion::find($areaFormacionId);
+        $nomGrado = $gradoObj?->nombre_grado ?? 'el año de origen seleccionado';
+        $nomArea = $areaObj?->nombre_area_formacion ?? 'El área seleccionada';
+
+        return "El área «{$nomArea}» no pertenece al pensum de {$nomGrado}. Solo puedes registrar materias pendientes correspondientes a la malla curricular de ese año.";
+    }
+
+    /**
+     * Mapa completo para el frontend: [pensumKey => [gradoId => [areaIds]]].
+     *
+     * @return array<string, array<int, array<int, int>>>
+     */
+    public function mapaPensumPorGrado(): array
+    {
+        $filas = GradoAreaFormacion::where('status', true)
+            ->get(['pensum_id', 'grado_id', 'area_formacion_id']);
+
+        $mapa = ['default' => []];
+        foreach ($filas as $f) {
+            $gId = (int) $f->grado_id;
+            $aId = (int) $f->area_formacion_id;
+            $mapa['default'][$gId][$aId] = $aId;
+
+            if ($f->pensum_id) {
+                $pKey = (string) $f->pensum_id;
+                $mapa[$pKey][$gId][$aId] = $aId;
+            }
+        }
+
+        foreach ($mapa as $pKey => $porGrado) {
+            foreach ($porGrado as $gId => $ids) {
+                $mapa[$pKey][$gId] = array_values($ids);
+            }
+        }
+
+        return $mapa;
     }
 
     /**
@@ -146,6 +256,10 @@ class NotaMateriaPendienteService
         $gradoOrigenFinal = $gradoOrigenId
             ?? $existentes->first()?->grado_origen_id
             ?? $this->inferirGradoAnterior($inscripcion);
+
+        if ($errorPensum = $this->errorAreaFueraDePensum($inscripcion, $areaFormacionId, $gradoOrigenFinal)) {
+            throw new DomainException($errorPensum);
+        }
 
         $cargaId = CargaAcademica::where('area_formacion_id', $areaFormacionId)
             ->where('activa', true)

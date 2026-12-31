@@ -6,6 +6,7 @@ use App\Enums\EstadoLapso;
 use App\Models\AnioEscolar;
 use App\Models\CargaAcademica;
 use App\Models\Inscripcion;
+use App\Models\NotaLapso;
 use App\Models\Lapso;
 use App\Models\Seccion;
 use App\Services\Notas\CargaNotasService;
@@ -245,8 +246,32 @@ class ReporteNotasController extends Controller
     {
         abort_if(auth()->user()->esSoloDocente(), 403, 'Los docentes no tienen acceso a los reportes estadísticos.');
 
-        $anio = AnioEscolarSeleccionado::modelo();
-        $hastaLapso = max(1, min(3, (int) $request->query('lapso', 3)));
+        $anios = AnioEscolar::orderByDesc('inicio_anio_escolar')->get();
+        $anioIdParam = $request->query('anio_escolar_id') ? (int) $request->query('anio_escolar_id') : null;
+        $anio = $anioIdParam
+            ? ($anios->firstWhere('id', $anioIdParam) ?? AnioEscolarSeleccionado::modelo())
+            : (AnioEscolarSeleccionado::modelo() ?? $anios->first());
+
+        $lapsosAnio = $anio
+            ? Lapso::where('anio_escolar_id', $anio->id)->orderBy('numero')->get()
+            : collect();
+
+        $lapsosConDatos = $lapsosAnio->isNotEmpty()
+            ? NotaLapso::whereIn('lapso_id', $lapsosAnio->pluck('id'))
+                ->distinct()
+                ->pluck('lapso_id')
+                ->map(fn ($id) => (int) ($lapsosAnio->firstWhere('id', $id)?->numero ?? 0))
+                ->filter()
+                ->unique()
+                ->sort()
+                ->values()
+                ->all()
+            : [];
+
+        $hastaLapso = $request->has('lapso')
+            ? max(1, min(3, (int) $request->query('lapso', 1)))
+            : ($lapsosConDatos !== [] ? max($lapsosConDatos) : 1);
+
         $seccionId = $request->query('seccion_id') ? (int) $request->query('seccion_id') : null;
 
         $secciones = $anio
@@ -261,36 +286,45 @@ class ReporteNotasController extends Controller
                 ->values()
             : collect();
 
+        if ($seccionId !== null && ! $secciones->contains('id', $seccionId)) {
+            $seccionId = null;
+        }
+
         $datos = $anio
             ? $service->datosEstadisticaPromedios($anio, $hastaLapso, $seccionId)
             : null;
 
         return view('admin.notas.reportes.estadistica', compact(
+            'anios',
             'anio',
             'secciones',
             'seccionId',
             'hastaLapso',
+            'lapsosConDatos',
             'datos'
         ));
     }
 
-    public function estadisticaPdf(Request $request, ReporteNotasService $service,ConfiguracionReporteService $cfgService): Response
+    public function estadisticaPdf(Request $request, ReporteNotasService $service, ConfiguracionReporteService $cfgService): Response
     {
         abort_if(auth()->user()->esSoloDocente(), 403, 'Los docentes no tienen acceso a los reportes estadísticos.');
 
-        $anio = AnioEscolarSeleccionado::modelo();
+        $anio = $request->query('anio_escolar_id')
+            ? AnioEscolar::findOrFail((int) $request->query('anio_escolar_id'))
+            : AnioEscolarSeleccionado::modelo();
         abort_if(! $anio, 404, 'No hay un año escolar seleccionado.');
 
         $hastaLapso = max(1, min(3, (int) $request->query('lapso', 3)));
         $seccionId = $request->query('seccion_id') ? (int) $request->query('seccion_id') : null;
 
-        $datos = $service->datosEstadisticaPromedios($anio, $hastaLapso, $seccionId);
+        $datos = $cfgService->enriquecerDatos(
+            'estadistica_promedios',
+            $service->datosEstadisticaPromedios($anio, $hastaLapso, $seccionId)
+        );
 
-      $datos = $cfgService->enriquecerDatos('estadistica_promedios', $datos);
-
-      return $cfgService->aplicarPapel(
-          Pdf::loadView('admin.notas.reportes.pdf.estadistica', $datos),
-          $datos['cfgReporte']
-      )->stream("estadistica_promedios_lapso{$hastaLapso}.pdf");
+        return $cfgService->aplicarPapel(
+            Pdf::loadView('admin.notas.reportes.pdf.estadistica', $datos),
+            $datos['cfgReporte']
+        )->stream("estadistica_promedios_lapso{$hastaLapso}.pdf");
     }
 }

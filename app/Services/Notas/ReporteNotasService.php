@@ -1035,8 +1035,17 @@ class ReporteNotasService
 
         $lapsoRef = Lapso::where('anio_escolar_id', $anio->id)
             ->where('numero', '<=', $hastaLapsoNumero)
+            ->whereExists(function ($q) {
+                $q->selectRaw('1')
+                    ->from('nota_lapsos')
+                    ->whereColumn('nota_lapsos.lapso_id', 'lapsos.id');
+            })
             ->orderByDesc('numero')
-            ->first();
+            ->first()
+            ?? Lapso::where('anio_escolar_id', $anio->id)
+                ->where('numero', '<=', $hastaLapsoNumero)
+                ->orderByDesc('numero')
+                ->first();
 
         $seccionesQuery = Seccion::with('grado')
             ->whereHas('grado')

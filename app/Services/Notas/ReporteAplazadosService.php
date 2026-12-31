@@ -5,15 +5,15 @@ namespace App\Services\Notas;
 use App\Models\AnioEscolar;
 use App\Models\ConfiguracionEvaluacion;
 use App\Models\Corte;
-use App\Models\CorteNota;
 use App\Models\Institucion;
 use App\Models\Lapso;
 use App\Models\User;
-use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Reporte analítico de estudiantes aplazados (reprobados) por sección, área de formación
- * y corte evaluativo, usando la nota efectiva del corte (nota_art_112 ?? nota_corte).
+ * y corte evaluativo, usando la nota efectiva del corte (COALESCE(nota_art_112, nota_corte)).
+ * Optimizado con consultas SQL agregadas para responder en milisegundos.
  */
 class ReporteAplazadosService
 {
@@ -41,93 +41,131 @@ class ReporteAplazadosService
 
         $lapsoIds = $lapsoId ? [$lapsoId] : $lapsos->pluck('id')->all();
 
-        $query = CorteNota::with([
-            'cargaAcademica.areaFormacion',
-            'cargaAcademica.gradoSeccion.grado',
-            'cargaAcademica.gradoSeccion.seccion',
-            'cargaAcademica.docente.persona',
-            'lapso',
-            'corte',
-            'inscripcion.alumno.persona',
-        ])
-            ->whereIn('lapso_id', $lapsoIds === [] ? [-1] : $lapsoIds)
-            ->whereNotNull('nota_corte');
+        $baseQuery = function () use ($lapsoIds, $corteId, $seccionId, $areaId, $soloDocenteId) {
+            $q = DB::table('corte_notas as cn')
+                ->join('cargas_academicas as ca', 'ca.id', '=', 'cn.carga_academica_id')
+                ->leftJoin('area_formacions as af', 'af.id', '=', 'ca.area_formacion_id')
+                ->leftJoin('grado_seccion as gs', 'gs.id', '=', 'ca.grado_seccion_id')
+                ->leftJoin('grados as g', 'g.id', '=', 'gs.grado_id')
+                ->leftJoin('seccions as s', 's.id', '=', 'gs.seccion_id')
+                ->leftJoin('docentes as d', 'd.id', '=', 'ca.docente_id')
+                ->leftJoin('personas as pd', 'pd.id', '=', 'd.persona_id')
+                ->join('lapsos as l', 'l.id', '=', 'cn.lapso_id')
+                ->join('cortes as c', 'c.id', '=', 'cn.corte_id')
+                ->whereIn('cn.lapso_id', $lapsoIds === [] ? [-1] : $lapsoIds)
+                ->whereNotNull('cn.nota_corte');
 
-        if ($corteId) {
-            $query->where('corte_id', $corteId);
-        }
+            if ($corteId) {
+                $q->where('cn.corte_id', $corteId);
+            }
+            if ($seccionId) {
+                $q->where('gs.seccion_id', $seccionId);
+            }
+            if ($areaId) {
+                $q->where('ca.area_formacion_id', $areaId);
+            }
+            if ($soloDocenteId !== null) {
+                $q->where('ca.docente_id', $soloDocenteId);
+            }
 
-        if ($seccionId || $areaId || $soloDocenteId !== null) {
-            $query->whereHas('cargaAcademica', function ($q) use ($seccionId, $areaId, $soloDocenteId) {
-                if ($seccionId) {
-                    $q->whereHas('gradoSeccion', fn ($gs) => $gs->where('seccion_id', $seccionId));
-                }
-                if ($areaId) {
-                    $q->where('area_formacion_id', $areaId);
-                }
-                if ($soloDocenteId !== null) {
-                    $q->where('docente_id', $soloDocenteId);
-                }
-            });
-        }
+            return $q;
+        };
 
-        $todasNotas = $query->get();
+        // 1. Consulta SQL agregada: resumen por (Carga + Corte) y total global de evaluaciones
+        $filasAgrupadas = $baseQuery()
+            ->selectRaw(
+                'cn.carga_academica_id, cn.corte_id,
+                COUNT(*) as evaluados,
+                SUM(CASE WHEN COALESCE(cn.nota_art_112, cn.nota_corte) < ? THEN 1 ELSE 0 END) as aplazados,
+                MAX(g.numero_grado) as numero_grado,
+                MAX(s.nombre) as seccion_nombre,
+                MAX(af.nombre_area_formacion) as area_nombre,
+                MAX(pd.primer_nombre) as doc_pnom,
+                MAX(pd.segundo_nombre) as doc_snom,
+                MAX(pd.primer_apellido) as doc_pape,
+                MAX(pd.segundo_apellido) as doc_sape,
+                MAX(l.numero) as lapso_numero,
+                MAX(c.numero) as corte_numero',
+                [$notaAprobatoria]
+            )
+            ->groupBy('cn.carga_academica_id', 'cn.corte_id')
+            ->get();
 
-        // 1. Resumen agrupado por (Sección + Área + Lapso + Corte)
-        $resumen = $todasNotas
-            ->groupBy(fn (CorteNota $cn) => "{$cn->carga_academica_id}_{$cn->corte_id}")
-            ->map(function (Collection $grupo) use ($notaAprobatoria) {
-                /** @var CorteNota $primero */
-                $primero = $grupo->first();
-                $carga = $primero->cargaAcademica;
-                $seccion = $carga?->gradoSeccion?->seccion;
-                $grado = $carga?->gradoSeccion?->grado;
+        $totalEvaluados = (int) $filasAgrupadas->sum('evaluados');
 
-                $evaluados = $grupo->count();
-                $aplazados = $grupo->filter(fn (CorteNota $cn) => $cn->notaEfectiva() < $notaAprobatoria)->count();
-                $aprobados = $evaluados - $aplazados;
+        $resumen = $filasAgrupadas
+            ->filter(fn ($r) => (int) $r->aplazados > 0)
+            ->map(function ($r) {
+                $evaluados = (int) $r->evaluados;
+                $aplazados = (int) $r->aplazados;
                 $porcentaje = $evaluados > 0 ? round(($aplazados * 100) / $evaluados, 2) : 0.0;
+                $docNombre = preg_replace('/\s+/', ' ', trim(
+                    ($r->doc_pnom ?? '') . ' ' . ($r->doc_snom ?? '') . ' ' . ($r->doc_pape ?? '') . ' ' . ($r->doc_sape ?? '')
+                ));
 
                 return [
-                    'seccion_etiqueta' => trim(($grado?->nombre_grado ?? '') . ' ' . ($seccion?->nombre ?? '')),
-                    'area_nombre' => $carga?->areaFormacion?->nombre_area_formacion ?? 'Área',
-                    'docente' => $carga?->docente?->nombre_completo ?? '—',
-                    'lapso_numero' => $primero->lapso?->numero ?? 0,
-                    'corte_numero' => $primero->corte?->numero ?? 0,
-                    'periodo_etiqueta' => 'Lapso ' . ($primero->lapso?->numero ?? '?') . ' / Corte ' . ($primero->corte?->numero ?? '?'),
+                    'seccion_etiqueta' => trim($this->formatearGrado($r->numero_grado) . ' ' . ($r->seccion_nombre ?? '')),
+                    'area_nombre' => $r->area_nombre ?? 'Área',
+                    'docente' => $docNombre !== '' ? $docNombre : '—',
+                    'lapso_numero' => (int) ($r->lapso_numero ?? 0),
+                    'corte_numero' => (int) ($r->corte_numero ?? 0),
+                    'periodo_etiqueta' => 'Lapso ' . ($r->lapso_numero ?? '?') . ' / Corte ' . ($r->corte_numero ?? '?'),
                     'evaluados' => $evaluados,
                     'aplazados' => $aplazados,
-                    'aprobados' => $aprobados,
+                    'aprobados' => $evaluados - $aplazados,
                     'porcentaje_aplazados' => $porcentaje,
                 ];
             })
-            ->filter(fn (array $r) => $r['aplazados'] > 0)
             ->sortByDesc('porcentaje_aplazados')
             ->values();
 
-        // 2. Relación nominal detallada de cada estudiante aplazado y en qué corte aplazó
-        $detalleEstudiantes = $todasNotas
-            ->filter(fn (CorteNota $cn) => $cn->notaEfectiva() < $notaAprobatoria)
-            ->map(function (CorteNota $cn) {
-                $carga = $cn->cargaAcademica;
-                $p = $cn->inscripcion?->alumno?->persona;
-                $nombreEst = trim(
-                    ($p?->primer_apellido ?? '') . ' ' . ($p?->segundo_apellido ?? '') . ', ' . ($p?->primer_nombre ?? '') . ' ' . ($p?->segundo_nombre ?? '')
-                );
+        // 2. Consulta SQL solo de registros aplazados (sin hidratar modelos ni notas aprobadas)
+        $filasDetalle = $baseQuery()
+            ->join('inscripcions as i', 'i.id', '=', 'cn.inscripcion_id')
+            ->leftJoin('alumnos as al', 'al.id', '=', 'i.alumno_id')
+            ->leftJoin('personas as pe', 'pe.id', '=', 'al.persona_id')
+            ->whereRaw('COALESCE(cn.nota_art_112, cn.nota_corte) < ?', [$notaAprobatoria])
+            ->select([
+                'cn.inscripcion_id',
+                'cn.nota_corte',
+                'cn.nota_art_112',
+                'pe.numero_documento as cedula',
+                'pe.primer_apellido as est_pape',
+                'pe.segundo_apellido as est_sape',
+                'pe.primer_nombre as est_pnom',
+                'pe.segundo_nombre as est_snom',
+                'g.numero_grado',
+                's.nombre as seccion_nombre',
+                'af.nombre_area_formacion as area_nombre',
+                'pd.primer_nombre as doc_pnom',
+                'pd.primer_apellido as doc_pape',
+                'l.numero as lapso_numero',
+                'c.numero as corte_numero',
+            ])
+            ->get();
+
+        $detalleEstudiantes = $filasDetalle
+            ->map(function ($r) {
+                $apellidos = trim(($r->est_pape ?? '') . ' ' . ($r->est_sape ?? ''));
+                $nombres = trim(($r->est_pnom ?? '') . ' ' . ($r->est_snom ?? ''));
+                $nombreEst = trim($apellidos . ', ' . $nombres, ' ,');
+                $docNombre = preg_replace('/\s+/', ' ', trim(($r->doc_pnom ?? '') . ' ' . ($r->doc_pape ?? '')));
+                $notaCorte = (int) $r->nota_corte;
+                $notaArt112 = $r->nota_art_112 !== null ? (int) $r->nota_art_112 : null;
 
                 return [
-                    'inscripcion_id' => $cn->inscripcion_id,
-                    'cedula' => $p?->numero_documento ?? '—',
-                    'estudiante' => $nombreEst,
-                    'seccion' => trim(($carga?->gradoSeccion?->grado?->nombre_grado ?? '') . ' ' . ($carga?->gradoSeccion?->seccion?->nombre ?? '')),
-                    'area' => $carga?->areaFormacion?->nombre_area_formacion ?? 'Área',
-                    'docente' => $carga?->docente?->nombre_completo ?? '—',
-                    'lapso_numero' => $cn->lapso?->numero ?? 0,
-                    'corte_numero' => $cn->corte?->numero ?? 0,
-                    'periodo' => 'Lapso ' . ($cn->lapso?->numero ?? '?') . ' · Corte ' . ($cn->corte?->numero ?? '?'),
-                    'nota_corte' => (int) $cn->nota_corte,
-                    'nota_art_112' => $cn->nota_art_112 !== null ? (int) $cn->nota_art_112 : null,
-                    'nota_efectiva' => $cn->notaEfectiva(),
+                    'inscripcion_id' => (int) $r->inscripcion_id,
+                    'cedula' => $r->cedula ?? '—',
+                    'estudiante' => $nombreEst !== '' ? $nombreEst : '—',
+                    'seccion' => trim($this->formatearGrado($r->numero_grado) . ' ' . ($r->seccion_nombre ?? '')),
+                    'area' => $r->area_nombre ?? 'Área',
+                    'docente' => $docNombre !== '' ? $docNombre : '—',
+                    'lapso_numero' => (int) ($r->lapso_numero ?? 0),
+                    'corte_numero' => (int) ($r->corte_numero ?? 0),
+                    'periodo' => 'Lapso ' . ($r->lapso_numero ?? '?') . ' · Corte ' . ($r->corte_numero ?? '?'),
+                    'nota_corte' => $notaCorte,
+                    'nota_art_112' => $notaArt112,
+                    'nota_efectiva' => $notaArt112 ?? $notaCorte,
                 ];
             })
             ->sortBy(fn (array $d) => sprintf(
@@ -139,7 +177,6 @@ class ReporteAplazadosService
             ))
             ->values();
 
-        $totalEvaluados = $todasNotas->count();
         $totalAplazados = $detalleEstudiantes->count();
         $estudiantesUnicos = $detalleEstudiantes->pluck('inscripcion_id')->unique()->count();
         $pctGlobal = $totalEvaluados > 0 ? round(($totalAplazados * 100) / $totalEvaluados, 2) : 0.0;
@@ -163,6 +200,25 @@ class ReporteAplazadosService
             ],
             'fecha_emision' => now('America/Caracas')->format('d/m/Y'),
         ];
+    }
+
+    private function formatearGrado(?string $numeroGrado): string
+    {
+        $val = trim((string) ($numeroGrado ?? ''));
+        if ($val === '') {
+            return '';
+        }
+
+        return match ($val) {
+            '1', '1er Año', '1ero', '1er' => '1er Año',
+            '2', '2do Año', '2do' => '2do Año',
+            '3', '3er Año', '3ero', '3er' => '3er Año',
+            '4', '4to Año', '4to' => '4to Año',
+            '5', '5to Año', '5to' => '5to Año',
+            default => str_contains(mb_strtolower($val), 'año') || str_contains(mb_strtolower($val), 'grado')
+                ? $val
+                : $val . '° Año',
+        };
     }
 
     private function resolverLogoPath(?Institucion $institucion): ?string

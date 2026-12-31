@@ -11,7 +11,7 @@
         .kpi-value { font-size: 1.85rem; font-weight: 700; color: #1e293b; margin-top: 0.25rem; }
         .barra-wrap { background: #e2e8f0; border-radius: 999px; height: 10px; overflow: hidden; min-width: 110px; }
         .barra-fill { height: 100%; border-radius: 999px; }
-        .filtros-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: end; }
+        .filtros-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; align-items: end; }
         @media (max-width: 767px) { .filtros-grid { grid-template-columns: 1fr; } }
     </style>
 @stop
@@ -38,7 +38,7 @@
                     <i class="fas fa-arrow-left me-1"></i> Volver a Boletines y Sábana
                 </a>
                 @if ($anio)
-                    <a href="{{ route('admin.reportes_notas.estadistica_pdf', ['lapso' => $hastaLapso, 'seccion_id' => $seccionId]) }}"
+                    <a href="{{ route('admin.reportes_notas.estadistica_pdf', ['anio_escolar_id' => $anio->id, 'lapso' => $hastaLapso, 'seccion_id' => $seccionId]) }}"
                         target="_blank" class="btn btn-danger">
                         <i class="fas fa-file-pdf me-1"></i> Exportar Reporte PDF
                     </a>
@@ -60,6 +60,18 @@
                 <div class="card-body-modern p-3">
                     <form method="GET" action="{{ route('admin.reportes_notas.estadistica') }}" class="filtros-grid">
                         <div>
+                            <label for="filtro_anio_est" class="form-label-modern">Año Escolar:</label>
+                            <select id="filtro_anio_est" name="anio_escolar_id" class="form-control-modern w-100"
+                                onchange="document.getElementById('filtro_seccion_est').value=''; document.getElementById('filtro_lapso_est').disabled=true; this.form.submit()">
+                                @foreach ($anios as $anOpt)
+                                    <option value="{{ $anOpt->id }}" @selected($anio->id === $anOpt->id)>
+                                        {{ $anOpt->inicio_anio_escolar->format('Y') }} - {{ $anOpt->cierre_anio_escolar->format('Y') }}
+                                        ({{ $anOpt->status }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
                             <label for="filtro_seccion_est" class="form-label-modern">Filtrar por Año y Sección</label>
                             <select id="filtro_seccion_est" name="seccion_id" class="form-control-modern w-100" onchange="this.form.submit()">
                                 <option value="">Todas las secciones del año</option>
@@ -74,13 +86,24 @@
                             <label for="filtro_lapso_est" class="form-label-modern">Lapso:</label>
                             <select id="filtro_lapso_est" name="lapso" class="form-control-modern w-100" onchange="this.form.submit()">
                                 @foreach ([1 => 'Lapso 1', 2 => 'Lapso 2', 3 => 'Lapso 3 (Final)'] as $numL => $etiqL)
-                                    <option value="{{ $numL }}" @selected($hastaLapso === $numL)>{{ $etiqL }}</option>
+                                    @php $tieneDatosL = in_array($numL, $lapsosConDatos ?? [], true); @endphp
+                                    <option value="{{ $numL }}" @selected($hastaLapso === $numL)>
+                                        {{ $etiqL }} {{ $tieneDatosL ? '· Con datos oficiales' : '· Sin cierre aún' }}
+                                    </option>
                                 @endforeach
                             </select>
                         </div>
                     </form>
                 </div>
             </div>
+
+            @if (empty($lapsosConDatos))
+                <div class="alert alert-warning mb-4">
+                    <i class="fas fa-info-circle me-1"></i>
+                    El año escolar <strong>{{ $anio->inicio_anio_escolar->format('Y') }} - {{ $anio->cierre_anio_escolar->format('Y') }}</strong>
+                    aún no tiene notas oficiales congeladas por Cierre de Lapso. Puedes cerrar un lapso o cambiar el filtro de <strong>Año Escolar</strong> arriba (por ejemplo a <strong>2025 - 2026</strong>) para consultar promedios cerrados.
+                </div>
+            @endif
 
             {{-- Tarjetas KPI --}}
             <div class="kpi-grid">

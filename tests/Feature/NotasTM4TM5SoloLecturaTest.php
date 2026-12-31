@@ -764,4 +764,51 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
             ->assertSee('Alerta de Cierre de Lapso')
             ->assertSee('Avance de carga por corte');
     }
+
+    public function test_materia_pendiente_valida_area_contra_pensum_del_grado_de_origen(): void
+    {
+        $mesActual = (int) now('America/Caracas')->month;
+        $this->config->update(['mes_momento_1' => $mesActual]);
+
+        $castellano = AreaFormacion::create([
+            'nombre_area_formacion' => 'Castellano',
+            'codigo_area' => 910,
+            'siglas' => 'CAS',
+            'bloques_semanales' => 4,
+            'status' => true,
+        ]);
+        $biologia = AreaFormacion::create([
+            'nombre_area_formacion' => 'Biología',
+            'codigo_area' => 911,
+            'siglas' => 'BIO',
+            'bloques_semanales' => 4,
+            'status' => true,
+        ]);
+
+        // Pensum de 1er Año (gradoAnterior): solo tiene Castellano (NO Biología)
+        GradoAreaFormacion::create([
+            'grado_id' => $this->gradoAnterior->id,
+            'area_formacion_id' => $castellano->id,
+            'escala' => 'numerica',
+            'status' => true,
+        ]);
+
+        // Intentar asignar Biología a estudiante de 2do Año (origen 1er Año) -> rechazado
+        $this->actingAs($this->admin)
+            ->post(route('admin.materia_pendiente.guardar'), [
+                'inscripcion_id' => $this->inscripciones[0]->id,
+                'area_formacion_id' => $biologia->id,
+                'momentos' => [1 => 12],
+            ])
+            ->assertSessionHasErrors('area_formacion_id');
+
+        // Asignar Castellano (sí está en pensum de 1er Año) -> permitido
+        $this->actingAs($this->admin)
+            ->post(route('admin.materia_pendiente.guardar'), [
+                'inscripcion_id' => $this->inscripciones[0]->id,
+                'area_formacion_id' => $castellano->id,
+                'momentos' => [1 => 12],
+            ])
+            ->assertSessionHas('success');
+    }
 }
