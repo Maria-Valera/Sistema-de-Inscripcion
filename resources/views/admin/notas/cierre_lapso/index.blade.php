@@ -5,6 +5,7 @@
 @section('css')
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
     <link rel="stylesheet" href="{{ asset('css/modal-styles.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/maria-tablas.css') }}">
     <style>
         .badge-estado { padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
         .badge-planificado, .badge-planificacion { background: #e5e7eb; color: #374151; }
@@ -176,14 +177,14 @@
                     @endcan
                 </div>
                 <div class="card-body-modern p-3">
-                    <div class="table-wrapper">
+                    <div class="table-wrapper" style="max-height: 360px; overflow-y: auto;">
                         <table class="table-modern table-ajustada">
                             <thead>
                                 <tr>
-                                    <th>Docente</th>
-                                    <th>Contacto (para llamar)</th>
-                                    <th>Área / Sección</th>
-                                    <th>Detalle de faltantes</th>
+                                    <th style="width: 22%;">Docente</th>
+                                    <th style="width: 24%;">Contacto (para llamar)</th>
+                                    <th style="width: 24%;">Área / Sección</th>
+                                    <th style="width: 30%;">Detalle de faltantes</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -195,16 +196,18 @@
                                         </td>
                                         <td>
                                             <div><i class="fas fa-phone text-danger me-1"></i> <strong>{{ $dp['telefono'] ?? 'Sin teléfono' }}</strong></div>
-                                            <small class="text-muted">{{ $dp['email'] ?? 'Sin correo' }}</small>
+                                            <small class="text-muted" style="word-break: break-all;">{{ $dp['email'] ?? 'Sin correo' }}</small>
                                         </td>
                                         <td>
                                             <strong>{{ $dp['area'] ?? '—' }}</strong>
                                             <small class="d-block text-muted">{{ $dp['seccion'] ?? '—' }}</small>
                                         </td>
                                         <td>
-                                            @foreach ($dp['cortes_faltantes'] ?? [] as $cf)
-                                                <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle me-1 mb-1">{{ $cf }}</span>
-                                            @endforeach
+                                            <div class="d-flex flex-wrap gap-1">
+                                                @foreach ($dp['cortes_faltantes'] ?? [] as $cf)
+                                                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle" style="white-space: normal; text-align: left;">{{ $cf }}</span>
+                                                @endforeach
+                                            </div>
                                         </td>
                                     </tr>
                                 @endforeach
@@ -256,7 +259,7 @@
 
             <div class="card-body-modern">
                 <div class="table-wrapper">
-                    <table class="table-modern">
+                    <table class="table-modern table-ajustada">
                         <thead>
                             <tr>
                                 <th>Área / Grupo</th>
@@ -323,7 +326,7 @@
 
             <div class="card-body-modern">
                 <div class="table-wrapper">
-                    <table class="table-modern">
+                    <table class="table-modern table-ajustada">
                         <thead>
                             <tr>
                                 <th>Estudiante</th>
@@ -468,7 +471,7 @@
                 @endif
 
                 <div class="table-wrapper">
-                    <table class="table-modern">
+                    <table class="table-modern table-ajustada">
                         <thead>
                             <tr>
                                 <th>Estudiante</th>
@@ -491,7 +494,7 @@
                                         <small class="text-muted">{{ $ced }}</small>
                                     </td>
                                     <td>
-                                        <div>
+                                        <div class="d-flex flex-wrap gap-1">
                                             @foreach ($fila['lapso']['areas'] as $a)
                                                 <span class="area-chip">
                                                     {{ $a['nombre'] }}: <strong>{{ str_pad((string) $a['nota'], 2, '0', STR_PAD_LEFT) }}</strong>
