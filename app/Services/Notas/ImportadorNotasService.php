@@ -55,10 +55,11 @@ class ImportadorNotasService
             ? Calificacion::where('carga_academica_id', $carga->id)->where('lapso_id', $lapso->id)->get()->keyBy('inscripcion_id')
             : ($corte ? CorteNota::where('carga_academica_id', $carga->id)->where('corte_id', $corte->id)->get()->keyBy('inscripcion_id') : collect());
 
+        $cedDocente = $carga->docente?->persona?->numero_documento ?? '';
         $filas = [
             ['PLANTILLA DE IMPORTACION DE NOTAS'],
             ['Area de Formacion:', $areaNom, 'Seccion:', $secNom],
-            ['Periodo:', $periodoLbl, 'Docente:', $carga->docente?->nombre_completo ?? ''],
+            ['Periodo:', $periodoLbl, 'Docente:', $carga->docente?->nombre_completo ?? '', 'Cedula Docente:', $cedDocente],
             [],
             $esCualitativa
                 ? ['N°', 'CEDULA', 'APELLIDOS Y NOMBRES', 'LITERAL (A-E)', 'INASISTENCIAS', 'OBSERVACION']
@@ -118,6 +119,7 @@ class ImportadorNotasService
         }
 
         $hojas = $this->excel->leerHojas($rutaArchivo, $extension);
+        $this->validarMetadatosArchivo($hojas, $carga);
         $items = [];
         $advertencias = [];
         $omitidas = 0;
@@ -234,6 +236,7 @@ class ImportadorNotasService
         }
 
         $hojas = $this->excel->leerHojas($rutaArchivo, $extension);
+        $this->validarMetadatosArchivo($hojas, $carga);
         $items = [];
         $advertencias = [];
         $omitidas = 0;
@@ -434,5 +437,92 @@ class ImportadorNotasService
             'Á' => 'A', 'É' => 'E', 'Í' => 'I', 'Ó' => 'O', 'Ú' => 'U', 'Ñ' => 'N',
             'á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ñ' => 'n',
         ]);
+    }
+
+        /**
+     * Valida que el archivo Excel/CSV corresponda exactamente al Área de Formación (materia),
+     * Año/Sección y Cédula del Docente de la carga seleccionada (si el archivo incluye estos metadatos).
+     *
+     * @param  array<string, array<int, array<int, string>>>  $hojas
+     */
+    private function validarMetadatosArchivo(array $hojas, CargaAcademica $carga): void
+    {
+        $carga->loadMissing(['areaFormacion', 'grupoEstable', 'gradoSeccion.grado', 'gradoSeccion.seccion', 'docente.persona']);
+
+        $meta = ['area' => null, 'seccion' => null, 'cedula_docente' => null];
+
+        foreach ($hojas as $filas) {
+            $limite = min(15, count($filas));
+            for ($r = 0; $r < $limite; $r++) {
+                $fila = $filas[$r];
+                foreach ($fila as $c => $val) {
+                    $norm = $this->sinAcentos(strtoupper(trim((string) $val)));
+                    $siguiente = trim((string) ($fila[$c + 1] ?? ''));
+                    if ($siguiente === '' && isset($fila[$c + 2])) {
+                        $siguiente = trim((string) $fila[$c + 2]);
+                    }
+                    if ($siguiente === '') {
+                        continue;
+                    }
+
+                    if ($meta['area'] === null && (str_contains($norm, 'AREA DE FORMACION') || $norm === 'MATERIA:' || $norm === 'ASIGNATURA:')) {
+                        $meta['area'] = $siguiente;
+                    } elseif ($meta['seccion'] === null && ($norm === 'SECCION:' || str_contains($norm, 'ANO Y SECCION') || str_contains($norm, 'GRADO Y SECCION'))) {
+                        $meta['seccion'] = $siguiente;
+                    } elseif ($meta['cedula_docente'] === null && (str_contains($norm, 'CEDULA DOCENTE') || str_contains($norm, 'C.I. DOCENTE') || str_contains($norm, 'CI DOCENTE'))) {
+                        $meta['cedula_docente'] = $siguiente;
+                    }
+                }
+            }
+        }
+
+        // 1. Validar Cédula del Docente (si el archivo la trae)
+        if ($meta['cedula_docente'] !== null) {
+            $cedArchivo = $this->normalizarCedula($meta['cedula_docente']);
+            $cedEsperada = $this->normalizarCedula((string) ($carga->docente?->persona?->numero_documento ?? ''));
+            if ($cedArchivo !== '' && $cedEsperada !== '' && $cedArchivo !== $cedEsperada) {
+                $nomDoc = $carga->docente?->nombre_completo ?? 'el docente seleccionado';
+                throw new DomainException(
+                    "Archivo rechazado por cédula de docente: el Excel corresponde a la C.I. {$meta['cedula_docente']}, pero la carga seleccionada pertenece a {$nomDoc} (C.I. {$carga->docente?->persona?->numero_documento})."
+                );
+            }
+        }
+
+        // 2. Validar Área de Formación / Materia (si el archivo la trae)
+        if ($meta['area'] !== null) {
+            $areaEsperada = $carga->tipo === TipoAsignacionNota::GrupoEstable
+                ? (string) ($carga->grupoEstable?->nombre_grupo_estable ?? '')
+                : (string) ($carga->areaFormacion?->nombre_area_formacion ?? '');
+
+            $aArch = $this->normalizarEtiqueta($meta['area']);
+            $aEsp = $this->normalizarEtiqueta($areaEsperada);
+
+            if ($aArch !== '' && $aEsp !== '' && ! str_contains($aArch, $aEsp) && ! str_contains($aEsp, $aArch)) {
+                throw new DomainException(
+                    "Archivo rechazado por materia: el Excel corresponde a \"{$meta['area']}\", pero tienes seleccionada \"{$areaEsperada}\". Verifica el área de formación antes de importar."
+                );
+            }
+        }
+
+        // 3. Validar Año y Sección (si el archivo la trae y la carga es de sección)
+        if ($meta['seccion'] !== null && $carga->gradoSeccion) {
+            $secEsperada = trim(($carga->gradoSeccion->grado?->nombre_grado ?? '') . ' ' . ($carga->gradoSeccion->seccion?->nombre ?? ''));
+            $sArch = $this->normalizarEtiqueta($meta['seccion']);
+            $sEsp = $this->normalizarEtiqueta($secEsperada);
+
+            if ($sArch !== '' && $sEsp !== '' && $sArch !== $sEsp && ! str_contains($sArch, $sEsp) && ! str_contains($sEsp, $sArch)) {
+                throw new DomainException(
+                    "Archivo rechazado por sección: el Excel corresponde a \"{$meta['seccion']}\", pero seleccionaste \"{$secEsperada}\"."
+                );
+            }
+        }
+    }
+
+    private function normalizarEtiqueta(string $texto): string
+    {
+        $limpio = preg_replace('/\[grupo estable\]/i', '', $texto) ?? $texto;
+        $limpio = $this->sinAcentos(strtolower(trim($limpio)));
+
+        return preg_replace('/[^a-z0-9]+/', '', $limpio) ?? '';
     }
 }

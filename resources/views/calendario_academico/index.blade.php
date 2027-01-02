@@ -82,13 +82,18 @@
                 </div>
             </div>
 
-            @can('calendario_academico.gestionar')
-                @if (\App\Support\AnioEscolarSeleccionado::esActual() && $puedeCrear)
-                    <button class="btn-hero-white" onclick="window.location='{{ route('admin.calendario_academico.create_manual') }}'">
-                        <i class="fas fa-calendar-plus me-1"></i> <span>Crear nuevo calendario</span>
-                    </button>
-                @endif
-            @endcan
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <a href="{{ route('admin.calendario_academico.eventos_anuales.index') }}" class="btn-hero-white" style="text-decoration: none;">
+                    <i class="fas fa-sync-alt"></i> <span>Eventos Anuales y Feriados</span>
+                </a>
+                @can('calendario_academico.gestionar')
+                    @if (\App\Support\AnioEscolarSeleccionado::esActual() && $puedeCrear)
+                        <button class="btn-hero-white" onclick="window.location='{{ route('admin.calendario_academico.create_manual') }}'">
+                            <i class="fas fa-calendar-plus me-1"></i> <span>Crear nuevo calendario</span>
+                        </button>
+                    @endif
+                @endcan
+            </div>
 
         </div>
     </div>

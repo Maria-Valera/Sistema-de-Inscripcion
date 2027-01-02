@@ -4,6 +4,7 @@
 
 @section('css')
     <link rel="stylesheet" href="{{ asset('css/index.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/maria-tablas.css') }}">
     <style>
         .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
         .kpi-card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 1.1rem 1.25rem; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04); }
@@ -155,7 +156,7 @@
                 </div>
                 <div class="card-body-modern">
                     <div class="table-wrapper">
-                        <table class="table-modern">
+                        <table class="table-modern table-ajustada">
                             <thead>
                                 <tr>
                                     <th>Sección</th>
@@ -221,7 +222,7 @@
                 </div>
                 <div class="card-body-modern">
                     <div class="table-wrapper">
-                        <table class="table-modern">
+                        <table class="table-modern table-ajustada">
                             <thead>
                                 <tr>
                                     <th>Cédula</th>
@@ -235,7 +236,8 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @forelse ($datos['detalle'] as $d)
+                                @php $detalleWeb = $datos['detalle']->take(300); @endphp
+                                @forelse ($detalleWeb as $d)
                                     <tr class="fila-aplazado" data-texto="{{ strtolower($d['cedula'] . ' ' . $d['estudiante'] . ' ' . $d['seccion'] . ' ' . $d['area'] . ' ' . $d['periodo']) }}">
                                         <td>{{ $d['cedula'] }}</td>
                                         <td><strong>{{ $d['estudiante'] }}</strong></td>
@@ -254,6 +256,12 @@
                             </tbody>
                         </table>
                     </div>
+                    @if ($datos['detalle']->count() > 300)
+                        <div class="alert alert-info small mt-3 mb-0">
+                            <i class="fas fa-filter me-1"></i>
+                            Mostrando los primeros <strong>300</strong> registros de <strong>{{ $datos['detalle']->count() }}</strong> aplazados totales para mantener la carga instantánea. Usa los filtros de <strong>Lapso, Corte, Sección o Área</strong> arriba para ver el listado completo de un grupo específico.
+                        </div>
+                    @endif
                 </div>
             </div>
         @endif

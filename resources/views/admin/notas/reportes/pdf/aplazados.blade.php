@@ -86,77 +86,105 @@
         </tr>
     </table>
 
-    <div class="sec-titulo">1. Resumen Estadístico por Sección, Área de Formación y Corte</div>
-    <table class="tabla">
-        <thead>
-            <tr>
-                <th class="izq">Sección</th>
-                <th class="izq">Área de Formación</th>
-                <th class="izq">Docente</th>
-                <th>Lapso / Corte</th>
-                <th>Evaluados</th>
-                <th>Aplazados</th>
-                <th style="width: 115px;">% Aplazados</th>
-            </tr>
-        </thead>
-        <tbody>
-            @forelse ($resumen as $r)
-                <tr>
-                    <td class="izq"><strong>{{ $r['seccion_etiqueta'] }}</strong></td>
-                    <td class="izq">{{ $r['area_nombre'] }}</td>
-                    <td class="izq">{{ $r['docente'] }}</td>
-                    <td class="cen"><strong>{{ $r['periodo_etiqueta'] }}</strong></td>
-                    <td class="cen">{{ $r['evaluados'] }}</td>
-                    <td class="cen rojo">{{ $r['aplazados'] }}</td>
-                    <td>
-                        <div class="barra-bg">
-                            <div class="{{ $r['porcentaje_aplazados'] >= 30 ? 'barra-bad' : 'barra-warn' }}" style="width: {{ min(100, $r['porcentaje_aplazados']) }}%;"></div>
-                        </div>
-                        <div class="cen rojo" style="font-size: 7.3px;">{{ number_format($r['porcentaje_aplazados'], 1, ',', '.') }}%</div>
-                    </td>
-                </tr>
-            @empty
-                <tr><td colspan="7" class="cen">Sin estudiantes aplazados registrados.</td></tr>
-            @endforelse
-        </tbody>
-    </table>
+    @php
+        $limiteResumenPdf = 150;
+        $limiteDetallePdf = 250;
+        $resumenPdf = $resumen->take($limiteResumenPdf);
+        $detallePdf = $detalle->take($limiteDetallePdf);
+    @endphp
 
-    <div class="sec-titulo">2. Relación Nominal de Estudiantes Aplazados</div>
-    <table class="tabla">
-        <thead>
-            <tr>
-                <th>N°</th>
-                <th>Cédula</th>
-                <th class="izq">Apellidos y Nombres</th>
-                <th class="izq">Sección</th>
-                <th class="izq">Área de Formación</th>
-                <th>Lapso / Corte</th>
-                <th>Corte</th>
-                <th>Art. 112</th>
-                <th>Def.</th>
-            </tr>
-        </thead>
-        <tbody>
-            @forelse ($detalle as $i => $d)
+    <div class="sec-titulo">
+        1. Resumen Estadístico por Sección, Área de Formación y Corte
+        @if ($resumen->count() > $limiteResumenPdf)
+            (Top {{ $limiteResumenPdf }} de {{ $resumen->count() }} combinaciones con mayor % de aplazamiento)
+        @endif
+    </div>
+    @forelse ($resumenPdf->chunk(45) as $chunkRes)
+        <table class="tabla" style="margin-bottom: 4px;">
+            <thead>
                 <tr>
-                    <td class="cen">{{ $i + 1 }}</td>
-                    <td class="cen">{{ $d['cedula'] }}</td>
-                    <td class="izq"><strong>{{ $d['estudiante'] }}</strong></td>
-                    <td class="izq">{{ $d['seccion'] }}</td>
-                    <td class="izq">{{ $d['area'] }}</td>
-                    <td class="cen">{{ $d['periodo'] }}</td>
-                    <td class="cen">{{ str_pad((string) $d['nota_corte'], 2, '0', STR_PAD_LEFT) }}</td>
-                    <td class="cen">{{ $d['nota_art_112'] !== null ? str_pad((string) $d['nota_art_112'], 2, '0', STR_PAD_LEFT) : '—' }}</td>
-                    <td class="cen rojo">{{ str_pad((string) $d['nota_efectiva'], 2, '0', STR_PAD_LEFT) }}</td>
+                    <th class="izq" style="width: 11%;">Sección</th>
+                    <th class="izq" style="width: 24%;">Área de Formación</th>
+                    <th class="izq" style="width: 21%;">Docente</th>
+                    <th style="width: 14%;">Lapso / Corte</th>
+                    <th style="width: 8%;">Eval.</th>
+                    <th style="width: 8%;">Aplaz.</th>
+                    <th style="width: 14%;">% Aplazados</th>
                 </tr>
-            @empty
-                <tr><td colspan="9" class="cen">Sin registros de aplazados.</td></tr>
-            @endforelse
-        </tbody>
-    </table>
+            </thead>
+            <tbody>
+                @foreach ($chunkRes as $r)
+                    <tr>
+                        <td class="izq"><strong>{{ $r['seccion_etiqueta'] }}</strong></td>
+                        <td class="izq">{{ $r['area_nombre'] }}</td>
+                        <td class="izq">{{ $r['docente'] }}</td>
+                        <td class="cen"><strong>{{ $r['periodo_etiqueta'] }}</strong></td>
+                        <td class="cen">{{ $r['evaluados'] }}</td>
+                        <td class="cen rojo">{{ $r['aplazados'] }}</td>
+                        <td>
+                            <div class="barra-bg">
+                                <div class="{{ $r['porcentaje_aplazados'] >= 30 ? 'barra-bad' : 'barra-warn' }}" style="width: {{ min(100, $r['porcentaje_aplazados']) }}%;"></div>
+                            </div>
+                            <div class="cen rojo" style="font-size: 7.3px;">{{ number_format($r['porcentaje_aplazados'], 1, ',', '.') }}%</div>
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @empty
+        <table class="tabla">
+            <tbody><tr><td colspan="7" class="cen">Sin estudiantes aplazados registrados.</td></tr></tbody>
+        </table>
+    @endforelse
+
+    <div class="sec-titulo">
+        2. Relación Nominal de Estudiantes Aplazados
+        @if ($detalle->count() > $limiteDetallePdf)
+            (Mostrando {{ $limiteDetallePdf }} de {{ $detalle->count() }} registros · filtre por Lapso, Corte, Sección o Área para el listado completo del grupo)
+        @endif
+    </div>
+    @forelse ($detallePdf->chunk(50) as $bloqueIdx => $chunkDet)
+        <table class="tabla" style="margin-bottom: 4px;">
+            <thead>
+                <tr>
+                    <th style="width: 5%;">N°</th>
+                    <th style="width: 11%;">Cédula</th>
+                    <th class="izq" style="width: 24%;">Apellidos y Nombres</th>
+                    <th class="izq" style="width: 11%;">Sección</th>
+                    <th class="izq" style="width: 21%;">Área de Formación</th>
+                    <th style="width: 13%;">Lapso / Corte</th>
+                    <th style="width: 5%;">Corte</th>
+                    <th style="width: 5%;">112</th>
+                    <th style="width: 5%;">Def.</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($chunkDet as $i => $d)
+                    <tr>
+                        <td class="cen">{{ ($bloqueIdx * 50) + $i + 1 }}</td>
+                        <td class="cen">{{ $d['cedula'] }}</td>
+                        <td class="izq"><strong>{{ $d['estudiante'] }}</strong></td>
+                        <td class="izq">{{ $d['seccion'] }}</td>
+                        <td class="izq">{{ $d['area'] }}</td>
+                        <td class="cen">{{ $d['periodo'] }}</td>
+                        <td class="cen">{{ str_pad((string) $d['nota_corte'], 2, '0', STR_PAD_LEFT) }}</td>
+                        <td class="cen">{{ $d['nota_art_112'] !== null ? str_pad((string) $d['nota_art_112'], 2, '0', STR_PAD_LEFT) : '—' }}</td>
+                        <td class="cen rojo">{{ str_pad((string) $d['nota_efectiva'], 2, '0', STR_PAD_LEFT) }}</td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+    @empty
+        <table class="tabla">
+            <tbody><tr><td colspan="9" class="cen">Sin registros de aplazados.</td></tr></tbody>
+        </table>
+    @endforelse
 
     <div class="pie">
         Indicador analítico de rendimiento por corte evaluativo (considera nota de Art. 112 cuando aplica). Emitido el {{ $fecha_emision }}.
+        @if ($detalle->count() > $limiteDetallePdf)
+            Nota: los KPIs contemplan el 100% de los {{ $kpis['total_evaluaciones'] }} registros; el detalle nominal se acota a {{ $limiteDetallePdf }} filas cuando no se aplica filtro específico.
+        @endif
     </div>
     @include('admin.notas.reportes.pdf._extras_pie')
 </body>

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ProcesoCierreLapso;
 use App\Enums\EstadoCorte;
 use App\Enums\EstadoLapso;
 use App\Http\Requests\CargaNotasCorteRequest;
@@ -23,6 +24,7 @@ use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 // TM3 redefinido: carga directa de notas enteras por corte (numéricas) o letras por lapso (cualitativas).
@@ -79,8 +81,124 @@ class CalificacionController extends Controller
                 ->get()
             : collect();
 
-        $cargaSeleccionada = $cargas->firstWhere('id', (int) $request->query('carga_id'))
-            ?? $cargas->first();
+        $esSoloDocente = $user->esSoloDocente();
+        $cargasTotales = $cargas;
+
+        // 1. Filtro por Docente (por Cédula o Nombre normalizado, o selección directa)
+        $cedulaDocenteBuscada = trim((string) $request->query('cedula_docente', ''));
+        $docenteFiltroId = $request->query('docente_id') ? (int) $request->query('docente_id') : null;
+        $busquedaDocenteSinResultado = false;
+
+        $normalizarTexto = static fn (string $v): string => trim(
+            preg_replace('/\s+/', ' ', mb_strtolower(Str::ascii($v))) ?? ''
+        );
+
+        if (! $esSoloDocente && $cedulaDocenteBuscada !== '') {
+            $cedLimpia = preg_replace('/\D+/', '', $cedulaDocenteBuscada);
+            $textoBuscado = $normalizarTexto($cedulaDocenteBuscada);
+            $palabras = array_values(array_filter(explode(' ', $textoBuscado)));
+
+            $docMatch = $cargasTotales->first(function (CargaAcademica $c) use ($cedLimpia, $textoBuscado, $palabras, $normalizarTexto) {
+                $ced = preg_replace('/\D+/', '', (string) ($c->docente?->persona?->numero_documento ?? ''));
+                if ($cedLimpia !== '' && str_contains($ced, $cedLimpia)) {
+                    return true;
+                }
+
+                $nomNorm = $normalizarTexto((string) ($c->docente?->nombre_completo ?? ''));
+                if ($textoBuscado !== '' && str_contains($nomNorm, $textoBuscado)) {
+                    return true;
+                }
+
+                if ($palabras !== []) {
+                    foreach ($palabras as $pal) {
+                        if (! str_contains($nomNorm, $pal)) {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                }
+
+                return false;
+            });
+
+            if ($docMatch) {
+                $docenteFiltroId = (int) $docMatch->docente_id;
+            } else {
+                $docenteFiltroId = null;
+                $busquedaDocenteSinResultado = true;
+            }
+        }
+
+        // Si viene carga_id directo (ej. enlace desde Control de Docentes), respetar su docente y sección
+        $cargaDirecta = ($cedulaDocenteBuscada === '' && $request->query('carga_id'))
+            ? $cargasTotales->firstWhere('id', (int) $request->query('carga_id'))
+            : null;
+        if ($cargaDirecta && ! $request->has('docente_id') && ! $request->has('seccion_filtro')) {
+            $docenteFiltroId = (int) $cargaDirecta->docente_id;
+        }
+
+        $docentesFiltro = $cargasTotales
+            ->pluck('docente')
+            ->filter()
+            ->unique('id')
+            ->sortBy(fn ($d) => $normalizarTexto((string) ($d->nombre_completo ?? '')))
+            ->values();
+
+        if ($esSoloDocente) {
+            $docenteFiltroId = $user->docente?->id;
+        }
+
+        $cargasPorDocente = $docenteFiltroId
+            ? $cargasTotales->where('docente_id', $docenteFiltroId)->values()
+            : $cargasTotales;
+
+        // 2. Filtro en cascada por Año y Sección (unificado por grado + nombre de sección para evitar duplicados)
+        $claveSeccionDe = static function (CargaAcademica $c): string {
+            if ($c->tipo === \App\Enums\TipoAsignacionNota::GrupoEstable || ! $c->gradoSeccion) {
+                return 'grupos';
+            }
+            $gradoId = (int) ($c->gradoSeccion->grado_id ?? 0);
+            $nomS = mb_strtolower(trim((string) ($c->gradoSeccion->seccion?->nombre ?? '')));
+
+            return "sec_{$gradoId}_{$nomS}";
+        };
+
+        $seccionesFiltro = $cargasPorDocente->map(function (CargaAcademica $c) use ($claveSeccionDe) {
+            $clave = $claveSeccionDe($c);
+            if ($clave === 'grupos') {
+                return ['clave' => 'grupos', 'etiqueta' => 'Grupos Estables / de Interés', 'orden' => '99_grupos'];
+            }
+            $numG = (int) preg_replace('/\D+/', '', (string) ($c->gradoSeccion->grado?->numero_grado ?? '99'));
+            $nomS = trim((string) ($c->gradoSeccion->seccion?->nombre ?? ''));
+
+            return [
+                'clave' => $clave,
+                'etiqueta' => trim(($c->gradoSeccion->grado?->nombre_grado ?? '') . ' ' . $nomS),
+                'orden' => sprintf('%02d_%s', $numG, mb_strtolower($nomS)),
+            ];
+        })->unique('clave')->sortBy('orden')->values();
+
+        $seccionFiltroKey = (string) $request->query('seccion_filtro', '');
+        if ($seccionFiltroKey === '' && $cargaDirecta) {
+            $seccionFiltroKey = $claveSeccionDe($cargaDirecta);
+        }
+        if ($seccionFiltroKey !== '' && ! $seccionesFiltro->contains('clave', $seccionFiltroKey)) {
+            $seccionFiltroKey = '';
+        }
+
+        // 3. Cargas filtradas (Áreas de Formación / Grupos de ese docente y esa sección)
+        $cargas = $cargasPorDocente->filter(function (CargaAcademica $c) use ($seccionFiltroKey, $claveSeccionDe) {
+            if ($seccionFiltroKey === '') {
+                return true;
+            }
+
+            return $claveSeccionDe($c) === $seccionFiltroKey;
+        })->values();
+
+        $cargaSeleccionada = ($cedulaDocenteBuscada === '' && $request->query('carga_id'))
+            ? ($cargas->firstWhere('id', (int) $request->query('carga_id')) ?? $cargas->first())
+            : $cargas->first();
 
         $esCualitativa = $cargaSeleccionada ? $service->esCargaCualitativa($cargaSeleccionada) : false;
 
@@ -140,6 +258,8 @@ class CalificacionController extends Controller
                     && $corteSeleccionado->lapso->estado === EstadoLapso::Abierto
                     && AnioEscolarSeleccionado::esActual();
             }
+        }        if (ProcesoCierreLapso::hayCierreEnProceso()) {
+            $puedeEditar = false;
         }
 
         $estadoPlanilla = ($cargaSeleccionada && $lapsoSeleccionado)
@@ -165,7 +285,14 @@ class CalificacionController extends Controller
             'inasistenciasOtrosCortes',
             'clasesImpartidas',
             'puedeEditar',
-            'estadoPlanilla'
+            'estadoPlanilla',
+            'esSoloDocente',
+            'docentesFiltro',
+            'docenteFiltroId',
+            'cedulaDocenteBuscada',
+            'busquedaDocenteSinResultado',
+            'seccionesFiltro',
+            'seccionFiltroKey',
         ));
     }
 
@@ -187,7 +314,8 @@ class CalificacionController extends Controller
                 $datos['notas'],
                 auth()->user(),
                 $request->ip(),
-                $clases
+                $clases,
+                $request->boolean('rellenar_vacios_cero')
             );
 
             return redirect()

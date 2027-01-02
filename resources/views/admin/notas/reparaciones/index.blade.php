@@ -44,6 +44,10 @@
                     </a>
                 @endcan
                 @if ($anio)
+                    <a href="{{ route('admin.reparaciones.listado', array_filter(['seccion_id' => $seccionId, 'area_id' => $areaId])) }}"
+                        class="btn btn-outline-danger">
+                        <i class="fas fa-filter me-1"></i> Listado con Filtros
+                    </a>
                     <a href="{{ route('admin.reparaciones.listado_pdf', array_filter(['seccion_id' => $seccionId, 'area_id' => $areaId])) }}"
                         target="_blank" class="btn btn-danger">
                         <i class="fas fa-file-pdf me-1"></i> Descargar Listado PDF
@@ -57,6 +61,7 @@
 @section('content')
     <div class="main-container">
         @include('partials.alerta-modo-consulta')
+        @include('partials.alerta-cierre-en-proceso')
         @include('admin.lapsos._mensajes')
 
         @if (! $anio || ! $datosListado)
@@ -65,8 +70,21 @@
             @php
                 $reparaciones = $datosListado['reparaciones'];
                 $pendientes = $datosListado['pendientes'];
-                $puedeGestionar = auth()->user()->can('reparaciones.gestionar') && \App\Support\AnioEscolarSeleccionado::esActual();
+                $repHabilitada = (bool) ($habilitacionRep['habilitado'] ?? false);
+                $puedeGestionar = auth()->user()->can('reparaciones.gestionar')
+                    && \App\Support\AnioEscolarSeleccionado::esActual()
+                    && $repHabilitada;
             @endphp
+
+            @if (! $repHabilitada)
+                <div class="alert alert-warning alert-fluida mb-3">
+                    <i class="fas fa-lock me-2"></i>
+                    <div class="alert-cuerpo">
+                        <strong>Módulo de Reparaciones bloqueado (solo consulta):</strong>
+                        {{ $habilitacionRep['motivo'] ?? 'Se habilita únicamente después de cerrar el 3er lapso del año escolar activo.' }}
+                    </div>
+                </div>
+            @endif
 
             {{-- Filtros --}}
             <div class="card-modern mb-3">
@@ -221,14 +239,13 @@
                                                         title="Calificar reparación">
                                                         <i class="fas fa-pen"></i>
                                                     </button>
-                                                    <form action="{{ route('admin.reparaciones.destroy', $rep) }}" method="POST" class="d-inline"
-                                                        onsubmit="return confirm('¿Eliminar este registro de reparación?');">
-                                                        @csrf
-                                                        @method('DELETE')
-                                                        <button type="submit" class="action-btn btn-delete" title="Eliminar">
-                                                            <i class="fas fa-trash-alt"></i>
-                                                        </button>
-                                                    </form>
+                                                    <button type="button" class="action-btn btn-delete btn-eliminar-rep"
+                                                        data-bs-toggle="modal" data-bs-target="#modalEliminarRep"
+                                                        data-url="{{ route('admin.reparaciones.destroy', $rep) }}"
+                                                        data-nombre="{{ $nom }} — {{ $rep->areaFormacion?->nombre_area_formacion ?? 'Área' }}"
+                                                        title="Eliminar">
+                                                        <i class="fas fa-trash-alt"></i>
+                                                    </button>
                                                 </div>
                                             </td>
                                         @endif
@@ -314,7 +331,7 @@
     </div>
 
     {{-- Modal para registrar o calificar reparación --}}
-    @if ($anio && auth()->user()->can('reparaciones.gestionar') && \App\Support\AnioEscolarSeleccionado::esActual())
+    @if ($anio && ($puedeGestionar ?? false))
         <div class="modal fade" id="modalReparacion" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
                 <div class="modal-content modal-modern">
@@ -401,6 +418,34 @@
                 </div>
             </div>
         </div>
+
+                <div class="modal fade" id="modalEliminarRep" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content modal-modern">
+                    <div class="modal-header-delete">
+                        <div class="modal-icon-delete"><i class="fas fa-trash-alt"></i></div>
+                        <h5 class="modal-title-delete">Eliminar registro de reparación</h5>
+                        <button type="button" class="btn-close-modal" data-bs-dismiss="modal" aria-label="Cerrar">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <form id="formEliminarRep" method="POST" action="#">
+                        @csrf
+                        @method('DELETE')
+                        <div class="modal-body-delete">
+                            <p class="mb-0">¿Seguro que deseas eliminar la reparación de <strong id="txtEliminarRepNombre">—</strong>?</p>
+                        </div>
+                        <div class="modal-footer-delete">
+                            <div class="footer-buttons">
+                                <button type="button" class="btn-modal-cancel" data-bs-dismiss="modal">Cancelar</button>
+                                <button type="submit" class="btn-modal-delete">Sí, eliminar</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
     @endif
 @stop
 
@@ -433,6 +478,13 @@
                     document.getElementById('m_rep_np').checked = btn.dataset.np === '1';
                     document.getElementById('m_rep_fecha').value = btn.dataset.fecha || '';
                     document.getElementById('m_rep_obs').value = btn.dataset.obs || '';
+                });
+            });
+
+                        document.querySelectorAll('.btn-eliminar-rep').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    document.getElementById('formEliminarRep').action = btn.dataset.url || '#';
+                    document.getElementById('txtEliminarRepNombre').textContent = btn.dataset.nombre || '—';
                 });
             });
         });

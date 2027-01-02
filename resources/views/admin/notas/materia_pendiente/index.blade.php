@@ -53,6 +53,7 @@
 @section('content')
     <div class="main-container">
         @include('partials.alerta-modo-consulta')
+                @include('partials.alerta-cierre-en-proceso')
         @include('admin.lapsos._mensajes')
 
         {{-- Alerta especial cuando el estudiante aprueba (promovida + *) o reprueba definitivamente (repite el año) --}}
@@ -213,14 +214,29 @@
                                         @endif
                                     </td>
                                     <td style="text-align: center">
-                                        @can('materia_pendiente.gestionar')
-                                            @if (\App\Support\AnioEscolarSeleccionado::esActual())
-                                                <button class="action-btn btn-edit" data-bs-toggle="modal"
-                                                    data-bs-target="#editarPendiente{{ $idx }}" title="Cargar / editar momentos">
-                                                    <i class="fas fa-pen"></i>
+                                        @php
+                                            $esCerradaMp = in_array($fila['estado'], [
+                                                \App\Models\NotaMateriaPendiente::ESTADO_APROBADA,
+                                                \App\Models\NotaMateriaPendiente::ESTADO_REPROBADA,
+                                            ], true);
+                                        @endphp
+                                        <div class="action-buttons">
+                                            @if ($esCerradaMp)
+                                                <button type="button" class="action-btn btn-view" data-bs-toggle="modal"
+                                                    data-bs-target="#verPendiente{{ $idx }}" title="Ver detalles (solo consulta)">
+                                                    <i class="fas fa-eye"></i>
                                                 </button>
+                                            @else
+                                                @can('materia_pendiente.gestionar')
+                                                    @if (\App\Support\AnioEscolarSeleccionado::esActual())
+                                                        <button type="button" class="action-btn btn-edit" data-bs-toggle="modal"
+                                                            data-bs-target="#editarPendiente{{ $idx }}" title="Cargar / editar momentos">
+                                                            <i class="fas fa-pen"></i>
+                                                        </button>
+                                                    @endif
+                                                @endcan
                                             @endif
-                                        @endcan
+                                        </div>
                                     </td>
                                 </tr>
                             @empty
@@ -239,11 +255,25 @@
                 </div>
             </div>
 
+            @foreach ($filas as $idx => $fila)
+                @php
+                    $esCerradaMp = in_array($fila['estado'], [
+                        \App\Models\NotaMateriaPendiente::ESTADO_APROBADA,
+                        \App\Models\NotaMateriaPendiente::ESTADO_REPROBADA,
+                    ], true);
+                @endphp
+                @if ($esCerradaMp)
+                    @include('admin.notas.materia_pendiente.modales.verModal', ['idx' => $idx, 'fila' => $fila])
+                @endif
+            @endforeach
+
             @can('materia_pendiente.gestionar')
                 @if ($anio && \App\Support\AnioEscolarSeleccionado::esActual())
                     @include('admin.notas.materia_pendiente.modales.cargarModal', ['modalId' => 'cargarMateriaPendiente', 'fila' => null])
                     @foreach ($filas as $idx => $fila)
-                        @include('admin.notas.materia_pendiente.modales.cargarModal', ['modalId' => 'editarPendiente' . $idx, 'fila' => $fila])
+                        @if (! in_array($fila['estado'], [\App\Models\NotaMateriaPendiente::ESTADO_APROBADA, \App\Models\NotaMateriaPendiente::ESTADO_REPROBADA], true))
+                            @include('admin.notas.materia_pendiente.modales.cargarModal', ['modalId' => 'editarPendiente' . $idx, 'fila' => $fila])
+                        @endif
                     @endforeach
                 @endif
             @endcan
@@ -260,6 +290,65 @@
             const notaMin = {{ $notaMin }};
             const notaMax = {{ $notaMax }};
             const maxMomentos = {{ $maxMomentos }};
+            const mapaPensum = @json($mapaPensum);
+
+            // Filtrado dinámico en el modal de carga según Pensum y año de origen del estudiante
+            document.querySelectorAll('form.form-materia-pendiente').forEach((form) => {
+                const selEst = form.querySelector('.mp-select-estudiante');
+                const selGrado = form.querySelector('.mp-select-grado-origen');
+                const selArea = form.querySelector('.mp-select-area');
+                const avisoPensum = form.querySelector('.mp-aviso-pensum');
+                if (!selEst || !selGrado || !selArea) return;
+
+                const actualizarOpcionesPensum = () => {
+                    const optEst = selEst.options[selEst.selectedIndex];
+                    const gradoNumEst = optEst ? parseInt(optEst.dataset.gradoNum || '0', 10) : 0;
+                    const gradoAntId = optEst ? (optEst.dataset.gradoAnteriorId || '') : '';
+                    const pensumId = optEst ? (optEst.dataset.pensumId || '') : '';
+
+                    // 1. Solo permitir años de origen estrictamente anteriores al que cursa el estudiante
+                    Array.from(selGrado.options).forEach((opt) => {
+                        if (!opt.value) return;
+                        const numG = parseInt(opt.dataset.gradoNum || '0', 10);
+                        const valido = !gradoNumEst || numG < gradoNumEst;
+                        opt.hidden = !valido;
+                        opt.disabled = !valido;
+                    });
+                    if (selGrado.value && selGrado.options[selGrado.selectedIndex]?.disabled) {
+                        selGrado.value = '';
+                    }
+
+                    // 2. Resolver grado de origen efectivo y sus áreas en el pensum
+                    const gradoEfectivo = selGrado.value || gradoAntId;
+                    let permitidas = null;
+                    if (gradoEfectivo) {
+                        const porPensum = pensumId && mapaPensum[pensumId] ? mapaPensum[pensumId][gradoEfectivo] : null;
+                        const porDefecto = mapaPensum['default'] ? mapaPensum['default'][gradoEfectivo] : null;
+                        permitidas = (porPensum && porPensum.length) ? porPensum : (porDefecto && porDefecto.length ? porDefecto : null);
+                    }
+
+                    Array.from(selArea.options).forEach((opt) => {
+                        if (!opt.value) return;
+                        const idNum = parseInt(opt.value, 10);
+                        const permitida = !permitidas || permitidas.includes(idNum);
+                        opt.hidden = !permitida;
+                        opt.disabled = !permitida;
+                    });
+                    if (selArea.value && selArea.options[selArea.selectedIndex]?.disabled) {
+                        selArea.value = '';
+                    }
+
+                    if (avisoPensum) {
+                        avisoPensum.textContent = permitidas
+                            ? `Mostrando ${permitidas.length} área(s) del pensum del año de origen.`
+                            : '';
+                    }
+                };
+
+                selEst.addEventListener('change', actualizarOpcionesPensum);
+                selGrado.addEventListener('change', actualizarOpcionesPensum);
+                actualizarOpcionesPensum();
+            });
 
             const buscador = document.getElementById('buscarPendiente');
             if (buscador) {

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+
 use App\Enums\EstadoCalendario;
 use App\Enums\EstadoCarga;
 use App\Enums\EstadoCorte;
@@ -9,6 +10,7 @@ use App\Enums\EstadoLapso;
 use App\Enums\EstadoNotaLapso;
 use App\Enums\OrigenNotaLapso;
 use App\Enums\TipoAsignacionNota;
+use App\Models\ProcesoCierreLapso;
 use App\Models\AlertaRendimiento;
 use App\Models\Alumno;
 use App\Models\AnioEscolar;
@@ -199,7 +201,7 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
                 'nombre' => "Lapso {$numLapso}",
                 'fecha_inicio' => now()->subDays(30)->toDateString(),
                 'fecha_fin' => now()->addDays(15)->toDateString(),
-                'fecha_limite_carga' => now()->addDays(20)->endOfDay(),
+                'fecha_limite_carga' => now('America/Caracas')->subDay()->endOfDay(),
                 'estado' => EstadoLapso::Abierto,
             ]);
 
@@ -224,9 +226,7 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
 
             // Cerrar por tanda (Grado/Sección): al ser la única tanda, también cierra el lapso automáticamente
             $this->actingAs($this->admin)
-                ->post(route('admin.cierre_lapso.cerrar_tanda', $lapso), [
-                    'tanda' => 'gs_' . $this->gs->id,
-                ])
+                ->post(route('admin.cierre_lapso.cerrar', $lapso))
                 ->assertSessionHas('success');
 
             $this->assertSame(EstadoLapso::Cerrado, $lapso->fresh()->estado);
@@ -360,7 +360,7 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
             'nombre' => 'Lapso 1',
             'fecha_inicio' => now()->subDays(20)->toDateString(),
             'fecha_fin' => now()->addDays(10)->toDateString(),
-            'fecha_limite_carga' => now()->addDays(15)->endOfDay(),
+            'fecha_limite_carga' => now('America/Caracas')->subDay()->endOfDay(),
             'estado' => EstadoLapso::Abierto,
         ]);
 
@@ -404,7 +404,7 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
         }
 
         $this->actingAs($this->admin)
-            ->post(route('admin.cierre_lapso.cerrar_tanda', $lapso), ['tanda' => 'gs_' . $this->gs->id])
+            ->post(route('admin.cierre_lapso.cerrar', $lapso))
             ->assertSessionHas('success');
 
         $nl0 = NotaLapso::where('lapso_id', $lapso->id)->where('inscripcion_id', $this->inscripciones[0]->id)->first();
@@ -600,9 +600,7 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
             ])
             ->assertForbidden();
 
-        $this->actingAs($this->admin)->withSession($soloLectura)
-            ->post(route('admin.cierre_lapso.cerrar_tanda', $lapso), ['tanda' => 'gs_' . $this->gs->id])
-            ->assertForbidden();
+
 
         $this->actingAs($this->admin)->withSession($soloLectura)
             ->post(route('admin.cierre_lapso.cerrar', $lapso))
@@ -615,5 +613,202 @@ class NotasTM4TM5SoloLecturaTest extends TestCase
                 'momentos' => [1 => 5],
             ])
             ->assertForbidden();
+    }
+
+        public function test_porcentaje_max_inasistencias_aplaza_estudiante_aunque_tenga_nota_aprobatoria(): void
+    {
+        $this->config->update(['porcentaje_max_inasistencias' => 70.00]);
+
+        $lapso = Lapso::create([
+            'anio_escolar_id' => $this->anioActivo->id,
+            'calendario_academico_id' => $this->calendario->id,
+            'numero' => 1,
+            'nombre' => 'Lapso 1',
+            'fecha_inicio' => '2026-09-15',
+            'fecha_fin' => '2026-12-15',
+            'fecha_limite_carga' => now('America/Caracas')->subDay()->endOfDay(),
+            'estado' => EstadoLapso::Abierto,
+        ]);
+        $corte = Corte::create([
+            'lapso_id' => $lapso->id,
+            'numero' => 1,
+            'nombre' => 'Corte 1',
+            'peso_lapso' => 20,
+            'nota_minima_corte' => 10,
+            'fecha_limite_carga' => '2026-10-20 23:59:59',
+            'estado' => EstadoCorte::Cerrado,
+        ]);
+
+        CargaLapso::create([
+            'carga_academica_id' => $this->carga->id,
+            'lapso_id' => $lapso->id,
+            'clases_impartidas' => 10,
+            'estado' => EstadoCarga::EnCarga,
+        ]);
+
+        // Est 0: 16 pts pero 7/10 inasistencias (70%) -> Aplazado por inasistencias
+        CorteNota::create([
+            'carga_academica_id' => $this->carga->id,
+            'corte_id' => $corte->id,
+            'lapso_id' => $lapso->id,
+            'inscripcion_id' => $this->inscripciones[0]->id,
+            'nota_corte' => 16,
+            'inasistencias' => 7,
+            'cargado_por_id' => $this->admin->id,
+            'cargado_at' => now(),
+        ]);
+
+        // Est 1: 16 pts y 2/10 inasistencias (20%) -> Aprobado
+        CorteNota::create([
+            'carga_academica_id' => $this->carga->id,
+            'corte_id' => $corte->id,
+            'lapso_id' => $lapso->id,
+            'inscripcion_id' => $this->inscripciones[1]->id,
+            'nota_corte' => 16,
+            'inasistencias' => 2,
+            'cargado_por_id' => $this->admin->id,
+            'cargado_at' => now(),
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.cierre_lapso.cerrar', $lapso))
+            ->assertSessionHas('success');
+
+        $nl0 = NotaLapso::where('lapso_id', $lapso->id)->where('inscripcion_id', $this->inscripciones[0]->id)->first();
+        $nl1 = NotaLapso::where('lapso_id', $lapso->id)->where('inscripcion_id', $this->inscripciones[1]->id)->first();
+
+        $this->assertFalse((bool) $nl0->aprobada);
+        $this->assertStringContainsString('70% de inasistencias', (string) $nl0->observacion_cualitativa);
+        $this->assertTrue((bool) $nl1->aprobada);
+    }
+
+        public function test_validacion_dos_pasos_bloqueo_global_durante_cierre_y_alerta_docentes_pendientes(): void
+    {
+        // 1. Paso 1 todavía vigente (fecha_limite_carga futura) -> rechaza cerrar el lapso
+        $lapso = Lapso::create([
+            'anio_escolar_id' => $this->anioActivo->id,
+            'calendario_academico_id' => $this->calendario->id,
+            'numero' => 1,
+            'nombre' => 'Lapso 1',
+            'fecha_inicio' => now('America/Caracas')->subDays(20)->toDateString(),
+            'fecha_fin' => now('America/Caracas')->addDays(5)->toDateString(),
+            'fecha_limite_carga' => now('America/Caracas')->addDays(7)->endOfDay(),
+            'estado' => EstadoLapso::Abierto,
+        ]);
+        $corte = Corte::create([
+            'lapso_id' => $lapso->id,
+            'numero' => 1,
+            'nombre' => 'Corte 1',
+            'peso_lapso' => 20,
+            'nota_minima_corte' => 10,
+            'fecha_limite_carga' => now('America/Caracas')->subDay()->endOfDay(),
+            'estado' => EstadoCorte::Cerrado,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.cierre_lapso.cerrar', $lapso))
+            ->assertSessionHasErrors('lapso');
+
+        // 2. Mientras un proceso de cierre está en_proceso, se bloquean las escrituras (423 JSON)
+        $procesoEnCurso = ProcesoCierreLapso::create([
+            'lapso_id' => $lapso->id,
+            'estado' => ProcesoCierreLapso::ESTADO_EN_PROCESO,
+            'total_tandas' => 2,
+            'tandas_procesadas' => 1,
+            'porcentaje' => 50,
+            'mensaje_actual' => 'Procesando 3er Año A (1 de 2)...',
+            'iniciado_por_id' => $this->admin->id,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->postJson(route('admin.calificaciones.guardar_corte', [$this->carga, $corte]), [
+                'notas' => [['inscripcion_id' => $this->inscripciones[0]->id, 'nota' => 15]],
+            ])
+            ->assertStatus(423);
+
+        // Endpoint JSON de progreso devuelve porcentaje y faltan_tandas
+        $this->actingAs($this->admin)
+            ->getJson(route('admin.cierre_lapso.estado', $lapso))
+            ->assertOk()
+            ->assertJson([
+                'activo' => true,
+                'porcentaje' => 50,
+                'faltan_tandas' => 1,
+            ]);
+
+        $procesoEnCurso->delete();
+
+        // 3. Paso 1 finalizado -> cierra completo, rellena vacíos con 0 y registra al docente en la alerta
+        $lapso->update(['fecha_limite_carga' => now('America/Caracas')->subDay()->endOfDay()]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.cierre_lapso.cerrar', $lapso))
+            ->assertSessionHas('success');
+
+        $this->assertSame(EstadoLapso::Cerrado, $lapso->fresh()->estado);
+
+        $procesoFinal = ProcesoCierreLapso::where('lapso_id', $lapso->id)->latest('id')->first();
+        $this->assertSame(ProcesoCierreLapso::ESTADO_COMPLETADO, $procesoFinal->estado);
+        $this->assertNotEmpty($procesoFinal->docentes_pendientes_json);
+        $this->assertStringContainsString('Carolina', $procesoFinal->docentes_pendientes_json[0]['docente']);
+
+        // La misma alerta aparece en Cierre de Lapso y en Control de Docentes
+        $this->actingAs($this->admin)
+            ->get(route('admin.cierre_lapso.index', $lapso))
+            ->assertOk()
+            ->assertSee('Alerta: Docentes con calificaciones sin cargar');
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.control_docentes.index', ['lapso_id' => $lapso->id]))
+            ->assertOk()
+            ->assertSee('Alerta de Cierre de Lapso')
+            ->assertSee('Avance de carga por corte');
+    }
+
+    public function test_materia_pendiente_valida_area_contra_pensum_del_grado_de_origen(): void
+    {
+        $mesActual = (int) now('America/Caracas')->month;
+        $this->config->update(['mes_momento_1' => $mesActual]);
+
+        $castellano = AreaFormacion::create([
+            'nombre_area_formacion' => 'Castellano',
+            'codigo_area' => 910,
+            'siglas' => 'CAS',
+            'bloques_semanales' => 4,
+            'status' => true,
+        ]);
+        $biologia = AreaFormacion::create([
+            'nombre_area_formacion' => 'Biología',
+            'codigo_area' => 911,
+            'siglas' => 'BIO',
+            'bloques_semanales' => 4,
+            'status' => true,
+        ]);
+
+        // Pensum de 1er Año (gradoAnterior): solo tiene Castellano (NO Biología)
+        GradoAreaFormacion::create([
+            'grado_id' => $this->gradoAnterior->id,
+            'area_formacion_id' => $castellano->id,
+            'escala' => 'numerica',
+            'status' => true,
+        ]);
+
+        // Intentar asignar Biología a estudiante de 2do Año (origen 1er Año) -> rechazado
+        $this->actingAs($this->admin)
+            ->post(route('admin.materia_pendiente.guardar'), [
+                'inscripcion_id' => $this->inscripciones[0]->id,
+                'area_formacion_id' => $biologia->id,
+                'momentos' => [1 => 12],
+            ])
+            ->assertSessionHasErrors('area_formacion_id');
+
+        // Asignar Castellano (sí está en pensum de 1er Año) -> permitido
+        $this->actingAs($this->admin)
+            ->post(route('admin.materia_pendiente.guardar'), [
+                'inscripcion_id' => $this->inscripciones[0]->id,
+                'area_formacion_id' => $castellano->id,
+                'momentos' => [1 => 12],
+            ])
+            ->assertSessionHas('success');
     }
 }

@@ -237,13 +237,20 @@ class ReparacionYPromocionAnualTest extends TestCase
         $this->assertSame($this->grado->id, $promCarlos->grado_destino_id);
         $this->assertSame('Repite 2do Año', $promCarlos->etiquetaDestino());
 
-        // 6. Vistas web + descarga del Listado Oficial PDF de Reparación y Áreas Pendientes
+        // 6. Vistas web + listado con filtros + filtro por defecto de Promoción Anual (oculta ya promovidos) + PDF
         $this->actingAs($this->admin)->get(route('admin.reparaciones.index'))->assertOk()->assertSee('Reparaciones y Áreas de Formación Pendientes');
+        $this->actingAs($this->admin)->get(route('admin.reparaciones.listado'))->assertOk()->assertSee('Listado de Reparación y Áreas Pendientes');
+
         $this->actingAs($this->admin)->get(route('admin.promocion_anual.index'))
             ->assertOk()
             ->assertSee('Gestión de Promoción Anual')
-            ->assertSee('Pasa a 3er Año')
-            ->assertSee('Repite 2do Año');
+            ->assertDontSee('Aprobada Ana')
+            ->assertSee('Pendiente Pedro')
+            ->assertSee('Repitiente Carlos');
+
+        $this->actingAs($this->admin)->get(route('admin.promocion_anual.index', ['filtro_estatus' => 'promovidos']))
+            ->assertOk()
+            ->assertSee('Aprobada Ana');
 
         $respPdf = $this->actingAs($this->admin)->get(route('admin.reparaciones.listado_pdf'));
         $respPdf->assertOk();
@@ -354,11 +361,20 @@ class ReparacionYPromocionAnualTest extends TestCase
             ->assertRedirect()
             ->assertSessionHas('error');
 
-        // 2. Si el único lapso del año todavía está abierto -> también rechaza con error
+        // 2. Si el 3er lapso todavía está abierto -> bloquea tanto convocar como registrar resultados
         $this->lapso3->update(['estado' => EstadoLapso::Abierto]);
 
         $this->actingAs($this->admin)
             ->post(route('admin.reparaciones.convocar'), ['seccion_id' => $this->seccion->id])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.reparaciones.guardar'), [
+                'inscripcion_id' => $this->estReparaYAprueba->id,
+                'area_formacion_id' => $this->area2->id,
+                'nota_reparacion' => 14,
+            ])
             ->assertRedirect()
             ->assertSessionHas('error');
     }

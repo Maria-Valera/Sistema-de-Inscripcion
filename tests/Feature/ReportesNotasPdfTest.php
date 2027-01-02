@@ -392,10 +392,14 @@ class ReportesNotasPdfTest extends TestCase
         ]);
         $lapso1 = Lapso::where('anio_escolar_id', $this->anio->id)->where('numero', 1)->first();
 
-        // Antes de cerrar los 4 cortes con todas las notas debe estar bloqueada (422)
+        // Con el lapso Abierto y sin cerrar los 4 cortes debe estar bloqueada (422)
+        $lapso1->update(['estado' => EstadoLapso::Abierto]);
         $this->actingAs($this->admin)
             ->get(route('admin.reportes_notas.planilla_docente', [$carga, $lapso1]))
             ->assertStatus(422);
+
+        // Si el lapso ya está Cerrado, la planilla siempre queda disponible (200)
+        $lapso1->update(['estado' => EstadoLapso::Cerrado]);
 
         // Cerrar los 4 cortes del Lapso 1 y cargar notas completas a los 3 estudiantes activos (con Art. 112 en C1 de insc1)
         for ($c = 1; $c <= 4; $c++) {

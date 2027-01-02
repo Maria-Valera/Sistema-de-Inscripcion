@@ -180,6 +180,7 @@
                                 <th style="text-align: center">Aprueba con</th>
                                 <th style="text-align: center">Redondeo</th>
                                 <th style="text-align: center">Alerta reprob.</th>
+                                <th style="text-align: center">Máx. inasist.</th>
                                 <th style="text-align: center">Máx. lapsos</th>
                                 <th style="text-align: center">Máx. pendientes</th>
                                 <th style="text-align: center">Meses momentos pend.</th>
@@ -198,6 +199,7 @@
                                     <td style="text-align: center">{{ $config->nota_aprobatoria }}</td>
                                     <td style="text-align: center">{{ $config->regla_redondeo->label() }}</td>
                                     <td style="text-align: center">{{ rtrim(rtrim(number_format((float) $config->porcentaje_alerta_reprobados, 2, '.', ''), '0'), '.') }}%</td>
+                                    <td style="text-align: center">{{ rtrim(rtrim(number_format($config->porcentajeMaxInasistencias(), 2, '.', ''), '0'), '.') }}%</td>
                                     <td style="text-align: center">{{ $config->max_lapsos }}</td>
                                     <td style="text-align: center">{{ $config->max_areas_pendientes }}</td>
                                     <td style="text-align: center; font-size: 0.82rem;">
@@ -230,7 +232,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="9">
+                                    <td colspan="10">
                                         <div class="empty-state">
                                             <div class="empty-icon"><i class="fas fa-sliders-h"></i></div>
                                             <h4>No hay configuraciones registradas</h4>
@@ -271,6 +273,7 @@
                 nota_maxima:                  { min: 1, max: 100, nombre: 'La nota máxima', decimal: false },
                 nota_aprobatoria:             { min: 1, max: 99,  nombre: 'La nota aprobatoria', decimal: false },
                 porcentaje_alerta_reprobados: { min: 0, max: 100, nombre: 'El porcentaje de alerta', decimal: true },
+                porcentaje_max_inasistencias: { min: 0, max: 100, nombre: 'El porcentaje máximo de inasistencias', decimal: true },
                 max_lapsos:                   { min: 1, max: 6,   nombre: 'El máximo de lapsos', decimal: false },
                 momentos_quedada:             { min: 1, max: 6,   nombre: 'Los momentos para áreas quedadas', decimal: false },
                 max_areas_pendientes:         { min: 0, max: 5,   nombre: 'El máximo de áreas pendientes', decimal: false },

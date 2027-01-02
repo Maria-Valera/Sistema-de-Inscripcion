@@ -3,6 +3,8 @@
 // Maestros de María Valera. Solo María edita este archivo.
 // Se carga dentro del grupo admin de routes/web.php: prefijo /admin, nombre admin.*,
 // auth, verified y forzar.cambio.password.
+
+use App\Http\Middleware\BloquearDuranteCierreLapso;
 use App\Http\Controllers\PromocionAnualController;
 use App\Http\Controllers\ReparacionController;
 use App\Http\Controllers\AlertaRendimientoController;
@@ -18,6 +20,7 @@ use App\Http\Controllers\NotaMateriaPendienteController;
 use App\Http\Controllers\ReporteNotasController;
 use App\Http\Controllers\TituloSerialController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\EventoAnualController;
 use App\Http\Controllers\ControlDocentesController;
 use App\Http\Controllers\ReporteAplazadosController;
 use App\Http\Controllers\ReporteInstitucionalController;
@@ -26,9 +29,15 @@ use App\Http\Controllers\ReporteInstitucionalController;
 // Sin verificar.anio.escolar: se puede cargar el calendario de un año que todavía no esté activo.
 Route::middleware(['permission:calendario_academico.ver'])->group(function () {
     Route::get('calendario_academico', [CalendarioAcademicoController::class, 'index'])->name('calendario_academico.index');
+    Route::get('calendario_academico/eventos-anuales', [EventoAnualController::class, 'index'])->name('calendario_academico.eventos_anuales.index');
 });
 
 Route::middleware(['permission:calendario_academico.gestionar'])->group(function () {
+    Route::post('calendario_academico/eventos-anuales', [EventoAnualController::class, 'store'])->name('calendario_academico.eventos_anuales.store');
+    Route::put('calendario_academico/eventos-anuales/{eventoAnual}', [EventoAnualController::class, 'update'])->name('calendario_academico.eventos_anuales.update');
+    Route::delete('calendario_academico/eventos-anuales/{eventoAnual}', [EventoAnualController::class, 'destroy'])->name('calendario_academico.eventos_anuales.destroy');
+    Route::post('calendario_academico/eventos-anuales/restaurar', [EventoAnualController::class, 'restaurar'])->name('calendario_academico.eventos_anuales.restaurar');
+
     Route::get('calendario_academico/nuevo/manual', [CalendarioAcademicoController::class, 'createManual'])->name('calendario_academico.create_manual');
     Route::post('calendario_academico/manual', [CalendarioAcademicoController::class, 'storeManual'])->name('calendario_academico.store_manual');
     Route::put('calendario_academico/{calendarioAcademico}', [CalendarioAcademicoController::class, 'update'])->name('calendario_academico.update');
@@ -67,6 +76,8 @@ Route::get('lapsos', [LapsoController::class, 'index'])
 Route::middleware(['permission:lapsos.gestionar'])->group(function () {
     Route::post('lapsos', [LapsoController::class, 'store'])->name('lapsos.store');
     Route::put('lapsos/{lapso}', [LapsoController::class, 'update'])->name('lapsos.update');
+    Route::post('lapsos/{lapso}/abrir', [LapsoController::class, 'abrir'])->name('lapsos.abrir');
+    Route::post('lapsos/{lapso}/extender', [LapsoController::class, 'extender'])->name('lapsos.extender');
     Route::delete('lapsos/{lapso}', [LapsoController::class, 'destroy'])->name('lapsos.destroy');
 });
 
@@ -75,7 +86,7 @@ Route::middleware(['permission:lapsos.gestionar'])->group(function () {
 Route::get('lapsos/{lapso}/cortes', [CorteController::class, 'index'])
     ->middleware('permission:cortes.ver')->name('cortes.index');
 
-Route::middleware(['permission:cortes.gestionar'])->scopeBindings()->group(function () {
+Route::middleware(['permission:cortes.gestionar',BloquearDuranteCierreLapso::class])->scopeBindings()->group(function () {
     Route::post('lapsos/{lapso}/cortes', [CorteController::class, 'store'])->name('cortes.store');
     Route::put('lapsos/{lapso}/cortes/{corte}', [CorteController::class, 'update'])->name('cortes.update');
     Route::post('lapsos/{lapso}/cortes/{corte}/abrir', [CorteController::class, 'abrir'])->name('cortes.abrir');
@@ -97,7 +108,7 @@ Route::middleware(['permission:titulo_seriales.gestionar'])->group(function () {
 
 // ===== Asistente de año escolar nuevo: año escolar → lapso 1 → calendario académico =====
 // Los pasos 1 y 2 solo guardan un borrador en la sesión; todo se crea junto al guardar el paso 3.
-Route::middleware(['permission:anio_escolar.gestionar', 'permission:lapsos.gestionar', 'permission:calendario_academico.gestionar'])->group(function () {
+Route::middleware(['permission:anio_escolar.gestionar', 'permission:lapsos.gestionar', 'permission:calendario_academico.gestionar',BloquearDuranteCierreLapso::class])->group(function () {
     Route::get('asistente/anio', [AsistenteAnioEscolarController::class, 'anio'])->name('asistente.anio');
     Route::post('asistente/anio', [AsistenteAnioEscolarController::class, 'guardarAnio'])->name('asistente.anio.store');
     Route::get('asistente/lapso', [AsistenteAnioEscolarController::class, 'lapso'])->name('asistente.lapso');
@@ -111,7 +122,8 @@ Route::middleware(['permission:anio_escolar.gestionar', 'permission:lapsos.gesti
 Route::get('calificaciones', [CalificacionController::class, 'index'])
     ->middleware('permission:calificaciones.ver')->name('calificaciones.index');
 
-Route::middleware(['permission:calificaciones.gestionar'])->group(function () {
+
+Route::middleware(['permission:calificaciones.gestionar', BloquearDuranteCierreLapso::class])->group(function () {
     Route::post('calificaciones/{cargaAcademica}/corte/{corte}', [CalificacionController::class, 'guardarCorte'])
         ->name('calificaciones.guardar_corte');
     Route::post('calificaciones/{cargaAcademica}/lapso/{lapso}/literal', [CalificacionController::class, 'guardarLiteral'])
@@ -123,15 +135,19 @@ Route::middleware(['permission:calificaciones.gestionar'])->group(function () {
     Route::post('calificaciones/{cargaAcademica}/lapso/{lapso}/importar-excel', [CalificacionController::class, 'importarExcelLiteral'])
         ->name('calificaciones.importar_literal');
 });
-// ===== TM4: Cierre de lapso por tanda (Grado/Sección) y notas oficiales =====
+
+// ===== TM4: Cierre completo de lapso en servidor (segundo plano) y notas oficiales =====
 Route::get('lapsos/{lapso}/cierre', [CierreLapsoController::class, 'index'])
     ->middleware('permission:cierre_lapso.ver')->name('cierre_lapso.index');
 
-Route::post('lapsos/{lapso}/cerrar-tanda', [CierreLapsoController::class, 'cerrarTanda'])
-    ->middleware('permission:cierre_lapso.gestionar')->name('cierre_lapso.cerrar_tanda');
+Route::get('lapsos/{lapso}/cierre/estado', [CierreLapsoController::class, 'estadoProceso'])
+    ->middleware('permission:cierre_lapso.ver')->name('cierre_lapso.estado');
 
 Route::post('lapsos/{lapso}/cerrar', [CierreLapsoController::class, 'cerrar'])
     ->middleware('permission:cierre_lapso.gestionar')->name('cierre_lapso.cerrar');
+
+Route::post('lapsos/{lapso}/cierre/cancelar', [CierreLapsoController::class, 'cancelarProceso'])
+    ->middleware('permission:cierre_lapso.gestionar')->name('cierre_lapso.cancelar');
 
 
 // ===== TM5: Alertas de rendimiento (solo consulta) =====
@@ -143,7 +159,7 @@ Route::get('alertas_rendimiento', [AlertaRendimientoController::class, 'index'])
 Route::get('materia_pendiente', [NotaMateriaPendienteController::class, 'index'])
     ->middleware('permission:materia_pendiente.ver')->name('materia_pendiente.index');
 
-Route::middleware(['permission:materia_pendiente.gestionar'])->group(function () {
+Route::middleware(['permission:materia_pendiente.gestionar',BloquearDuranteCierreLapso::class])->group(function () {
     Route::post('materia_pendiente', [NotaMateriaPendienteController::class, 'guardar'])->name('materia_pendiente.guardar');
     Route::delete('materia_pendiente/{notaMateriaPendiente}', [NotaMateriaPendienteController::class, 'destroy'])->name('materia_pendiente.destroy');
 });
@@ -183,10 +199,11 @@ Route::prefix('reportes_notas')->name('reportes_notas.')->group(function () {
 // ===== Reparaciones y Listado Oficial de Reparación y Áreas Pendientes =====
 Route::middleware(['permission:reparaciones.ver'])->prefix('reparaciones')->name('reparaciones.')->group(function () {
     Route::get('/', [ReparacionController::class, 'index'])->name('index');
+    Route::get('listado', [ReparacionController::class, 'listado'])->name('listado');
     Route::get('listado-pdf', [ReparacionController::class, 'listadoPdf'])->name('listado_pdf');
 });
 
-Route::middleware(['permission:reparaciones.gestionar'])->prefix('reparaciones')->name('reparaciones.')->group(function () {
+Route::middleware(['permission:reparaciones.gestionar',BloquearDuranteCierreLapso::class])->prefix('reparaciones')->name('reparaciones.')->group(function () {
     Route::post('convocar', [ReparacionController::class, 'convocar'])->name('convocar');
     Route::post('guardar', [ReparacionController::class, 'guardar'])->name('guardar');
     Route::delete('{reparacion}', [ReparacionController::class, 'destroy'])->name('destroy');
@@ -196,7 +213,7 @@ Route::middleware(['permission:reparaciones.gestionar'])->prefix('reparaciones')
 Route::get('promocion_anual', [PromocionAnualController::class, 'index'])
     ->middleware('permission:promocion_anual.ver')->name('promocion_anual.index');
 
-Route::middleware(['permission:promocion_anual.gestionar'])->group(function () {
+Route::middleware(['permission:promocion_anual.gestionar',BloquearDuranteCierreLapso::class])->group(function () {
     Route::post('promocion_anual/procesar', [PromocionAnualController::class, 'procesar'])
         ->name('promocion_anual.procesar');
     Route::post('promocion_anual/procesar-todo', [PromocionAnualController::class, 'procesarTodo'])

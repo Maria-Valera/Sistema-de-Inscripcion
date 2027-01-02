@@ -43,6 +43,7 @@
 @section('content')
     <div class="main-container">
         @include('partials.alerta-modo-consulta')
+        @include('partials.alerta-cierre-en-proceso')
         @include('admin.lapsos._mensajes')
 
         @if ($cargas->isEmpty())
@@ -56,71 +57,123 @@
                 No hay lapsos ni cortes <strong>abiertos o cerrados</strong> disponibles todavía para este año escolar (los planificados se habilitarán automáticamente en su fecha de inicio).
             </div>
         @else
-            {{-- Selectores de Carga y Corte/Lapso --}}
+            {{-- Filtros en cascada: Cédula / Docente -> Año y Sección -> Área de Formación -> Corte y Lapso --}}
             <div class="card-modern mb-3">
                 <div class="card-body-modern p-3">
-                    <form method="GET" action="{{ route('admin.calificaciones.index') }}" class="filtros-grid">
-                        <div>
-                            <label for="filtro_carga" class="form-label-modern">
-                                {{ auth()->user()->esSoloDocente() ? 'Mis áreas de formación y grupos estables' : 'Carga académica (área o grupo estable)' }}
-                            </label>
-                            <select id="filtro_carga" name="carga_id" class="form-control-modern w-100" onchange="this.form.submit()">
-                                @foreach ($cargas as $carga)
-                                    @php
-                                        $esGrupo = $carga->tipo === \App\Enums\TipoAsignacionNota::GrupoEstable;
-                                        $etiqueta = $esGrupo
-                                            ? '[Grupo Estable] ' . ($carga->grupoEstable?->nombre_grupo_estable ?? 'Sin nombre')
-                                            : ($carga->areaFormacion?->nombre_area_formacion ?? 'Área') . ' · ' . ($carga->gradoSeccion?->grado?->nombre_grado ?? '') . ' ' . ($carga->gradoSeccion?->seccion?->nombre ?? '');
-                                    @endphp
-                                    <option value="{{ $carga->id }}" @selected($cargaSeleccionada?->id === $carga->id)>
-                                        {{ $etiqueta }} — {{ $carga->docente?->nombre_completo }}
-                                    </option>
-                                @endforeach
-                            </select>
-                        </div>
-
-                        @if ($esCualitativa)
-                            <div>
-                                <label for="filtro_lapso" class="form-label-modern">Lapso (escala cualitativa directa)</label>
-                                <select id="filtro_lapso" name="lapso_id" class="form-control-modern w-100" onchange="this.form.submit()">
-                                    @foreach ($lapsos as $lapso)
-                                        <option value="{{ $lapso->id }}" @selected($lapsoSeleccionado?->id === $lapso->id)>
-                                            {{ $lapso->nombre }} ({{ $lapso->estado->label() }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                            </div>
-                        @else
-                            <div>
-                                <label for="filtro_corte" class="form-label-modern">Lapso y Corte (abiertos y cerrados)</label>
-                                <select id="filtro_corte" name="corte_id" class="form-control-modern w-100" onchange="this.form.submit()">
-                                    @foreach ($cortes as $corte)
-                                        <option value="{{ $corte->id }}" @selected($corteSeleccionado?->id === $corte->id)>
-                                            Lapso {{ $corte->lapso->numero }} · Corte {{ $corte->numero }} ({{ $corte->estado->label() }})
-                                        </option>
-                                    @endforeach
-                                </select>
+                    <form method="GET" action="{{ route('admin.calificaciones.index') }}" id="formFiltrosCarga">
+                        @if (! $esSoloDocente)
+                            <div class="filtros-grid mb-3">
+                                <div>
+                                    <label for="filtro_ced_doc" class="form-label-modern">Buscar docente por Cédula o Nombre</label>
+                                    <div class="input-group input-group-sm">
+                                        <input type="search" id="filtro_ced_doc" name="cedula_docente"
+                                            class="form-control"
+                                            value="{{ $cedulaDocenteBuscada }}"
+                                            placeholder="Ej: 21000048 o Carolina Ramos..."
+                                            onkeydown="if(event.key==='Enter'){document.getElementById('filtro_docente').value='';document.getElementById('filtro_sec_carga').value='';document.getElementById('filtro_carga').value='';}">
+                                        <button type="submit" class="btn btn-outline-primary" title="Filtrar por cédula o nombre del docente"
+                                            onclick="document.getElementById('filtro_docente').value=''; document.getElementById('filtro_sec_carga').value=''; document.getElementById('filtro_carga').value='';">
+                                            <i class="fas fa-search"></i>
+                                        </button>
+                                    </div>
+                                    @if (! empty($busquedaDocenteSinResultado))
+                                        <small class="text-danger d-block mt-1">
+                                            <i class="fas fa-exclamation-circle me-1"></i>
+                                            No se encontró ningún docente con cargas activas para «{{ $cedulaDocenteBuscada }}».
+                                        </small>
+                                    @endif
+                                </div>
+                                <div>
+                                    <label for="filtro_docente" class="form-label-modern">Docente (Cédula · Nombre)</label>
+                                    <select id="filtro_docente" name="docente_id" class="form-control-modern w-100"
+                                        onchange="document.getElementById('filtro_ced_doc').value=''; document.getElementById('filtro_sec_carga').value=''; document.getElementById('filtro_carga').value=''; this.form.submit()">
+                                        <option value="">Todos los docentes</option>
+                                        @foreach ($docentesFiltro as $doc)
+                                            <option value="{{ $doc->id }}" @selected($docenteFiltroId === $doc->id)>
+                                                C.I. {{ $doc->persona?->numero_documento ?? '—' }} — {{ preg_replace('/\s+/', ' ', trim($doc->nombre_completo ?? '')) }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </div>
                             </div>
                         @endif
+
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-4">
+                                <label for="filtro_sec_carga" class="form-label-modern">Año y Sección</label>
+                                <select id="filtro_sec_carga" name="seccion_filtro" class="form-control-modern w-100"
+                                    onchange="document.getElementById('filtro_carga').value=''; this.form.submit()">
+                                    <option value="">Todas las secciones / grupos</option>
+                                    @foreach ($seccionesFiltro as $sf)
+                                        <option value="{{ $sf['clave'] }}" @selected($seccionFiltroKey === $sf['clave'])>
+                                            {{ $sf['etiqueta'] }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="col-md-5">
+                                <label for="filtro_carga" class="form-label-modern">
+                                    {{ $esSoloDocente ? 'Área de Formación / Grupo Estable' : 'Área de Formación / Grupo Estable' }}
+                                </label>
+                                <select id="filtro_carga" name="carga_id" class="form-control-modern w-100" onchange="this.form.submit()">
+                                    @foreach ($cargas as $carga)
+                                        @php
+                                            $esGrupo = $carga->tipo === \App\Enums\TipoAsignacionNota::GrupoEstable;
+                                            $etiqueta = $esGrupo
+                                                ? '[Grupo Estable] ' . ($carga->grupoEstable?->nombre_grupo_estable ?? 'Sin nombre')
+                                                : ($carga->areaFormacion?->nombre_area_formacion ?? 'Área') . ' · ' . ($carga->gradoSeccion?->grado?->nombre_grado ?? '') . ' ' . ($carga->gradoSeccion?->seccion?->nombre ?? '');
+                                        @endphp
+                                        <option value="{{ $carga->id }}" @selected($cargaSeleccionada?->id === $carga->id)>
+                                            {{ $etiqueta }} — {{ $carga->docente?->nombre_completo }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="col-md-3">
+                                @if ($esCualitativa)
+                                    <label for="filtro_lapso" class="form-label-modern">Lapso (cualitativa)</label>
+                                    <select id="filtro_lapso" name="lapso_id" class="form-control-modern w-100" onchange="this.form.submit()">
+                                        @foreach ($lapsos as $lapso)
+                                            <option value="{{ $lapso->id }}" @selected($lapsoSeleccionado?->id === $lapso->id)>
+                                                {{ $lapso->nombre }} ({{ $lapso->estado->label() }})
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                @else
+                                    <label for="filtro_corte" class="form-label-modern">Corte y Lapso</label>
+                                    <select id="filtro_corte" name="corte_id" class="form-control-modern w-100" onchange="this.form.submit()">
+                                        @foreach ($cortes as $corte)
+                                            <option value="{{ $corte->id }}" @selected($corteSeleccionado?->id === $corte->id)>
+                                                Corte {{ $corte->numero }} · Lapso {{ $corte->lapso->numero }} ({{ $corte->estado->label() }})
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                @endif
+                            </div>
+                        </div>
                     </form>
                 </div>
             </div>
+            </div>
 
-            {{-- Indicador destacado de ubicación actual (Lapso y Corte) --}}
+            {{-- Indicador destacado de ubicación actual (Corte y Lapso) --}}
             @if ($lapsoSeleccionado)
                 <div class="alert alert-primary d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                     <div>
                         <i class="fas fa-calendar-check me-1"></i>
                         <strong>Ubicación actual:</strong>
-                        <span class="badge bg-primary ms-1">Lapso {{ $lapsoSeleccionado->numero }}</span>
                         @if (! $esCualitativa && $corteSeleccionado)
                             <span class="badge bg-info text-dark ms-1">Corte {{ $corteSeleccionado->numero }}</span>
-                            <span class="badge {{ $corteSeleccionado->estado === \App\Enums\EstadoCorte::Abierto ? 'bg-success' : 'bg-secondary' }} ms-1">
+                            <span class="badge bg-primary ms-1">Lapso {{ $lapsoSeleccionado->numero }}</span>
+                            <span class="badge {{ $corteSeleccionado->estado === \App\Enums\EstadoCorte::Abierto ? 'bg-success' : 'bg-warning text-dark' }} ms-1">
                                 {{ $corteSeleccionado->estado->label() }}
                             </span>
                         @else
+                            <span class="badge bg-primary ms-1">Lapso {{ $lapsoSeleccionado->numero }}</span>
                             <span class="badge bg-info text-dark ms-1">Escala cualitativa (A–E por lapso)</span>
-                            <span class="badge {{ $lapsoSeleccionado->estado === \App\Enums\EstadoLapso::Abierto ? 'bg-success' : 'bg-secondary' }} ms-1">
+                            <span class="badge {{ $lapsoSeleccionado->estado === \App\Enums\EstadoLapso::Abierto ? 'bg-success' : 'bg-warning text-dark' }} ms-1">
                                 {{ $lapsoSeleccionado->estado->label() }}
                             </span>
                         @endif
@@ -142,6 +195,7 @@
                                 ])) }}" class="btn btn-sm btn-outline-success">
                                     <i class="fas fa-file-excel me-1"></i> Plantilla Excel
                                 </a>
+
                                 <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#modalImportarExcel">
                                     <i class="fas fa-file-upload me-1"></i> Importar Excel
                                 </button>
@@ -180,9 +234,10 @@
             @endif
 
             @if (! $puedeEditar)
-                <div class="alert alert-secondary">
-                    <i class="fas fa-lock me-1"></i>
-                    Modo solo lectura: solo puedes cargar notas cuando el año escolar está activo y el {{ $esCualitativa ? 'lapso' : 'corte' }} está abierto.
+                <div class="alert alert-warning alert-fluida">
+                    <i class="fas fa-exclamation-triangle me-1"></i>
+                    <strong>Carga bloqueada (solo lectura):</strong>
+                    solo puedes cargar o editar notas cuando el año escolar está activo y el {{ $esCualitativa ? 'lapso' : 'corte' }} está abierto.
                 </div>
             @endif
 
@@ -208,10 +263,10 @@
                             <div class="header-icon"><i class="fas fa-list-ol"></i></div>
                             <div>
                                 <h3 class="mb-0">
-                                    {{ $esCualitativa ? 'Planilla cualitativa · ' . $lapsoSeleccionado->nombre : 'Planilla de notas · ' . $corteSeleccionado->lapso->nombre . ' / ' . $corteSeleccionado->nombre }}
+                                    {{ $esCualitativa ? 'Planilla cualitativa · ' . $lapsoSeleccionado->nombre : 'Planilla de notas · ' . $corteSeleccionado->nombre . ' · ' . $corteSeleccionado->lapso->nombre }}
                                 </h3>
                                 <p class="mb-0 text-muted">
-                                    {{ $esCualitativa ? 'Calificación por letra (no entra al promedio numérico)' : "Enteros del {$notaMin} al {$notaMax} · Aprueba con {$notaAprobatoria}" }}
+                                    {{ $esCualitativa ? 'Calificación por letra (no entra al promedio numérico)' : "Enteros del {$notaMin} al {$notaMax} · Aprueba con {$notaAprobatoria} · Celdas vacías se guardan como 0" }}
                                 </p>
                             </div>
                         </div>
@@ -231,6 +286,9 @@
                         @else
                             <form action="{{ $formAction }}" method="POST" id="formNotasLote" novalidate>
                                 @csrf
+                                @if (! $esCualitativa)
+                                    <input type="hidden" name="rellenar_vacios_cero" value="1">
+                                @endif
 
                                 {{-- Total de clases impartidas por el docente en el Lapso (para % Ina. del boletín) --}}
                                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 p-3 mb-3 rounded"
@@ -320,11 +378,11 @@
                                                             <input type="number"
                                                                 class="form-control form-control-sm input-nota"
                                                                 name="notas[{{ $idx }}][nota]"
-                                                                min="{{ $notaMin }}"
+                                                                min="0"
                                                                 max="{{ $notaMax }}"
                                                                 step="1"
                                                                 value="{{ $notaMostrada }}"
-                                                                placeholder="—"
+                                                                placeholder="0"
                                                                 @disabled(! $puedeEditar || ! auth()->user()->can('calificaciones.gestionar'))>
                                                             <small class="mensaje-error"></small>
                                                         @endif
@@ -404,6 +462,7 @@
                 @foreach ($estudiantes as $inscripcion)
                     @php
                         $persona = $inscripcion->alumno?->persona;
+                        $cedula = $persona?->numero_documento ?? '—';
                         $nombreCompleto = trim(($persona?->primer_apellido ?? '') . ' ' . ($persona?->segundo_apellido ?? '') . ', ' . ($persona?->primer_nombre ?? '') . ' ' . ($persona?->segundo_nombre ?? ''));
                         $registro = $notasActuales->get($inscripcion->id);
                     @endphp
@@ -419,11 +478,13 @@
             @can('calificaciones.gestionar')
                 @if ($cargaSeleccionada && $lapsoSeleccionado && $puedeEditar && ($esCualitativa || $corteSeleccionado))
                     <div class="modal fade" id="modalImportarExcel" tabindex="-1" aria-hidden="true">
-                        <div class="modal-dialog modal-dialog-centered">
-                            <div class="modal-content modal-modern">
-                                <div class="modal-header-edit">
-                                    <div class="modal-icon-edit"><i class="fas fa-file-excel"></i></div>
-                                    <h5 class="modal-title-edit">Importar Notas desde Excel</h5>
+                        <div class="modal-dialog modal-dialog-centered modal-lg">
+                            <div class="modal-content modal-modern" style="overflow: hidden;">
+                                <div class="modal-header-edit" style="padding: 1.25rem 1.5rem;">
+                                    <div class="modal-icon-edit" style="width: 48px; height: 48px; font-size: 1.35rem; margin-bottom: 0.5rem;">
+                                        <i class="fas fa-file-excel"></i>
+                                    </div>
+                                    <h5 class="modal-title-edit" style="font-size: 1.25rem;">Importar Notas desde Excel</h5>
                                     <button type="button" class="btn-close-modal" data-bs-dismiss="modal" aria-label="Cerrar">
                                         <i class="fas fa-times"></i>
                                     </button>
@@ -434,9 +495,23 @@
                                         : route('admin.calificaciones.importar_corte', [$cargaSeleccionada, $corteSeleccionado]) }}"
                                     enctype="multipart/form-data">
                                     @csrf
-                                    <div class="modal-body-edit">
+                                    <div class="modal-body-edit" style="overflow-y: auto; max-height: 60vh; padding: 1.25rem 1.5rem;">
+                                        @php
+                                            $impAreaNom = $cargaSeleccionada->tipo === \App\Enums\TipoAsignacionNota::GrupoEstable
+                                                ? '[Grupo Estable] ' . ($cargaSeleccionada->grupoEstable?->nombre_grupo_estable ?? '—')
+                                                : ($cargaSeleccionada->areaFormacion?->nombre_area_formacion ?? '—');
+                                            $impSecNom = $cargaSeleccionada->gradoSeccion
+                                                ? trim(($cargaSeleccionada->gradoSeccion->grado?->nombre_grado ?? '') . ' ' . ($cargaSeleccionada->gradoSeccion->seccion?->nombre ?? ''))
+                                                : 'Grupo Estable';
+                                        @endphp
+                                        <div class="p-2 px-3 mb-3 rounded small" style="background: #f8fafc; border: 1px solid #cbd5e1;">
+                                            <div><strong>Docente:</strong> {{ $cargaSeleccionada->docente?->nombre_completo ?? '—' }} (<strong>C.I. {{ $cargaSeleccionada->docente?->persona?->numero_documento ?? '—' }}</strong>)</div>
+                                            <div><strong>Año y Sección:</strong> {{ $impSecNom }} · <strong>Materia:</strong> {{ $impAreaNom }}</div>
+                                            <div><strong>Destino:</strong> {{ $esCualitativa ? $lapsoSeleccionado->nombre : "Corte {$corteSeleccionado->numero} · {$lapsoSeleccionado->nombre}" }}</div>
+                                        </div>
+
                                         <div class="alert alert-info mb-3" style="display: block;">
-                                            <strong>Formatos compatibles (.xlsx o .csv):</strong>
+                                            <strong>Formatos compatibles (.xlsx o .csv) con validación automática de Materia, Sección y Cédula del Docente:</strong>
                                             <ul class="mb-0 mt-1 ps-3 small">
                                                 <li>La <strong>Plantilla Excel</strong> descargada aquí (con las cédulas ya precargadas).</li>
                                                 <li>El formato oficial <strong>Registro Informativo de los Procesos de Aprendizaje</strong> (incluso multi-hoja: detecta automáticamente las cédulas de esta sección y el <strong>{{ $esCualitativa ? "Lapso {$lapsoSeleccionado->numero}" : "Corte {$corteSeleccionado->numero}" }}</strong>).</li>
@@ -460,8 +535,8 @@
                                             <small class="text-muted">Se usa con las inasistencias del archivo para el % Ina. del boletín.</small>
                                         </div>
                                     </div>
-                                    <div class="modal-footer-edit">
-                                        <div class="footer-buttons">
+                                    <div class="modal-footer-edit" style="padding: 1rem 1.5rem; background: #ffffff;">
+                                        <div class="footer-buttons d-flex justify-content-end gap-2">
                                             <button type="button" class="btn-modal-cancel" data-bs-dismiss="modal">Cancelar</button>
                                             <button type="submit" class="btn btn-success fw-bold px-4">
                                                 <i class="fas fa-upload me-1"></i> Importar Notas
@@ -487,6 +562,7 @@
             const notaMin = {{ $notaMin }};
             const notaMax = {{ $notaMax }};
             const notaAprob = {{ $notaAprobatoria }};
+            const maxIna = {{ $config ? $config->porcentajeMaxInasistencias() : 70 }};
 
             const buscador = document.getElementById('buscarEstudiante');
             if (buscador) {
@@ -515,9 +591,10 @@
                 }
 
                 const val = parseInt(raw, 10);
-                if (val < notaMin || val > notaMax) {
+                const minPermitido = input.classList.contains('input-nota') ? 0 : notaMin;
+                if (val < minPermitido || val > notaMax) {
                     input.classList.add('campo-invalido');
-                    if (aviso) aviso.textContent = `Debe estar entre ${notaMin} y ${notaMax}.`;
+                    if (aviso) aviso.textContent = `Debe estar entre ${minPermitido} y ${notaMax}.`;
                     return false;
                 }
 
@@ -532,7 +609,7 @@
                     if (raw === '') { sin++; return; }
                     if (/^\d+$/.test(raw)) {
                         const val = parseInt(raw, 10);
-                        if (val >= notaMin && val <= notaMax) {
+                        if (val >= 0 && val <= notaMax) {
                             if (val >= notaAprob) aprob++; else reprob++;
                         }
                     }
@@ -601,11 +678,20 @@
                     const otros = parseInt(inp.dataset.otrosCortes || '0', 10) || 0;
                     const totalLapso = actual + otros;
 
+                    preview.classList.remove('text-danger', 'fw-bold');
+                    preview.classList.add('text-muted');
                     if (totalLapso <= 0) {
                         preview.textContent = '';
                     } else if (!isNaN(clases) && clases > 0) {
                         const pct = Math.min(100, Math.round((totalLapso * 10000) / clases) / 100);
-                        preview.textContent = `Ina. lapso: ${pct.toFixed(2).replace(/\.00$/, '')}% (${totalLapso}/${clases})`;
+                        const txt = `Ina. lapso: ${pct.toFixed(2).replace(/\.00$/, '')}% (${totalLapso}/${clases})`;
+                        if (maxIna > 0 && pct >= maxIna) {
+                            preview.textContent = `${txt} · Aplazado`;
+                            preview.classList.remove('text-muted');
+                            preview.classList.add('text-danger', 'fw-bold');
+                        } else {
+                            preview.textContent = txt;
+                        }
                     } else {
                         preview.textContent = `Total lapso: ${totalLapso}`;
                     }

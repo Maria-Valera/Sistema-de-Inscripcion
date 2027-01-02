@@ -159,13 +159,18 @@
         </tbody>
     </table>
 
+    @php
+        $mostrarColEstPdf = collect($detalle_seccion_area)->pluck('estudiantes')->unique()->count() > 1;
+    @endphp
     <div class="sec-titulo">2. Promedios de la Sección por Área de Formación</div>
     <table class="tabla-datos">
         <thead>
             <tr>
                 <th class="izq">Sección</th>
                 <th class="izq">Área de Formación</th>
-                <th>Est.</th>
+                @if ($mostrarColEstPdf)
+                    <th>Est.</th>
+                @endif
                 <th>Prom. Lapso</th>
                 <th>Prom. Final</th>
                 <th style="width: 110px;">Desempeño (1–20)</th>
@@ -180,7 +185,9 @@
                 <tr>
                     <td class="izq">{{ $da['seccion'] }}</td>
                     <td class="izq"><strong>{{ $da['area_nombre'] }}</strong></td>
-                    <td class="cen">{{ $da['estudiantes'] }}</td>
+                    @if ($mostrarColEstPdf)
+                        <td class="cen">{{ $da['estudiantes'] }}</td>
+                    @endif
                     <td class="cen">{{ number_format($da['promedio_lapso'], 2, ',', '.') }}</td>
                     <td class="cen"><strong>{{ number_format($da['promedio_final'], 2, ',', '.') }}</strong></td>
                     <td>
@@ -190,7 +197,7 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="6" class="cen">Sin áreas evaluadas.</td></tr>
+                <tr><td colspan="{{ $mostrarColEstPdf ? 6 : 5 }}" class="cen">Sin áreas evaluadas.</td></tr>
             @endforelse
         </tbody>
     </table>

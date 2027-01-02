@@ -646,6 +646,11 @@ class ReporteNotasService
             ];
         }
 
+        // Si el lapso ya está cerrado oficialmente, la planilla del docente siempre puede consultarse y emitirse
+        if ($lapso->estado === EstadoLapso::Cerrado) {
+            return ['habilitada' => true, 'motivo' => null];
+        }
+
         $cortes = $lapso->cortes->take(4)->values();
         $cortesCerrados = $cortes->filter(fn ($c) => $c->estado === EstadoCorte::Cerrado)->count();
         $cuatroCortesCerrados = $cortes->count() === 4 && $cortesCerrados === 4;
@@ -804,6 +809,11 @@ class ReporteNotasService
                         'habilitada' => false,
                         'motivo' => 'No hay estudiantes activos asignados a esta carga académica.',
                     ];
+                    continue;
+                }
+
+                if ($lap->estado === EstadoLapso::Cerrado) {
+                    $estados[$clave] = ['habilitada' => true, 'motivo' => null];
                     continue;
                 }
 
@@ -1025,8 +1035,17 @@ class ReporteNotasService
 
         $lapsoRef = Lapso::where('anio_escolar_id', $anio->id)
             ->where('numero', '<=', $hastaLapsoNumero)
+            ->whereExists(function ($q) {
+                $q->selectRaw('1')
+                    ->from('nota_lapsos')
+                    ->whereColumn('nota_lapsos.lapso_id', 'lapsos.id');
+            })
             ->orderByDesc('numero')
-            ->first();
+            ->first()
+            ?? Lapso::where('anio_escolar_id', $anio->id)
+                ->where('numero', '<=', $hastaLapsoNumero)
+                ->orderByDesc('numero')
+                ->first();
 
         $seccionesQuery = Seccion::with('grado')
             ->whereHas('grado')

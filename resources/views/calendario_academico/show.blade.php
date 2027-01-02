@@ -385,6 +385,10 @@
                         </span>
                     @endif
 
+                    <a href="{{ route('admin.calendario_academico.eventos_anuales.index') }}" class="btn btn-sm btn-outline-primary">
+                        <i class="fas fa-sync-alt mr-1"></i> Eventos Anuales y Feriados
+                    </a>
+
                     <a href="{{ route('admin.calendario_academico.pdf', $calendario) }}" target="_blank" class="btn btn-sm btn-danger">
                         <i class="fas fa-file-pdf mr-1"></i> Calendario Escolar (PDF)
                     </a>

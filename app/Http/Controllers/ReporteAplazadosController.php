@@ -74,9 +74,13 @@ class ReporteAplazadosController extends Controller
         $seccionId = $request->query('seccion_id') ? (int) $request->query('seccion_id') : null;
         $areaId = $request->query('area_id') ? (int) $request->query('area_id') : null;
 
-        $datos = $service->datosAplazados($anio, auth()->user(), $lapsoId, $corteId, $seccionId, $areaId);
+        @set_time_limit(120);
+        @ini_set('memory_limit', '512M');
 
-        $datos = $cfgService->enriquecerDatos('aplazados', $service->datosAplazados($anio, auth()->user(), $lapsoId, $corteId, $seccionId, $areaId));
+        $datos = $cfgService->enriquecerDatos(
+            'aplazados',
+            $service->datosAplazados($anio, auth()->user(), $lapsoId, $corteId, $seccionId, $areaId)
+        );
 
         return $cfgService->aplicarPapel(
             Pdf::loadView('admin.notas.reportes.pdf.aplazados', $datos),

@@ -48,6 +48,7 @@
 @section('content')
     <div class="main-container">
         @include('partials.alerta-modo-consulta')
+        @include('partials.alerta-cierre-en-proceso')
 
         @if (! $anio || ! $datos)
             <div class="alert alert-info">No hay un año escolar seleccionado.</div>
@@ -144,6 +145,94 @@
                 </div>
             </div>
 
+                        {{-- Alerta oficial de docentes que no cargaron notas al cierre del lapso --}}
+            @if (! empty($datos['docentes_alerta_cierre']))
+                <div class="card-modern mb-3" style="border: 1px solid #fca5a5;">
+                    <div class="card-header-modern d-flex align-items-center justify-content-between flex-wrap gap-2" style="background: #fef2f2;">
+                        <div class="header-left d-flex align-items-center gap-3">
+                            <div class="header-icon" style="background: #fee2e2; color: #b91c1c;"><i class="fas fa-bell"></i></div>
+                            <div>
+                                <h3 class="mb-0 text-danger">
+                                    Alerta de Cierre de Lapso: Docentes sin cargar notas ({{ count($datos['docentes_alerta_cierre']) }})
+                                </h3>
+                                <p class="mb-0 text-muted small">Misma lista generada al cerrar {{ $datos['lapso_seleccionado']?->nombre }} · Usa el teléfono o correo para contactarlos</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-body-modern p-3">
+                        <div class="table-wrapper">
+                            <table class="table-modern table-ajustada">
+                                <thead>
+                                    <tr>
+                                        <th>Docente</th>
+                                        <th>Contacto</th>
+                                        <th>Área / Sección</th>
+                                        <th>Cortes / Notas faltantes</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($datos['docentes_alerta_cierre'] as $dp)
+                                        <tr>
+                                            <td>
+                                                <strong>{{ $dp['docente'] ?? '—' }}</strong>
+                                                <small class="d-block text-muted">C.I.: {{ $dp['cedula'] ?? '—' }}</small>
+                                            </td>
+                                            <td>
+                                                <div><i class="fas fa-phone text-danger me-1"></i> <strong>{{ $dp['telefono'] ?? 'Sin teléfono' }}</strong></div>
+                                                <small class="text-muted">{{ $dp['email'] ?? 'Sin correo' }}</small>
+                                            </td>
+                                            <td>
+                                                <strong>{{ $dp['area'] ?? '—' }}</strong>
+                                                <small class="d-block text-muted">{{ $dp['seccion'] ?? '—' }}</small>
+                                            </td>
+                                            <td>
+                                                @foreach ($dp['cortes_faltantes'] ?? [] as $cf)
+                                                    <span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle me-1 mb-1">{{ $cf }}</span>
+                                                @endforeach
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
+            {{-- Avance específico POR CORTE del lapso --}}
+            @if (! empty($datos['resumen_cortes']) && $datos['resumen_cortes']->isNotEmpty())
+                <div class="card-modern mb-3">
+                    <div class="card-body-modern p-3">
+                        <div class="fw-bold mb-2" style="color: #1e293b; font-size: 0.92rem;">
+                            <i class="fas fa-layer-group text-primary me-1"></i>
+                            Avance de carga por corte ({{ $datos['lapso_seleccionado']?->nombre }})
+                        </div>
+                        <div class="kpi-grid mb-0">
+                            @foreach ($datos['resumen_cortes'] as $rc)
+                                <div class="kpi-card" style="padding: 0.85rem 1rem;">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <strong style="color: #1e293b;">{{ $rc['nombre'] }}</strong>
+                                        <span class="badge bg-light text-dark border">{{ $rc['estado_corte'] }}</span>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-2 mb-1">
+                                        <div class="barra-wrap flex-grow-1">
+                                            <div class="barra-fill" style="width: {{ min(100, $rc['porcentaje']) }}%; background: {{ $rc['pendientes'] === 0 ? '#10b981' : '#f59e0b' }};"></div>
+                                        </div>
+                                        <small class="fw-bold">{{ number_format($rc['porcentaje'], 0) }}%</small>
+                                    </div>
+                                    <small class="text-muted d-block">
+                                        <strong>{{ $rc['completas'] }}/{{ $rc['total_cargas'] }}</strong> cargas completas
+                                        @if ($rc['pendientes'] > 0)
+                                            · <span class="text-danger fw-semibold">{{ $rc['pendientes'] }} pendiente(s)</span>
+                                        @endif
+                                    </small>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             {{-- Tabla interactiva --}}
             <div class="card-modern">
                 <div class="card-header-modern d-flex align-items-center justify-content-between flex-wrap gap-3">
@@ -174,7 +263,7 @@
                                     <th>Docente</th>
                                     <th>Área / Sección</th>
                                     <th style="text-align: center">Período</th>
-                                    <th style="width: 170px">Avance</th>
+                                    <th style="width: 200px">Avance por corte</th>
                                     <th style="text-align: center">Estado</th>
                                     <th style="text-align: center; width: 150px">Acción</th>
                                 </tr>
@@ -225,8 +314,16 @@
                                                 <div class="barra-wrap flex-grow-1">
                                                     <div class="barra-fill" style="width: {{ min(100, $f['porcentaje_avance']) }}%; background: {{ $colorBarra }};"></div>
                                                 </div>
-                                                <small class="fw-bold">{{ $f['cargadas'] }}/{{ $f['esperadas'] }}</small>
+                                                <small class="fw-bold">{{ number_format($f['porcentaje_avance'], 0) }}%</small>
                                             </div>
+                                            <small class="d-block text-muted">
+                                                @if ($f['es_cualitativa'])
+                                                    Lapso: {{ $f['cargadas'] }}/{{ $f['esperadas'] }} cargadas
+                                                @else
+                                                    Cortes completos: <strong>{{ $f['cortes_completos'] ?? 0 }}/{{ $f['cortes_totales'] ?? 1 }}</strong>
+                                                    · Corte {{ $f['corte_numero'] }}: {{ $f['cargadas'] }}/{{ $f['esperadas'] }}
+                                                @endif
+                                            </small>
                                             @if ($f['pendientes'] > 0)
                                                 <small class="text-danger">Faltan {{ $f['pendientes'] }} nota(s)</small>
                                             @endif

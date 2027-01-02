@@ -2,14 +2,15 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\Notas\ConfiguracionReporteService;
 use App\Http\Requests\ReparacionRequest;
+use App\Models\AnioEscolar;
 use App\Models\AreaFormacion;
 use App\Models\ConfiguracionEvaluacion;
 use App\Models\EscalaLiteral;
 use App\Models\Inscripcion;
 use App\Models\Reparacion;
 use App\Models\Seccion;
+use App\Services\Notas\ConfiguracionReporteService;
 use App\Services\Notas\PromocionAnualService;
 use App\Services\Notas\ReparacionService;
 use App\Support\AnioEscolarSeleccionado;
@@ -20,11 +21,14 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\View\View;
 
-// Gestión de Reparaciones y emisión del Listado Oficial de Reparación y Áreas Pendientes (PDF).
+// Gestión de Reparaciones (habilitada tras cerrar 3er lapso) y Listado Oficial de Reparación y Áreas Pendientes.
 class ReparacionController extends Controller
 {
-    public function index(Request $request, PromocionAnualService $promService): View
-    {
+    public function index(
+        Request $request,
+        PromocionAnualService $promService,
+        ReparacionService $repService
+    ): View {
         $anio = AnioEscolarSeleccionado::modelo();
         $seccionId = $request->query('seccion_id') ? (int) $request->query('seccion_id') : null;
         $areaId = $request->query('area_id') ? (int) $request->query('area_id') : null;
@@ -35,18 +39,11 @@ class ReparacionController extends Controller
         $notaAprobatoria = (int) ($config?->nota_aprobatoria ?? 10);
         $escalas = $anio ? EscalaLiteral::delAnio($anio->id)->orderBy('letra')->get() : collect();
 
-        $secciones = $anio
-            ? Seccion::with('grado')
-                ->whereHas('grado')
-                ->whereIn('id', Inscripcion::where('anio_escolar_id', $anio->id)
-                    ->whereIn('status', ['Activo', '1', 1])
-                    ->distinct()
-                    ->pluck('seccion_id'))
-                ->get()
-                ->sortBy(fn (Seccion $s) => sprintf('%02d_%s', (int) preg_replace('/\D+/', '', (string) ($s->grado?->numero_grado ?? '99')), mb_strtolower($s->nombre ?? '')))
-                ->values()
-            : collect();
+        $habilitacionRep = $anio
+            ? $repService->estadoHabilitacion($anio)
+            : ['habilitado' => false, 'motivo' => 'No hay un año escolar seleccionado.', 'ultimo_lapso' => 3, 'tercer_lapso_cerrado' => false];
 
+        $secciones = $anio ? $this->seccionesActivasDelAnio($anio->id) : collect();
         $areas = AreaFormacion::where('status', true)->orderBy('nombre_area_formacion')->get();
 
         $inscripciones = $anio
@@ -74,11 +71,46 @@ class ReparacionController extends Controller
             'notaMin',
             'notaMax',
             'notaAprobatoria',
+            'habilitacionRep',
             'datosListado'
         ));
     }
 
-    /** Convoca automáticamente a los estudiantes de una sección que reprobaron áreas en sus definitivas anuales. */
+    /** Vista dedicada con filtros para consultar y descargar el Listado de Reparación y Áreas Pendientes. */
+    public function listado(Request $request, PromocionAnualService $promService): View
+    {
+        $anios = AnioEscolar::orderByDesc('inicio_anio_escolar')->get();
+        $anioIdParam = $request->query('anio_escolar_id') ? (int) $request->query('anio_escolar_id') : null;
+        $anio = $anioIdParam
+            ? ($anios->firstWhere('id', $anioIdParam) ?? AnioEscolarSeleccionado::modelo())
+            : (AnioEscolarSeleccionado::modelo() ?? $anios->first());
+
+        $seccionId = $request->query('seccion_id') ? (int) $request->query('seccion_id') : null;
+        $areaId = $request->query('area_id') ? (int) $request->query('area_id') : null;
+        $tipoVista = in_array($request->query('tipo_vista'), ['todos', 'reparaciones', 'pendientes'], true)
+            ? (string) $request->query('tipo_vista')
+            : 'todos';
+
+        $secciones = $anio ? $this->seccionesActivasDelAnio($anio->id) : collect();
+        $areas = AreaFormacion::where('status', true)->orderBy('nombre_area_formacion')->get();
+
+        $datosListado = $anio
+            ? $promService->datosListadoReparacionYPendientes($anio, $seccionId, $areaId)
+            : null;
+
+        return view('admin.notas.reparaciones.listado_filtros', compact(
+            'anios',
+            'anio',
+            'secciones',
+            'areas',
+            'seccionId',
+            'areaId',
+            'tipoVista',
+            'datosListado'
+        ));
+    }
+
+    /** Convoca automáticamente a los estudiantes de una sección que reprobaron áreas al cierre del 3er lapso. */
     public function convocar(Request $request, ReparacionService $service): RedirectResponse
     {
         $anio = AnioEscolarSeleccionado::modelo();
@@ -118,24 +150,36 @@ class ReparacionController extends Controller
         $literal = isset($datos['literal_reparacion']) && trim((string) $datos['literal_reparacion']) !== '' ? trim((string) $datos['literal_reparacion']) : null;
         $noPresento = (bool) ($datos['no_presento'] ?? false);
 
-        $rep = $service->registrarResultado(
-            $inscripcion,
-            (int) $datos['area_formacion_id'],
-            $nota,
-            $literal,
-            $noPresento,
-            $datos['fecha_evaluacion'] ?? null,
-            $datos['observacion'] ?? null,
-            auth()->user()
-        );
+        try {
+            $rep = $service->registrarResultado(
+                $inscripcion,
+                (int) $datos['area_formacion_id'],
+                $nota,
+                $literal,
+                $noPresento,
+                $datos['fecha_evaluacion'] ?? null,
+                $datos['observacion'] ?? null,
+                auth()->user()
+            );
 
-        return redirect()
-            ->route('admin.reparaciones.index', ['seccion_id' => $inscripcion->seccion_id])
-            ->with('success', "Reparación registrada correctamente ({$rep->etiquetaEstado()}).");
+            return redirect()
+                ->route('admin.reparaciones.index', ['seccion_id' => $inscripcion->seccion_id])
+                ->with('success', "Reparación registrada correctamente ({$rep->etiquetaEstado()}).");
+        } catch (DomainException $e) {
+            return back()->withInput()->with('error', $e->getMessage());
+        }
     }
 
-    public function destroy(Reparacion $reparacion): RedirectResponse
+    public function destroy(Reparacion $reparacion, ReparacionService $service): RedirectResponse
     {
+        $anio = $reparacion->anioEscolar ?? AnioEscolarSeleccionado::modelo();
+        if ($anio) {
+            $hab = $service->estadoHabilitacion($anio);
+            if (! $hab['habilitado']) {
+                return back()->with('error', $hab['motivo']);
+            }
+        }
+
         $seccionId = $reparacion->inscripcion?->seccion_id;
         $reparacion->delete();
 
@@ -145,21 +189,40 @@ class ReparacionController extends Controller
     }
 
     /** Descarga PDF oficial del Listado de Estudiantes en Reparación y Áreas de Formación Pendientes. */
-    public function listadoPdf(Request $request, PromocionAnualService $promService,ConfiguracionReporteService $cfgService): Response
-    {
-        $anio = AnioEscolarSeleccionado::modelo();
+    public function listadoPdf(
+        Request $request,
+        PromocionAnualService $promService,
+        ConfiguracionReporteService $cfgService
+    ): Response {
+        $anio = $request->query('anio_escolar_id')
+            ? AnioEscolar::findOrFail((int) $request->query('anio_escolar_id'))
+            : AnioEscolarSeleccionado::modelo();
         abort_if(! $anio, 404, 'No hay un año escolar seleccionado.');
 
         $seccionId = $request->query('seccion_id') ? (int) $request->query('seccion_id') : null;
         $areaId = $request->query('area_id') ? (int) $request->query('area_id') : null;
 
-        $datos = $promService->datosListadoReparacionYPendientes($anio, $seccionId, $areaId);
-
-        $datos = $cfgService->enriquecerDatos('reparaciones_listado', $promService->datosListadoReparacionYPendientes($anio, $seccionId, $areaId));
+        $datos = $cfgService->enriquecerDatos(
+            'reparaciones_listado',
+            $promService->datosListadoReparacionYPendientes($anio, $seccionId, $areaId)
+        );
 
         return $cfgService->aplicarPapel(
             Pdf::loadView('admin.notas.reparaciones.pdf.listado', $datos),
             $datos['cfgReporte']
         )->stream('listado_reparacion_y_areas_pendientes.pdf');
+    }
+
+    private function seccionesActivasDelAnio(int $anioId)
+    {
+        return Seccion::with('grado')
+            ->whereHas('grado')
+            ->whereIn('id', Inscripcion::where('anio_escolar_id', $anioId)
+                ->whereIn('status', ['Activo', '1', 1])
+                ->distinct()
+                ->pluck('seccion_id'))
+            ->get()
+            ->sortBy(fn (Seccion $s) => sprintf('%02d_%s', (int) preg_replace('/\D+/', '', (string) ($s->grado?->numero_grado ?? '99')), mb_strtolower($s->nombre ?? '')))
+            ->values();
     }
 }

@@ -181,9 +181,9 @@ class NotasTM1TM3Test extends TestCase
             'calendario_academico_id' => $this->calendario->id,
             'numero' => 1,
             'nombre' => 'Lapso 1',
-            'fecha_inicio' => '2026-09-15',
-            'fecha_fin' => '2026-12-15',
-            'fecha_limite_carga' => '2026-12-20 23:59:59',
+            'fecha_inicio' => now()->subDays(10)->toDateString(),
+            'fecha_fin' => now()->addDays(45)->toDateString(),
+            'fecha_limite_carga' => now()->addDays(50)->endOfDay(),
             'estado' => EstadoLapso::Abierto,
         ]);
 
@@ -526,5 +526,84 @@ class NotasTM1TM3Test extends TestCase
         $cal2 = Calificacion::where('carga_academica_id', $this->cargaLiteral->id)->where('inscripcion_id', $this->inscripcion2->id)->first();
         $this->assertEquals(20.00, (float) $cal1->porcentaje_inasistencias);
         $this->assertNull($cal2->porcentaje_inasistencias);
+    }
+
+        public function test_vacio_se_guarda_como_cero_en_planilla_y_cierre_corte_y_abrir_extender_lapso(): void
+    {
+        // 1. Planilla con rellenar_vacios_cero=1: Est 1 con 15, Est 2 vacío -> se guarda 0 automático
+        $this->actingAs($this->docenteUser)
+            ->post(route('admin.calificaciones.guardar_corte', [$this->cargaNumerica, $this->corte]), [
+                'rellenar_vacios_cero' => 1,
+                'notas' => [
+                    ['inscripcion_id' => $this->inscripcion1->id, 'nota' => 15],
+                    ['inscripcion_id' => $this->inscripcion2->id, 'nota' => ''],
+                ],
+            ])
+            ->assertSessionHas('success');
+
+        $cn2 = CorteNota::where('corte_id', $this->corte->id)
+            ->where('inscripcion_id', $this->inscripcion2->id)
+            ->first();
+        $this->assertNotNull($cn2);
+        $this->assertSame(0, $cn2->nota_corte);
+
+        // 2. Cerrar corte: estudiante de otraCarga sin nota recibe 0 automático al congelar
+        $this->actingAs($this->admin)
+            ->post(route('admin.cortes.cerrar', [$this->lapso, $this->corte]))
+            ->assertSessionHas('success');
+
+        $cnOtra = CorteNota::where('carga_academica_id', $this->otraCarga->id)
+            ->where('corte_id', $this->corte->id)
+            ->where('inscripcion_id', $this->inscripcionOtraSeccion->id)
+            ->first();
+        $this->assertNotNull($cnOtra);
+        $this->assertSame(0, $cnOtra->nota_corte);
+
+        // 3. Extender lapso abierto
+        $nuevaFin = $this->lapso->fecha_fin->copy()->addDays(5)->toDateString();
+        $nuevaLim = $this->lapso->fecha_fin->copy()->addDays(10)->toDateString();
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.lapsos.extender', $this->lapso), [
+                'nueva_fecha_fin' => $nuevaFin,
+                'nueva_fecha_limite_carga' => $nuevaLim,
+                'extender_ultimo_corte' => 1,
+            ])
+            ->assertSessionHas('success');
+
+        $this->assertSame($nuevaFin, $this->lapso->fresh()->fecha_fin->toDateString());
+
+        // 4. Botón rápido: abrir lapso 2 planificado abre también su Corte 1
+        $inicioL2 = $this->lapso->fecha_fin->copy()->addDays(15)->toDateString();
+        $finL2 = $this->lapso->fecha_fin->copy()->addDays(60)->toDateString();
+
+        $lapso2 = Lapso::create([
+            'anio_escolar_id' => $this->anio->id,
+            'calendario_academico_id' => $this->calendario->id,
+            'numero' => 2,
+            'nombre' => 'Lapso 2',
+            'fecha_inicio' => $inicioL2,
+            'fecha_fin' => $finL2,
+            'fecha_limite_carga' => Carbon::parse($finL2)->addDays(5)->endOfDay(),
+            'estado' => EstadoLapso::Planificado,
+        ]);
+        $corteL2 = Corte::create([
+            'lapso_id' => $lapso2->id,
+            'numero' => 1,
+            'nombre' => 'Corte 1',
+            'peso_lapso' => 20,
+            'nota_minima_corte' => 10,
+            'fecha_inicio' => $inicioL2,
+            'fecha_fin' => Carbon::parse($inicioL2)->addDays(15)->toDateString(),
+            'fecha_limite_carga' => Carbon::parse($inicioL2)->addDays(17)->endOfDay(),
+            'estado' => EstadoCorte::Planificado,
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('admin.lapsos.abrir', $lapso2))
+            ->assertSessionHas('success');
+
+        $this->assertSame(EstadoLapso::Abierto, $lapso2->fresh()->estado);
+        $this->assertSame(EstadoCorte::Abierto, $corteL2->fresh()->estado);
     }
 }

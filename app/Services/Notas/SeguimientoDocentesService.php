@@ -2,6 +2,7 @@
 
 namespace App\Services\Notas;
 
+use App\Models\ProcesoCierreLapso;
 use App\Enums\EstadoCorte;
 use App\Enums\EstadoLapso;
 use App\Enums\TipoAsignacionNota;
@@ -89,6 +90,8 @@ class SeguimientoDocentesService
                     'parciales' => 0,
                     'completas' => 0,
                     'docentes_pendientes' => 0,
+                    'resumen_cortes' => collect(),
+                    'docentes_alerta_cierre' => [],
                 ],
             ];
         }
@@ -121,6 +124,11 @@ class SeguimientoDocentesService
             ? CorteNota::whereIn('carga_academica_id', $cargaIds)
                 ->whereIn('corte_id', $corteIds)
                 ->whereNotNull('nota_corte')
+                ->where(function ($q) {
+                    $q->where('nota_corte', '>', 0)
+                        ->orWhereNull('observacion')
+                        ->orWhere('observacion', 'not like', 'Sin nota al cerrar%');
+                })
                 ->selectRaw('carga_academica_id, corte_id, COUNT(*) as total, MAX(cargado_at) as ultima_carga')
                 ->groupBy('carga_academica_id', 'corte_id')
                 ->get()
@@ -248,11 +256,56 @@ class SeguimientoDocentesService
             ->unique()
             ->count();
 
+        // Resumen específico de avance POR CORTE (Corte 1, Corte 2, Corte 3, Corte 4)
+        $resumenCortes = $cortesDelLapso->map(function (Corte $c) use ($filas) {
+            $delCorte = $filas->where('corte_id', $c->id);
+            $total = $delCorte->count();
+            $completas = $delCorte->where('estado', self::ESTADO_COMPLETA)->count();
+            $pendientes = $total - $completas;
+            $pct = $total > 0 ? round(($completas * 100) / $total, 1) : 0.0;
+
+            return [
+                'corte_id' => $c->id,
+                'numero' => $c->numero,
+                'nombre' => $c->nombre,
+                'estado_corte' => $c->estado->label(),
+                'fecha_limite' => $c->fecha_limite_carga,
+                'total_cargas' => $total,
+                'completas' => $completas,
+                'pendientes' => $pendientes,
+                'porcentaje' => $pct,
+            ];
+        })->values();
+
+        // Conteo de cortes completados por cada carga (ej: "2 de 4 cortes completos")
+        $cortesPorCarga = $filas->where('es_cualitativa', false)->groupBy('carga_id');
+        $filas = $filas->map(function (array $f) use ($cortesPorCarga) {
+            if ($f['es_cualitativa']) {
+                $f['cortes_completos'] = $f['estado'] === self::ESTADO_COMPLETA ? 1 : 0;
+                $f['cortes_totales'] = 1;
+            } else {
+                $g = $cortesPorCarga->get($f['carga_id']) ?? collect();
+                $f['cortes_completos'] = $g->where('estado', self::ESTADO_COMPLETA)->count();
+                $f['cortes_totales'] = max(1, $g->count());
+            }
+
+            return $f;
+        });
+
+        // Alerta oficial del último cierre del lapso seleccionado (si el lapso fue cerrado con docentes faltantes)
+        $ultimoCierre = ProcesoCierreLapso::where('lapso_id', $lapsoSeleccionado->id)
+            ->where('estado', ProcesoCierreLapso::ESTADO_COMPLETADO)
+            ->latest('id')
+            ->first();
+        $docentesAlertaCierre = $ultimoCierre?->docentes_pendientes_json ?? [];
+
         return [
             'lapsos' => $lapsos,
             'lapso_seleccionado' => $lapsoSeleccionado,
             'cortes_del_lapso' => $cortesDelLapso,
             'corte_seleccionado' => $corteSeleccionado,
+            'resumen_cortes' => $resumenCortes,
+            'docentes_alerta_cierre' => $docentesAlertaCierre,
             'filas' => $filas,
             'kpis' => [
                 'total' => $filas->count(),
@@ -314,8 +367,8 @@ class SeguimientoDocentesService
             'corte_id' => $corte?->id,
             'corte_numero' => $corte?->numero,
             'periodo_etiqueta' => $corte
-                ? "Lapso {$lapso->numero} · Corte {$corte->numero}"
-                : "Lapso {$lapso->numero} (Cualitativa)",
+            ? "Corte {$corte->numero} · Lapso {$lapso->numero}"
+            : "Lapso {$lapso->numero} (Cualitativa)",
             'periodo_estado' => $corte ? $corte->estado->label() : $lapso->estado->label(),
             'esperadas' => $esperadas,
             'cargadas' => $cargadasAcotadas,

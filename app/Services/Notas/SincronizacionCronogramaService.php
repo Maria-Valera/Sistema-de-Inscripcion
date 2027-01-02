@@ -121,9 +121,9 @@ class SincronizacionCronogramaService
                 }
             }
 
-            // 3. Auto-cerrar el lapso si ya venció su fecha_limite_carga
+            // 3. Si venció fecha_limite_carga del lapso (Paso 1 finalizado), cerrar solo los cortes pendientes
+            // para dejar el lapso listo y que el usuario ejecute el Cierre Completo (Paso 2) con progreso en servidor.
             if ($lapso->fecha_limite_carga !== null && $lapso->fecha_limite_carga->lt($ahora)) {
-                // Congelar cualquier corte que quedara abierto/planificado dentro del lapso vencido
                 foreach ($cortes as $corte) {
                     if ($corte->estado !== EstadoCorte::Cerrado) {
                         $this->cerrarCorteAutomatico($corte, $usuario, $ahora);
@@ -131,10 +131,6 @@ class SincronizacionCronogramaService
                         $resumen['cortes_cerrados']++;
                     }
                 }
-
-                $this->cerrarLapsoAutomatico($lapso, $usuario, $ahora);
-                $lapso->estado = EstadoLapso::Cerrado;
-                $resumen['lapsos_cerrados']++;
             }
         }
 
